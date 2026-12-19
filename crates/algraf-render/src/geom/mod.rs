@@ -15,8 +15,8 @@ mod stack;
 mod text;
 
 pub(crate) use common::{
-    adjusted_position as adjusted_mark_position, DEFAULT_FILL, DEFAULT_SIZE_RANGE,
-    DEFAULT_STROKE_WIDTH_RANGE,
+    adjusted_position as adjusted_mark_position, key as partition_key, point_end, DEFAULT_FILL,
+    DEFAULT_SIZE_RANGE, DEFAULT_STROKE_WIDTH_RANGE,
 };
 pub(crate) use stack::stacked_legend_order;
 
@@ -101,7 +101,15 @@ pub(crate) fn render(
 
 fn mark_budget_diagnostic(geo: &GeometryIr, ctx: &GeometryRenderContext<'_>) -> Option<Diagnostic> {
     let budget = ctx.limits.mark_budget?;
-    let estimated = estimated_row_mark_count(geo.kind, ctx)?;
+    let mut estimated = estimated_row_mark_count(geo.kind, ctx)?;
+    if geo.kind == GeometryKind::Point
+        && geo
+            .mappings
+            .iter()
+            .any(|m| m.aesthetic == algraf_semantics::PropertyKey::Xend)
+    {
+        estimated = estimated.saturating_mul(2);
+    }
     if estimated <= budget {
         return None;
     }

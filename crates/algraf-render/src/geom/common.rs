@@ -521,7 +521,7 @@ pub(super) fn opacity_when_translucent(alpha: f64) -> Option<f64> {
 }
 
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-enum Key<'a> {
+pub(crate) enum Key<'a> {
     Missing,
     Bool(bool),
     Integer(i64),
@@ -530,7 +530,7 @@ enum Key<'a> {
     Text(&'a str),
 }
 
-fn key<'a>(table: &'a dyn Table, col: &str, row: usize) -> Key<'a> {
+pub(crate) fn key<'a>(table: &'a dyn Table, col: &str, row: usize) -> Key<'a> {
     use algraf_data::DataValueRef as V;
     match table.value(col, row) {
         Some(V::Bool(v)) => Key::Bool(v),
@@ -593,6 +593,23 @@ pub(crate) fn partitions(
         }
     }
     groups
+}
+
+pub(crate) fn point_end(
+    geo: &GeometryIr,
+    space: &ScaledSpace,
+    table: &dyn Table,
+    row: usize,
+) -> Option<(f64, f64)> {
+    if geo.kind != algraf_semantics::GeometryKind::Point
+        || !geo
+            .mappings
+            .iter()
+            .any(|m| m.aesthetic == PropertyKey::Xend)
+    {
+        return None;
+    }
+    endpoint(geo, space, table, row, true)
 }
 
 /// Project each endpoint in the host projection, or resolve its physical

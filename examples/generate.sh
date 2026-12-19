@@ -9,6 +9,7 @@ charts=(
     scatter
     named_primary
     line
+    population_point_line
     sparkline
     image_marks
     inset_sparklines
@@ -37,9 +38,12 @@ charts=(
     city_area_grid
     weekly_band
     weekly_facets
+    weekly_groups
     tagged_temperatures
     temperature_intervals
+    project_timeline
     temperature_arrows
+    paired_temperatures
     polar_week
     facet
     connected_scatter
@@ -186,6 +190,7 @@ charts=(
     flight_routes_map
     tooltips
     highlight
+    event_emitter
     baseball
 )
 
@@ -197,9 +202,11 @@ for chart in "${charts[@]}"; do
     "$algraf" render "examples/$chart.ag" --output "examples/$chart.png"
 done
 
-"$algraf" render "examples/highlight.ag" \
-    --output "examples/highlight.svg" \
-    --metadata "examples/highlight.meta.json"
+for chart in highlight event_emitter; do
+    "$algraf" render "examples/$chart.ag" \
+        --output "examples/$chart.svg" \
+        --metadata "examples/$chart.meta.json"
+done
 
 # Multi-chart documents render one file per chart, with a 1-based suffix
 # inserted before the extension (multi_chart-1.svg, multi_chart-2.svg, ...).

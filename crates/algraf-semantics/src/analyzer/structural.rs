@@ -216,6 +216,10 @@ impl Analyzer<'_> {
             for i in 0..domains.len() {
                 if let Some(P::Band { outer, inner }) = arms.first().and_then(|a| a.factors.get(i))
                 {
+                    if arms.iter().any(|arm| !matches!(arm.factors.get(i), Some(P::Band {outer: o, inner: n}) if o.name == outer.name && n.name == inner.name)) {
+                        self.diag(Diagnostic::error(codes::E1308, "choices require the same band hierarchy", node_span(expr.syntax())));
+                        return result;
+                    }
                     axes.push(FrameIr::Nested {
                         outer: Box::new(FrameIr::Vector(outer.clone())),
                         inner: Box::new(FrameIr::Vector(inner.clone())),
@@ -237,6 +241,16 @@ impl Analyzer<'_> {
                 let Some(first) = values.first() else {
                     return result;
                 };
+                if values.iter().any(|v| v.dtype == DataType::Boolean)
+                    && values.iter().any(|v| v.dtype == DataType::String)
+                {
+                    self.diag(Diagnostic::error(
+                        codes::E1308,
+                        "boolean and text alternatives require a common type",
+                        node_span(expr.syntax()),
+                    ));
+                    return result;
+                }
                 let axis = if values.iter().all(|v| v.name == first.name) {
                     first.clone()
                 } else {

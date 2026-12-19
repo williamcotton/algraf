@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.9 (1.0 series in progress)
+Status: 1.0.10 (structural algebra available by source header)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -32,15 +32,13 @@ It is written to support implementation without relying on the original chat con
 
 Released version 0.1 behavior is preserved by repository tags.
 
-The 1.0 series is implemented in numbered increments. The workspace
-version does not select a source language (§30.1). Current programs use
-§§6–8. [§39](#39-v1-design-targets) records pending design work.
-
-The [1.0 plan and regression cases](V1_0_0_PLAN.md) identify the active work.
-The [architecture and ADTs](V1_ARCHITECTURE_CHANGES.md) describe its intended
-representation. Numbered work plans guide implementation in order. Promote
-a rule to its normative section with its implementation and tests. Completed
-`V0_*_PLAN.md` files remain historical records.
+The source header (§30.1) selects a language mode independently
+of the workspace release. Unversioned documents and accepted 0.x headers
+use legacy algebra. [§39](#39-structural-algebra-in-10) specifies 1.0
+structural algebra and includes a [migration table](#398-migration).
+The [regression cases](V1_0_0_PLAN.md#regression-matrix),
+[architecture and ADTs](V1_ARCHITECTURE_CHANGES.md) and
+[release evidence](V1_0_10_PLAN.md) accompany this specification.
 
 The keyword `MUST` means required behavior.
 
@@ -1002,7 +1000,10 @@ The lexer matches `=>` in preference to `=` (longest match).
 
 `` ` ``
 
-`.` MAY be recognized for future qualified names.
+`.` separates qualified names. Recognize `..` as a single interval token,
+including after a digit in `0..high`. Recognize `->` as a directed connection
+before scanning a signed number. `by` is an identifier in names and property
+keys and acts as a partition operator only in infix algebra position.
 
 `-` MAY be part of number literals.
 
@@ -1370,8 +1371,9 @@ Parse(column: started_at, as: "datetime", format: "%m/%d/%Y %H:%M")
 
 ### 7.7 Algebra
 
-The implemented grammar below applies to unversioned documents and all
-currently supported headers. The candidate productions in §39.2 are deferred.
+These productions describe legacy algebra. In a 1.0 document use
+`SpaceExpr` from §39.2 for the first argument of Space. Explicit stat inputs
+continue to use their declared signatures.
 
 ```ebnf
 Algebra        ::= BlendExpr
@@ -1627,6 +1629,15 @@ Chart(data: "stores.csv") {
 
 ### 8.1 Overview
 
+The legacy rules below apply to unversioned documents and accepted 0.x
+headers. For `Algraf(version: "1.0")` and `"1.0.0"`, §39 defines precedence,
+typed observations, grouping and the direction of nesting. Generated
+statistics MUST carry structural keys through reduction, including the
+series of a tagged blend. A generated histogram uses a shared grid and
+separate counts. A mapped fill alone cannot declare its membership
+(E1308). A legacy glyph named Arrow or Interval retains precedence in
+legacy mode. These names are reserved for geometries in 1.0 mode.
+
 Algebra expressions define frames.
 
 A frame describes the potential positions of observations. The analyzer
@@ -1703,8 +1714,8 @@ The nest operator conditions one domain inside another domain. Current
 source uses different roles for the left and right operands depending on
 context. A positional band uses the outer component first. A plane facet
 uses the panel column last. Histogram has a separate dodge lowering
-(§14.7). Keep this distinction when reading older charts. The proposed
-versioned convention is described in §39.3.
+(§14.7). Keep this distinction when reading older charts. The right-key
+convention for 1.0 is specified in §39.3.
 
 Expression:
 
@@ -1805,8 +1816,7 @@ In a continuous position context, the union domain spans the minimum and maximum
 Current union position scales support numeric and temporal values (§16.7).
 A union supplies a shared domain. It does not by itself provide a single
 row coordinate to `Point`. Certain stats, including blended Histogram,
-explicitly enumerate members (§14.7). A general tagged observation stream
-is deferred to §39.
+explicitly enumerate members (§14.7). A 1.0 blend instead expands into tagged observations (§39.4).
 
 Blend is used for intervals, ribbons, ranges, and multi-measure axes.
 
@@ -1962,7 +1972,7 @@ unsupported 3D render target
 
 invalid blend of incompatible domains where no scale can support it
 
-unparenthesized blend expressions
+unparenthesized blend expressions in legacy mode
 
 nesting continuous dimensions inside continuous dimensions unless explicitly supported
 
@@ -3538,17 +3548,18 @@ The parser exposes:
 
 ### 12.5 Pratt Parser Binding Powers
 
-Binding powers:
+| Infix | Left power | Right power |
+| --- | ---: | ---: |
+| `by` | 1 | 2 |
+| `->` | 3 | 4 |
+| `+` | 5 | 6 |
+| `*` | 7 | 8 |
+| `..` | 9 | 10 |
+| `/` | 11 | 12 |
 
-`+` blend: left 1, right 2
-
-`*` cross: left 3, right 4
-
-`/` nest: left 5, right 6
-
-The parser accepts `+` so it can build recoverable syntax trees and precise diagnostics.
-
-The semantic analyzer enforces the explicit-parentheses rule for blend.
+The parser retains the operators and number primaries for recovery in
+either mode. An unparenthesized chain of connections or extents emits
+E1308. Analysis applies the source gate and legacy blend parentheses rule.
 
 The parser uses:
 
@@ -3910,6 +3921,8 @@ chart text, accessibility strings and optional margin overrides.
 
 ```rust
 pub struct ChartIr {
+    pub structural: bool,
+    pub observations: Vec<ObservationIr>,
     pub data_source: DataSourceIr,
     pub tables: Vec<TableDeclIr>,
     pub derived_tables: Vec<DeriveIr>,
@@ -4020,6 +4033,9 @@ additive inspection fields. The legacy axis union alone MUST NOT multiply rows.
 
 ```rust
 pub struct DeriveIr {
+    pub groups: Vec<ColumnRef>,
+    pub panel: Option<ColumnRef>,
+    pub scope: StatScopeIr,
     pub name: String,
     pub data: SpaceDataRef,
     pub stat: StatCallIr,
@@ -4148,12 +4164,14 @@ without `from` MUST set `DeriveIr.data` to `Primary`.
 Forward references through `from` MAY be accepted if the analyzer still emits a
 deterministic acyclic order.
 
-**Known limitation in generated derives.** Some high-level lowerings
-select `Primary` even inside a named-table space. A child histogram can
-therefore read the host's same-named column. A generated result can also
-lose the selection by glyph key. Use an explicit grouped derive over
-the intended source for this case. [Plan 1](V1_0_1_PLAN.md) tracks both
-problems. The rules above for explicit `Derive` remain in force.
+**Generated derives.** A high-level layer MUST retain its active data
+source, including a named table or an observation projection. Generated work
+runs per matching selection, family and structural key tuple. A shared bin
+domain determines edges once, independently of the local counts. Generated
+outputs keep a partition address outside the visible columns. Repeated hosts
+can share a reduction while retaining separate placement and interaction IDs.
+A missing result is diagnosed (R0006). An empty result is a valid table.
+See [case C3](V1_0_0_PLAN.md#the-child-table-regression).
 
 ### 13.5 Frame IR
 
@@ -4174,6 +4192,7 @@ pub enum FrameIr {
 
 ```rust
 pub struct GeometryIr {
+    pub traversal: TraversalIr,
     pub kind: GeometryKind,
     pub mappings: Vec<AestheticMapping>,
     pub settings: Vec<GeometrySetting>,
@@ -4671,14 +4690,15 @@ alpha number
 
 dash string option
 
-An explicit `group` mapping selects the series. Otherwise a categorical
+In legacy mode an explicit `group` mapping selects the series. Otherwise a categorical
 or binned `stroke` mapping partitions rows. A constant or continuous stroke
 without `group` leaves one group. A continuous stroke MUST color each
 segment by its starting observation using the same scale as the legend.
 A segment with no valid starting color is omitted. A mapped width is
 averaged across the segment in this mode, including when taper is requested.
 
-Cartesian Line MUST sort valid runs by x within each group. Use `Path`
+In 1.0, §39.3 governs grouping and §39.6 governs explicit order and gaps.
+By default Cartesian Line MUST sort valid runs by x within each group. Use `Path`
 for source-order traversal. Polar order is specified separately in §16.16.
 
 Line MUST skip rows with missing x, or with missing y in 2D spaces.
@@ -4702,7 +4722,7 @@ Syntax:
 Path(stroke: direction, strokeWidth: survivors, group: group)
 ```
 
-`Path` is identical to `Line` except it connects rows in **source order** and
+`Path` connects rows in **source order** by default and
 never sorts by x in Cartesian coordinates. It shares the grouping and
 continuous-stroke behavior of Line. It accepts `group:` (separate
 sub-paths), `stroke:` and `strokeWidth:` (a numeric literal
@@ -4980,6 +5000,11 @@ rather than raw scale/domain order (§19.5). Stack accumulation order continues
 to control geometry placement from the baseline outward.
 
 ### 14.7 Histogram
+
+For 1.0, apply §39.6 to grouping and §39.3 to `/`. A structural family
+partitions the source before the bin reducer runs. A shared grid supplies
+bin boundaries. The legacy fill inference and dodge syntax below apply
+only to legacy files.
 
 Syntax:
 
@@ -6149,7 +6174,7 @@ pie(size: footfall, clip: "circle", padding: 1, at: "position")
   for equal counts when totals match host values in consistent units
   and every host uses the same unsaturated mapping.
 - **`width`/`height`** give a fixed rectangular footprint and MUST NOT be
-  combined with `size` (`E2206`). If only `width` is present, `height` defaults
+  combined with `size` or `area` (`E2206`). If only `width` is present, `height` defaults
   to the same value.
 - **`clip`** MUST be `"rect"`, `"circle"`, or `false` and defaults to `"rect"`.
 - **`padding`**, **`dx`**, and **`dy`** are finite pixel numbers and default to
@@ -6224,8 +6249,9 @@ only when its column genuinely resolves against the chart primary (§13.17
 phase 6). Placing the size scale in the glyph body is RECOMMENDED, since the
 chart-scope form only resolves when the column happens to exist in the chart
 primary. Glyph-body `Scale(strokeWidth: …)` is deferred to a later version;
-the glyph mark call surface today exposes only `size:` as a per-instance
-numeric aesthetic.
+a glyph-body `Scale(area: …)` resolves against the host table and controls
+the mapped disk radius under the same domain and range rules as a
+chart-level area scale.
 
 #### Limits
 
@@ -9372,6 +9398,11 @@ Diagnostic codes SHOULD be stable.
 
 ### 21.6 Completion
 
+Space operator and mark completion MUST honor the source mode in §30.1.
+In structural mode, offer `by`, `..` and `->` after an operand and
+`orderBy` and `missing` in Space options. Hover MUST explain the active
+nest and blend conventions. Keep ordinary identifiers named `by` available.
+
 Completion contexts:
 
 top-level expects `Chart`
@@ -9401,7 +9432,7 @@ Completion SHOULD include kind.
 Column completions SHOULD use schema cache.
 
 `Sqlite(...)` completion and hover documentation MUST be offered only when the
-document declares `Algraf(version: "0.21", features: ["sql"])`; otherwise the
+document declares `features: ["sql"]` with a 0.21 or 1.0 header. Otherwise the
 constructor remains gated and diagnostics explain the required header.
 `Parquet(...)` completion and hover documentation MUST be offered by native
 builds that include Parquet support.
@@ -10095,7 +10126,7 @@ The human diagnostic renderer SHOULD use the same diagnostic data model as JSON 
 ### 23.1 Workspace Layout
 
 The workspace contains eleven crates. The [1.0 architecture map](V1_ARCHITECTURE_CHANGES.md#13-workspace-map)
-shows their current dependencies and proposed changes.
+shows their dependencies and the mapping from design roles to code.
 
 ```text
 algraf/
@@ -10719,7 +10750,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.9",
+  "version": "1.0.10",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11768,7 +11799,7 @@ draining.
 The [1.0 law catalogue](V1_ARCHITECTURE_CHANGES.md#5-equivalence-and-laws)
 distinguishes equality of shapes, domains, tagged multisets, sequences,
 plans and presentations. The [regression matrix](V1_0_0_PLAN.md#regression-matrix)
-records current counterexamples and proposed acceptance criteria.
+records the v0.100.0 counterexamples and the acceptance criteria for 1.0.
 
 Property tests MAY verify:
 
@@ -11984,9 +12015,9 @@ emit E0023. Feature gates remain explicit in both modes.
 
 ### 30.2 Stability
 
-Before 1.0, syntax may change.
-
-Published examples SHOULD include language version once version declarations exist.
+A document MUST opt into structural algebra through its header. Formatting,
+installing a new CLI or changing a package version cannot migrate source.
+Examples using structural operators MUST include the version header.
 
 Diagnostics codes SHOULD remain stable where practical.
 
@@ -12158,6 +12189,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.7 | [V1_0_7_PLAN.md](V1_0_7_PLAN.md) | Source mode, grouping and tagged blends | Implemented |
 | 1.0.8 | [V1_0_8_PLAN.md](V1_0_8_PLAN.md) | Intervals and directed connections | Implemented |
 | 1.0.9 | [V1_0_9_PLAN.md](V1_0_9_PLAN.md) | Glyph area and keyed placement | Implemented |
+| 1.0.10 | [V1_0_10_PLAN.md](V1_0_10_PLAN.md) | Compatibility and release verification | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
@@ -12328,11 +12360,9 @@ Add examples.
 
 ### 31.10 Milestone 10 — Composable graphics
 
-Status: In progress. Start with canonical analysis of the existing
-operators. Continue with scoped lowering, ordered recursive panels and
-shared training. Introduce typed spatial values and policies before the
-opt-in syntax. The [release plan](V1_0_0_PLAN.md) defines the acceptance
-criteria and [§39](#39-v1-design-targets) records provisional decisions.
+Status: Implemented through 1.0.10. [Plans 0–10](V1_0_0_PLAN.md) record
+the changes and the [compatibility review](V1_0_10_PLAN.md) records
+validation. See [§39](#39-structural-algebra-in-10) for the source contract.
 
 ## 32. Resolved Design Decisions
 
@@ -12382,6 +12412,8 @@ Version 0.1 uses a homegrown columnar dataframe.
 Future optional Polars support must implement the same internal table abstraction.
 
 ## 33. Appendix A: Complete EBNF Draft
+
+For a 1.0 space, substitute §39.2 for the legacy algebra production here.
 
 ```ebnf
 Program        ::= Trivia* SourceHeader? TopLevelItem (Trivia* TopLevelItem)* Trivia* EOF
@@ -13032,80 +13064,33 @@ CLI checklist:
 - [ ] JSON diagnostics.
 - [ ] Nonzero exit codes.
 
-## 39. V1 design targets
+## 39. Structural algebra in 1.0
 
-**Non-normative draft. All additions in this section are deferred.**
-This section specifies the proposed behavior for review. Current syntax,
-diagnostics and compatibility remain governed by §§6–8, 13–17, 26 and
-30.1. In particular, examples below are design notation. The implementation
-sequence begins with [existing programs](V1_0_0_PLAN.md) and a
-[checked spatial model](V1_ARCHITECTURE_CHANGES.md#7-algebraic-data-types).
+This section governs spaces in a document headed by `Algraf(version: "1.0")`
+or `Algraf(version: "1.0.0")`. Where legacy rules differ, use this section
+for every chart in that document. The gates in §30.3 remain independent.
+See [examples](../examples/README.md) and [migration](#398-migration).
 
-### Implemented 1.0 source rules
+### 39.1 Domains and observations
 
-The following rules take precedence over legacy algebra in opted-in files.
-A Space accepts `by key` after the blend. It binds more loosely than
-`+` and refines any previous tuple. A key is one column. A layer group
-further refines the tuple. A display aesthetic does not split Line, Path,
-Ribbon or Area. In a band factor `inner / outer` puts the right key on
-the outside. A whole plane under `/` is a family. Legacy histogram dodge
-should be migrated with explicit dodge bounds when side-by-side bars
-are intended. A grid may only arrange existing keys.
+A domain describes possible positions. An observation originates in a
+selected source row and, for a choice, an ordered branch occurrence.
+Distinct observations can occupy the same position. Empty positions
+contribute no observations. No operator here performs a table cross join.
 
-The operands of `+` MUST have matching ordered domains. Top-level choices
-traverse arms before rows. Independent product choices traverse rows before
-arms, left factor first. Each source occurrence contributes independently.
-The generated label is `series`, or `__series` if that name is occupied,
-then a numbered suffix. Duplicate labels receive occurrence numbers.
-Expansion is bounded at 4096 alternatives per row. E1308 reports
-incompatible roles or excessive expansion. E1309 reports use of a
-structural operator without the header.
-
-Space accepts `orderBy: [col, ...]` (stable ascending order) and
-`missing: "gap"` (default), `"omit"` or `"zero"`. Keys are resolved
-against the selected source including generated series. An explicit order
-overrides x sorting. Path otherwise follows input order. A sorted Line
-uses observed x positions in the selected panel as its grid. §14 specifies
-stack behavior. Use `by` for shared axes and `/` for separate panels.
-Formatting MUST NOT migrate an unversioned document.
-
-### 39.1 A space has a domain and observations
-
-A column maps a source row to a typed value or missing state. A space
-describes possible positions, their ordered dimensionality, the mapping
-from rows to observations, and structure such as membership, nesting,
-extent and direction. One row may provide zero, one or many observations
-after validation and expansion. Distinct rows that occupy one position
-retain their identities. An unoccupied position contributes no observation.
-
-The algebra is many-sorted. Each constructor has specific input and
-output types. The following signatures omit source spans, row contexts
-and validity checks.
-
-| Operation | Inputs → result | Meaning |
+| Expression | Input and result | Physical dimensions |
 | --- | --- | --- |
-| `A * B` | Component A, component B → ordered product | Combine positions or extents from the same row. Dimensions add. |
-| `A + B` | Compatible shape T, T → tagged alternatives of T | Share coordinate domains and retain origin and multiplicity. |
-| `S / k` | Space S, key K → family of S indexed by K | Allocate a local space per key. An axis factor can allocate bands. |
-| `S by k` | Space S, key K → grouped S | Keep distinct groups in one frame. |
-| `a .. b` | Two ordered scalar values of one domain → closed interval | Retain the full extent on one axis. |
-| `p -> q` | Two positions of the same shape → directed connection | Give start and end distinct roles on the same axes. |
-| `G @ P` | Keyed graphics and matching anchors → placed graphic | Embed a graphic at each matching host. This is mathematical notation only. |
+| `A * B` | Ordered product of roles from the same row | Sum |
+| `A + B` | Tagged alternatives with compatible ordered roles | Common arity |
+| `S / k` | Family indexed by k, or a band within an axis | Those of S |
+| `S by k` | Series sharing a frame | Those of S |
+| `a .. b` | Closed numeric or temporal interval | One |
+| `p -> q` | Directed connection between compatible positions | Arity of one endpoint |
 
-A product adds positional dimensions. A blend preserves its common
-dimension. An interval has one positional dimension. A connection has
-the dimension of one endpoint. Group and family indices do not consume
-position axes. A renderer can lack a realization for a well-typed shape.
-In particular, the initial target remains one or two position axes.
-Report unsupported dimension during target checking, before rendering.
+A renderer accepts one or two physical axes. Unsupported target dimensionality
+is E1306 at analysis time. A statistic's input tuple can have more fields.
 
-### 39.2 Candidate grammar and precedence
-
-The proposed opt-in is a document header with version `"1.0"` or
-`"1.0.0"`. Unversioned files and accepted 0.x headers retain their
-existing interpretation. A change of package version or formatting
-alone cannot opt in. All charts in the document share one mode.
-This proposal does not change the feature gates of §30.3.
+### 39.2 Grammar and precedence
 
 ```ebnf
 SpaceExpr    ::= Connection ("by" Key)*
@@ -13114,266 +13099,153 @@ Blend        ::= Product ("+" Product)*
 Product      ::= Extent ("*" Extent)*
 Extent       ::= Nest (".." Nest)?
 Nest         ::= Atom ("/" Key)*
-Atom         ::= Column | Number | "(" SpaceExpr ")"
-Column       ::= Ident | QuotedIdent
-Key          ::= Column
+Atom         ::= QualifiedName | Number | "(" SpaceExpr ")"
+Key          ::= Ident | QuotedIdent
 ```
 
-From tightest to loosest the proposal is parentheses, `/`, `..`, `*`,
-`+`, `->`, `by`. Keep repeated products, blends, nests and partitions
-left-associated in source. Flatten only same-operator products and blends,
-on both sides, in semantic analysis. A repeated partition refines the
-previous key tuple. Bare span and arrow chains are syntax errors. A grouped
-subexpression must still satisfy the enclosing operator's type constraints.
-
-- `type / quarter * amount` groups the first two terms as a banded axis.
-- `day * low .. high` means `day * (low .. high)`.
-- `x0 * y0 -> x1 * y1` connects two pairs. Write `category * (before -> after)`
-  for a fixed category and a scalar movement.
-- `day * low + day * high` is a blend of pairs. `day * low + high`
-  fails shape checking. Top-level `Space(low + high)` needs no extra
-  pair of parentheses in the new mode.
-- `((time * sales) by product) / region` keeps separate product series
-  inside each region. Parentheses around the left family member matter.
-
-Read `by` contextually. Preserve existing `by:` options and column names.
-Recognize `..` alongside decimals, and `->` alongside negative numbers
-and map `=>`. Preserve quoted identifiers and qualified glyph keys.
-Initially permit numeric constants for typed endpoint roles such as
-`0 .. revenue`. This is not an arithmetic expression language. A lone
-numeric constant still needs a valid positional role.
+From tightest to loosest the order is parentheses, `/`, `..`, `*`, `+`,
+`->`, `by`. Preserve the authored parentheses in the syntax tree. Flatten
+both arms of like products and like choices in analysis while retaining
+order and duplicate occurrences. `day * low .. high` means
+`day * (low .. high)`. `x0 * y0 -> x1 * y1` connects two planes' positions.
+Numbers are permitted in endpoint roles such as `0 .. revenue`. Arithmetic,
+bare span or arrow chains and compound right-hand keys are invalid.
+See §§6.11 and 12.5 for tokenization and recovery.
 
 ### 39.3 Products, grouping and nesting
 
-For a row r, `x * y` supplies `(x(r), y(r))`. The possible domain is the
-ordered product of the two domains. There is no table cross join. The
-first coordinate is horizontal and the second vertical before any physical
-coordinate transform. Axis swaps are observable.
+Before a physical transform, `x * y` puts x horizontally and y vertically.
+In a product factor `(city / state) * population`, state is the outer band.
+In `(time * sales) / region`, each region gets a panel. `score / cohort`
+creates a distribution panel per cohort when consumed by Histogram.
+Repeated family keys form an outermost-first path. Observed paths become
+panels with escaped labels. An explicit layout can wrap or arrange the
+family. A competing key is E1307. Empty grid slots supply no data.
 
-The proposed direction of `S / k` is **S within each k**. Classify roles
-during analysis, before choosing the layout algorithm.
-
-- A nested categorical factor inside a product allocates sub-bands for
-  the left values inside the right key's bands. A supported temporal
-  bucket can play the outer role. For `(city / state) * population`,
-  Portland in two states identifies two different positions.
-- A complete space under `/` creates an indexed family. For
-  `((time * sales) / region) / country`, each country contains a family
-  of regions. Preserve the hierarchy. A complete measure space such as
-  `score / cohort` would create one distribution per cohort in this mode.
-  The older histogram-dodge convention remains available in legacy mode.
-- `S by k` creates the same key classes in a shared frame. Groups preserve
-  within-class source order before any explicit ordering. A local
-  `group:` adds a refinement. Repeating a resolved key adds no split.
-  Structural keys and generated series survive changes to color or style.
-
-In this proposed pair, both spaces have one series per city. The first
-overlays the series in one plot. The second allocates a separate panel
-for each city. Changing the stroke leaves membership unchanged.
-
-```text
-Space((day * high) by city) {
-    Line(stroke: "#333333")
-}
-
-Space((day * high) / city) {
-    Line(stroke: city)
+```ag
+Algraf(version: "1.0")
+Chart(data: "temperature_readings.csv") {
+    Space(day * noon by city) { Line(stroke: city) }
 }
 ```
 
-Keys compare typed values, never formatted labels. For grouping, the
-proposed null rule is one missing class per distinct key tuple. Invalid
-keys are reported separately. Glyph matching retains the nonmatching
-null rule of §14.27. Partition conservation applies to admitted rows of
-one source. A join can have multiple hosts per key.
-
-Layout arranges the chosen family. Column count, panel spacing, label
-maps and shared/free training cannot replace its members. Translate a
-legacy grid-only declaration to one explicit family. Coalesce identical
-key selections and diagnose incompatible ones with both spans. Preserve
-empty Cartesian grid cells as slots. Do not invent observations for them.
-In the new mode, row and column layout arguments can arrange existing
-family keys only. A new key needs an explicit nesting expression.
+`by` adds a key to the shared-frame grouping tuple. Repeat it to refine
+membership. A layer `group:` further refines that tuple. Comparison uses
+typed keys, with one missing class per tuple. A change to color alone
+cannot split a structural Line, Path, Area or Ribbon. Glyph keys retain
+their separate nonmatching null rule (§14.27).
 
 ### 39.4 Tagged alternatives and traversal
 
-Two compatible alternatives have the same positional roles and arity,
-with a common domain for each corresponding component. Integer and float
-measurements can share a numeric domain. A temporal value and an ordinary
-number cannot. A shared representation alone cannot establish physical
-units. Incompatible known shapes fail analysis. Unknown schema information
-can defer the check during editing.
+A blend shares the coordinate domains of its arms. Their ordered roles
+and arity MUST agree. Numeric integer and float values can share an axis.
+Time and number, or Boolean and text, cannot silently coerce. Choice
+operands must retain the same band hierarchy. Dimension or role mismatch
+is diagnosed before rendering. Each valid occurrence contributes even
+when labels, positions or source columns coincide.
 
-A blend tags each branch by its source occurrence. Repeated `x + x`
-supplies two observations per valid row. The trained domain may be
-unchanged. A histogram counts both contributions and preserves their
-series identities. A Point layer receives both even when the resulting
-pixels coincide.
+| Expression | Observations from a complete row |
+| --- | --- |
+| `day * (low + high)` | Two tagged measurements |
+| `day * (low + low)` | Two observations with distinct occurrence labels |
+| `(x0 + x1) * (y0 + y1)` | Four pairs, left factor varying slowest |
+| `x0 * y0 + x1 * y1` | Two paired alternatives |
 
-Choices in separate factors vary independently within one row.
-`(x0 + x1) * (y0 + y1)` gives four positions in left-major order.
-`(x0 * y0) + (x1 * y1)` gives exactly two. One null arm does not erase
-a valid sibling. A missing component invalidates only the positions that
-need it. Keep the ordered choice path for compound alternatives.
-
-Use the occurrence path as the structural series identity. A proposed
-`series` reference exposes a generated categorical label. For example,
-`Line(stroke: series)` over `day * (actual + forecast)` has two series.
-Grouping by that same identity again is harmless. Preserve a real column
-named `series`. Require disambiguation for a generated reference on
-collision. The explicit spelling and display labels for repeated arms
-are open decisions for [plan 7](V1_0_7_PLAN.md).
-
-Two expressions can agree on domains, tags and multiplicities and differ
-in sequence. The proposed traversal is arm-major for a top-level blend
-and row-major for choices inside a product. Preserve branch order and
-stable ties. For a grouped Line, sort valid runs by x. Preserve emission
-order for a Path unless the author supplies an explicit order within
-the group. A candidate `orderBy: [series, day]` makes ordering visible.
-Do not distribute a product across a blend unless the consumer's required
-equivalence, including order and provenance, has been proved. See the
-[weather counterexample](V1_ARCHITECTURE_CHANGES.md#62-weather-order-and-grouping).
+A top-level choice traverses arms before rows. Independent product choices
+traverse rows before arms. Invalid cells affect only the observations
+using them. The generated category is `series`, then `__series`, then
+`__series_1`, etc. on collision. Multiple varying factors use a joined label.
+A duplicate receives a suffix such as ` (2)`. Series identity survives
+restyling and enters grouping automatically. The per-row expansion limit
+is 4096 alternatives (E1308). Materialization costs grow with row count
+times alternatives. The separate raw mark budget still applies (§24).
 
 ### 39.5 Extents and connections
 
-In 1.0 the operators are implemented. From tightest to loosest the
-precedence is parentheses, `/`, `..`, `*`, `+`, `->`, `by`.
-Unparenthesized chains are errors (E1308). A numeric literal is valid
-as an endpoint. A typed two-dimensional extent binds Interval or Rect.
-Ribbon requires a y extent. A directed plane binds Segment, Arrow or
-Point (both endpoints). A scalar movement can be lifted with a fixed
-factor. Typed endpoints and explicit endpoint properties conflict
-(E1308). The renderer MUST omit incomplete or reversed input with a
-single R0007 summary per projection. Equal endpoints remain valid and
-a zero-length arrow omits the arrowhead. Polar endpoint marks are
-unsupported. A longitude/latitude connection uses one fitted projection.
-
-
-An interval `a .. b` requires compatible numeric or temporal bounds with
-`a ≤ b`. A pair of equal endpoints is a valid zero-width extent. Diagnose
-a known reversed literal pair during analysis. Report reversed data
-bounds in aggregate and omit invalid extents. Never swap them implicitly.
-A signed bar can retain its existing baseline behavior independently.
-
-A connection `p -> q` preserves both positions and their order. Require
-equal arity and compatible corresponding domains. A product with one
-connection and fixed positional factors lifts the fixed factors into both
-endpoints. Thus `category * (before -> after)` connects
-`(category, before)` to `(category, after)`. A missing endpoint makes
-that connection incomplete. A zero-length connection retains its identity
-without requiring an arrowhead. Two independent connections in a product
-or a chain of connections need a separate trajectory contract and are
-deferred.
-
-| Candidate space | Consumer | Result |
+| Space | Consumer | Meaning |
 | --- | --- | --- |
-| `day * (low + high)` | Point | Two tagged positions per complete row |
-| `day * (low .. high)` | Interval | One vertical extent per row |
-| `day * (low .. high)` | Ribbon | Ordered upper and lower runs within each group |
-| `(start .. finish) * task` | Rect | One temporal extent in each task band |
-| `(xmin .. xmax) * (ymin .. ymax)` | Rect | Product of two extents |
-| `category * (before -> after)` | Segment plus Point | One segment and its two endpoint marks |
-| `(x0 * y0) -> (x1 * y1)` | Arrow | A directed change in a plane |
+| `day * (low .. high)` | Interval or Ribbon | One segment per day or a filled band |
+| `(start .. finish) * task` | Rect | A time span across a task band |
+| `(xmin .. xmax) * (ymin .. ymax)` | Rect | Two measured extents |
+| `category * (before -> after)` | Segment and Point | One connector and both endpoint markers |
+| `(x0 * y0) -> (x1 * y1)` | Arrow | Directed change on two axes |
 
-A typed extent supplies the corresponding bounds. Do not require redundant
-properties or accept contradictory definitions. A plain value axis cannot
-satisfy an interval-only consumer. A pair of coordinates alone cannot
-satisfy an Arrow. Legacy explicit properties remain available in legacy
-mode. Interpolating a ribbon is a geometry operation. The span supplies
-only the individual measured extents.
+An extent requires compatible ordered bounds. Directed connections preserve
+the endpoint order. A product can lift one scalar connection across a fixed
+factor. Both endpoints train the applicable scales. Projected longitude
+and latitude pairs use the same fitted projection. Polar endpoint marks,
+mixing extents with directed factors, two independent connections and
+tagged alternatives of endpoint shapes are unsupported. Interval needs
+one extent, Ribbon a y extent, and Rect an extent or categorical band
+on each axis. Typed bindings conflict with explicit endpoint properties.
 
-### 39.6 Membership, missingness and statistics
+Known reversed literals and incompatible roles emit E1308. Incomplete
+or reversed rows are omitted with one R0007 summary per projection.
+Equal bounds are valid. A zero-length arrow has no head. A directed
+Point emits two raw marks and two pickable sidecar entries. The end
+identifier appends `:end` to the first identifier.
 
-The candidate policy distinguishes a present zero, an explicit null, a
-missing combination and an invalid value. Apply policy to the relevant
-role before computing counts, bounds, connections or legends. Only an
-operation with a known expected domain can detect an absent combination.
+### 39.6 Ordering, missing values and statistics
 
-| Input | Proposed default | Explicit alternative or constraint |
+Space accepts `orderBy: [column, ...]` for stable ascending order inside a
+group. Otherwise a Cartesian Line sorts by x and Path uses source order.
+The default `missing: "gap"` breaks a sorted line at an absent group value
+on the panel's observed x grid. `"omit"` joins the remaining samples.
+`"zero"` supplies a zero contribution on a known grid. A present zero
+remains data. An incomplete stack breaks at that x under the gap policy.
+An explicit order or an unordered path gives no inferred calendar grid.
+These policies do not repair invalid endpoint pairs.
+
+A declared Derive uses its declared source and explicit keys. A generated
+statistic uses its active table, matched host selection, family and
+structural groups. Shared axes pool eligible domains. A shared bin grid
+reuses the training population's boundaries while reducing each selection
+separately. Use `Space(score by team)` for independent distributions on
+one frame, `Histogram(group: team)` for stacked counts, and `score / team`
+for panels. A tagged histogram stacks the generated series by default.
+A mapped Histogram fill MUST name a grouping key. A literal fill changes
+only the paint.
+
+### 39.7 Keyed placement and scales
+
+A glyph call selects child rows using the resolved key map and ancestor
+contexts. Duplicate hosts give separate instances. Project the anchor
+first, then translate and scale the local panel in screen pixels. Honor
+authored layer order, clipping, depth eight and the host mark budget.
+Scale sharing cannot admit rows from another instance into a reducer.
+
+`size` specifies diameter. `area` specifies a nonnegative quantity.
+For domain [0, M] and radius range [0, R], the painted disk has radius
+`R × sqrt(min(v / M, 1))`. Padding lies outside the disk. See §14.27 for
+defaults, E2206, R0008 and legend swatches. A full normalized disk with
+total T > 0 has slice sweep `2π × count / T`. Equal counts have equal
+areas across disks if totals and host values use a common unit conversion
+and share an unsaturated scale. See the [grid](../examples/city_area_grid.ag)
+and [map](../examples/city_area_map.ag). Unit consistency is the author's
+responsibility.
+
+### 39.8 Migration
+
+Keep a copy of the original output, add the header explicitly, then compare
+panel membership, mark counts, guides and order. Formatting never inserts
+the header. Unsupported structural operators in legacy space expressions
+produce E1309. Legacy blend syntax retains E1305. See §26 for the catalogue.
+
+| Existing input | 1.0 form | Difference and advice |
 | --- | --- | --- |
-| Present zero | Include the observation at zero | Never turn zero into a missing value |
-| Null coordinate | Break a connected run, skip an incomplete point or interval | Explicit omission can join the surrounding valid samples |
-| Missing group at a known x | Gap for a connected series or incomplete stack | Allow explicit zero contribution for a quantitative measure |
-| No known x grid | Use observed positions only | Do not infer a missing date from numeric distance |
-| Invalid value | Report the affected role and count, exclude unusable observations | A missing-value policy cannot legalize reversed bounds |
+| `(quarter / type) * amount` | `(type / quarter) * amount` | Swap band operands to keep quarter outside. Check tick order. |
+| `(time * sales) / region` | Same | Keep region panels. Use facetColumns to change wrapping. |
+| Grid alone on region | Explicit `(time * sales) / region` plus layout | Declare membership before arranging it. Remove conflicting keys. |
+| Histogram on `score / cohort` | Explicit grouped bins and dodge bounds | In 1.0 the old expression makes panels. Keep legacy mode for automatic dodge. |
+| Histogram with `fill: team` | Add `group: team` | Preserve stacking explicitly. |
+| Line with `stroke: team` | `Space(time * sales by team)` | Recolor without joining teams. Preserve `group:` if already explicit. |
+| Ribbon with a union and bounds | `day * low .. high` and `Ribbon()` | Remove duplicate properties. Check every other layer using that axis. |
+| Point on a union | `day * (low + high)` | Expect two observations per complete row. Use an extent for a single range. |
+| Legacy zero-filled stack | `missing: "zero"` | Request zero only when an absent combination means zero. |
+| Glyph called Arrow or Interval | Rename the glyph before opting in | Legacy files keep the original call. |
+| Mapped glyph size | Keep `size:` or switch explicitly to `area:` | Diameter and area have different units. Compare legend radii. |
 
-For a stack with an unknown contribution, the proposed gap covers the
-affected stack at that x. A known zero remains a valid contribution.
-Keep the existing §14.14 zero-fill convention for legacy stacks. Candidate
-`missing` choices and their scope require review before promotion.
-
-Lower each statistical layer with its active source, outer memberships,
-local keys, missing policy, traversal and scale scope. A histogram over
-a chart, a country facet and a city glyph uses the same operation over
-different selected rows. Keep declared derives tied to their declared
-inputs. Preserve inherited keys through a scoped result or explicit
-output fields. A shared count axis pools the resulting domains. It never
-pools samples for the count. An explicitly common bin grid can use the
-combined input range without merging the counts.
-
-### 39.7 Placement, scaling and guides
-
-Use placement between graphics. The shorthand `G @ P` denotes keyed
-matching and local placement. Keep ordinary glyph calls. A readable
-`Place` layer remains optional. The glyph key, any explicit key map and
-the resolved ancestor chain determine the matches. Layout supplies a
-grid slot or a host anchor. Coordinates, local facets, scales and ordered
-layers inside the member survive the change of placement.
-
-A projected glyph uses a projected anchor p and local unit position u.
-For radius r, placement gives `p + r u` before any configured offset.
-The host projection does not deform the local pie. Apply the child's
-padding and clip policy in screen space. Each level uses the same panel
-rules and respects the existing recursion and mark budgets.
-
-Train automatic position domains on every eligible position used by the
-mark, including both endpoints of extents and connections. Keep explicit
-bounds and post-stat visual zoom distinct. A trained mapping supplies
-both marks and guide samples. Report a varying stroke that the selected
-geometry cannot represent, or realize the variation with a corresponding
-legend. A constant stroke must not silently stand in for a gradient key.
-
-Keep fixed dimensions and mapped glyph diameter. Add a mutually exclusive
-area choice, such as `pie(area: population)`. For a nonnegative input v
-and a positive reference maximum M, the proposed painted disk radius is
-`rMax × sqrt(v / M)`. A zero value gives zero area. Exclude nulls and
-report negative or non-finite values. With no positive maximum, emit
-no positive-area instances and avoid division by zero. A matching legend
-uses the same radius. Padding around a disk must not silently shrink the
-encoded radius. Explicit nonzero minima or saturation would invalidate
-a claim of strict proportionality.
-
-For nonnegative group counts summing to T > 0, a normalized polar stack
-assigns sweep `2π × count / T`. Skip invalid totals with a diagnostic.
-When T equals the host quantity in consistent units, equal counts have
-equal wedge areas across full pies sharing one unsaturated area scale.
-See the [eight-city example](V1_ARCHITECTURE_CHANGES.md#64-city-pies-on-a-map).
-
-### 39.8 Compatibility and promotion
-
-| Current surface | Candidate migration | Evidence required before changing meaning |
-| --- | --- | --- |
-| `(quarter / type) * amount` | `(type / quarter) * amount` | Match outer and inner band order, ticks and width |
-| `(time * sales) / region` | Same structure | Preserve each panel's observations and default shared axes |
-| Histogram over `score / cohort` | Keep legacy dodge or use explicit grouped bins and dodge bounds | Do not silently convert dodge to separate panels |
-| `Line(stroke: team)` | Partition the space by team or preserve an explicit layer group | Recolor without changing series membership |
-| Ribbon with explicit bounds on a union | Use a span only when both endpoints and all consuming layers agree | Compare measured bounds, groups and gaps |
-| Grid plus space facet | Coalesce matching keys, report contradictions | Show both declarations and preserve empty slots |
-| Glyph with mapped size | Retain diameter unless area is requested | Verify mark and legend units agree |
-
-Use existing diagnostics where the contract matches. Examples include
-`E1302` for incompatible geometry, `E1306` for target dimensionality,
-`E2203`–`E2206` for glyph arguments and `E2209`–`E2210` for limits.
-Keep `E1305` specific to legacy blend syntax. `E1304` remains reserved
-for incompatible blend domains. Distinguish conflicting membership,
-incompatible span and connection operands, missing ordering information,
-ambiguous series references and invalid runtime values when defining
-new diagnostics. Reserve new codes in §26 and the core registry before
-emission. Use the offending source span and related locations even after
-lowering. This draft introduces no new emitted codes.
-
-For each promoted rule, update the affected lexical, grammar, AST, typing,
-geometry, statistics, scale, layout, rendering, diagnostic and tooling
-sections as applicable. Include the corresponding [work plan](V1_0_0_PLAN.md#work-sequence),
-examples, template and editor updates. Remove or narrow the provisional
-text as soon as the implemented contract replaces it.
+Ordinary glyph calls are the placement syntax. `G @ P` is mathematical
+notation only. There is no Place alias, trajectory chain or implicit
+rewrite of a chart during formatting. See the [release review](V1_0_10_PLAN.md)
+for the Rust, JSON, browser and editor compatibility boundaries.

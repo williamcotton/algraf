@@ -560,6 +560,7 @@ impl Analyzer<'_> {
         };
 
         Some(DeriveIr {
+            groups: Vec::new(),
             panel: None,
             scope: StatScopeIr::Chart,
             name,

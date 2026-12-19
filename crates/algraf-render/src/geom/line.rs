@@ -473,7 +473,9 @@ pub(super) fn render_ribbon(
         if points.len() < 2 {
             continue;
         }
-        points.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if geo.traversal.order.is_empty() {
+            points.sort_by(|a, b| a.0.total_cmp(&b.0));
+        }
         let mut d = String::new();
         for (i, (x, _, ymax, _)) in points.iter().enumerate() {
             let cmd = if i == 0 { 'M' } else { 'L' };

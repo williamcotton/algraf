@@ -25,6 +25,14 @@ pub struct DocumentState {
 }
 
 impl DocumentState {
+    pub(crate) fn structural_algebra(&self) -> bool {
+        if let Some(ir) = self.analysis.as_ref().and_then(|a| a.ir.as_ref()) {
+            return ir.structural;
+        }
+        algraf_syntax::ast::Root::cast(algraf_syntax::parse(&self.text).syntax())
+            .is_some_and(|root| root.structural_algebra())
+    }
+
     /// State for a document whose analysis has not completed yet: the text and
     /// version are current, and everything derived from analysis is empty
     /// until the blocking analysis lands (spec §21.3).

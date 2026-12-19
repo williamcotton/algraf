@@ -1326,3 +1326,39 @@ fn lsp_position_helper_counts_utf16_code_units() {
     assert_eq!(position.line, 1);
     assert_eq!(position.character, 14);
 }
+
+#[tokio::test]
+async fn structural_preview_and_diagnostic_ranges_use_the_document_header() {
+    let dir = temp_project("structural-preview");
+    std::fs::write(dir.join("d.csv"), "x,lo,hi\n1,2,3\n2,1,5\n").unwrap();
+    let src = r#"Algraf(version: "1.0") Chart(data: "d.csv", title: "🌡️ °C") { Space(x * lo .. hi) { Interval() } }"#;
+    let (mut service, mut socket) = initialized_service().await;
+    for (name, source) in [
+        ("good.ag", src.to_string()),
+        ("bad.ag", src.replace("lo .. hi", "lo .. hi .. hi")),
+    ] {
+        let path = dir.join(name);
+        std::fs::write(&path, &source).unwrap();
+        let uri = Url::from_file_path(path).unwrap();
+        open_document(&mut service, uri.clone(), &source).await;
+        let notification = next_client_notification(&mut socket).await;
+        let params: PublishDiagnosticsParams =
+            serde_json::from_value(notification.params().unwrap().clone()).unwrap();
+        if name == "good.ag" {
+            let result: serde_json::Value =
+                request_result(&mut service, "algraf/preview", 40, json!({"uri":uri})).await;
+            assert!(result["svg"].as_str().unwrap().contains("<svg"));
+        } else {
+            let i = source.rfind("..").unwrap();
+            let expected = Range::new(utf16_position(&source, i), utf16_position(&source, i + 2));
+            assert!(
+                params
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.range == expected && d.message.contains("chained")),
+                "{:?}",
+                params.diagnostics
+            );
+        }
+    }
+}

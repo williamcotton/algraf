@@ -988,7 +988,7 @@ pub fn glyph_call_doc_args() -> &'static [ArgDoc] {
 /// Call-site argument names accepted by a glyph mark invocation (spec §14.27).
 pub fn glyph_call_arg_names() -> &'static [&'static str] {
     &[
-        "size", "width", "height", "clip", "padding", "at", "dx", "dy", "legend",
+        "size", "area", "width", "height", "clip", "padding", "at", "dx", "dy", "legend",
     ]
 }
 
@@ -1033,6 +1033,7 @@ pub fn declaration_arg_names(decl: &str) -> &'static [&'static str] {
             "fill",
             "stroke",
             "size",
+            "area",
             "strokeWidth",
             "palette",
             "gradient",
@@ -1695,13 +1696,13 @@ impl GeometryDef {
 /// Human-facing geometry documentation shared by LSP completion and hover.
 pub fn geometry_doc(name: &str) -> &'static str {
     match name {
-        "Point" => "Draws one point per row in the inherited space.",
+        "Point" => "Draws one marker per position, including both endpoints of a 1.0 connection.",
         "Line" => "Draws connected line segments through row coordinates.",
-        "Path" => "Draws an ungrouped connected path through row coordinates.",
+        "Path" => "Connects positions in source order within each series unless an explicit order is supplied.",
         "Bar" => {
             "Draws bars as categorical bands or inset temporal slots, including grouped temporal slots, in the inherited Cartesian space."
         }
-        "Rect" => "Draws rectangles from explicit boundary properties.",
+        "Rect" => "Draws rectangles from explicit bounds or typed 1.0 extents.",
         "Histogram" => "Bins one continuous vector and draws count bars.",
         "FreqPoly" => "Bins one continuous vector and connects bin centers.",
         "Bin2D" => "Bins two continuous dimensions into rectangles.",
@@ -1724,7 +1725,8 @@ pub fn geometry_doc(name: &str) -> &'static str {
         "Text" => "Draws text labels in the inherited space.",
         "Label" => "Draws one terminal text label per series at the physical start or end.",
         "Image" => "Draws one local image per row in the inherited space.",
-        "Interval"=>"Draws a typed extent in a 1.0 plane.", "Arrow"=>"Draws a directed 1.0 connection.",
+        "Interval" => "Draws a typed extent in a 1.0 plane.",
+        "Arrow" => "Draws a directed 1.0 connection.",
         "Segment" => "Draws explicit line segments between endpoints.",
         "Geo" => "Draws geometry values in a spatial space.",
         "Graticule" => "Draws projected longitude/latitude grid lines in a spatial space.",
@@ -1741,7 +1743,10 @@ pub fn property_doc(name: &str) -> &'static str {
         "strokeWidth" => "Stroke width numeric setting.",
         "dash" => "Line dash style: `\"solid\"`, `\"dotted\"`, or `\"dashed\"`.",
         "alpha" => "Opacity setting or data column mapping.",
-        "size" => "Point or text size setting or data column mapping.",
+        "size" => "Point or text size, or a host column for glyph diameter.",
+        "area" => "Nonnegative host quantity mapped to glyph disk area. Range values are radii in pixels.",
+        "orderBy" => "Stable ascending order of columns within each series in 1.0.",
+        "missing" => "Use gap, omit or zero for missing observations in a 1.0 series.",
         "shape" => "Point shape setting or data column mapping.",
         "src" => "Local image source path or string column mapping.",
         "group" => "Series grouping column, independent from color aesthetics.",

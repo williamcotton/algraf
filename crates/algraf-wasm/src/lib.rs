@@ -775,6 +775,26 @@ mod tests {
     }
 
     #[test]
+    fn structural_sources_preserve_byte_offsets_and_virtual_file_marks() {
+        let source = r#"Algraf(version: "1.0") Chart(data: "penguins.csv", title: "🌡️") { Space(flipper_length * (0 -> body_mass)) { Arrow() Point(tooltip: [species]) } }"#;
+        let outcome = render_to_svg(source, files());
+        assert!(outcome.error.is_none(), "{:?}", outcome.error);
+        let svg = outcome.svg.unwrap();
+        assert_eq!(svg.matches("<circle ").count(), 4);
+        let parsed: serde_json::Value = serde_json::from_str(&outcome.sidecar.unwrap()).unwrap();
+        assert_eq!(parsed["version"], 1);
+        assert_eq!(parsed["marks"].as_array().unwrap().len(), 4);
+        let offset = source.find("->").unwrap();
+        let parsed = algraf_syntax::parse(source);
+        let op = parsed
+            .syntax()
+            .descendants_with_tokens()
+            .find(|n| n.to_string() == "->")
+            .unwrap();
+        assert_eq!(u32::from(op.text_range().start()) as usize, offset);
+    }
+
+    #[test]
     fn render_sidecar_includes_event_emitter_metadata() {
         let source = "Chart(data: \"penguins.csv\", width: 760, height: 500) {\n    Space(flipper_length * body_mass) {\n        Point(fill: species)\n        On(event: \"click\", emit: species)\n    }\n}\n";
         let outcome = render_to_svg(source, files());

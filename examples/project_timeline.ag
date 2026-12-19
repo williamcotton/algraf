@@ -1,0 +1,11 @@
+Algraf(version: "1.0")
+Chart(data: "project_timeline.csv", width: 830, height: 335,
+      title: "From research to launch", subtitle: "Production schedule for the May issue") {
+    Theme(name: "minimal")
+    Guide(axis: y, label: "Task")
+    Guide(axis: x, label: "May 2026")
+    Scale(fill: team, label: "Team")
+    Space((start .. finish) * task) {
+        Rect(fill: team, alpha: 0.85)
+    }
+}

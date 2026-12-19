@@ -1059,3 +1059,55 @@ fn render_multi_chart_to_stdout_is_a_usage_error() {
         stderr(&output)
     );
 }
+
+#[test]
+fn structural_inspection_retains_source_scope_occurrences_and_byte_spans() {
+    let inspect = |command: &str, name: &str| {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples")
+            .join(name);
+        let out = Command::new(bin())
+            .arg(command)
+            .arg(&file)
+            .arg("--json")
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        serde_json::from_slice::<serde_json::Value>(&out.stdout).unwrap()
+    };
+    let ast = inspect("ast", "temperature_intervals.ag");
+    let src = include_str!("../../../examples/temperature_intervals.ag");
+    fn find_interval(value: &serde_json::Value) -> Option<&serde_json::Value> {
+        if value["text"] == ".." {
+            return Some(value);
+        }
+        value["children"].as_array()?.iter().find_map(find_interval)
+    }
+    let offset = src.find("..").unwrap();
+    assert_eq!(
+        find_interval(&ast).unwrap()["span"],
+        serde_json::json!({"start":offset,"end":offset+2})
+    );
+    let ir = inspect("ir", "tagged_temperatures.ag");
+    assert_eq!(ir["structural"], true);
+    assert_eq!(
+        ir["observations"][0]["labels"],
+        serde_json::json!(["low", "high"])
+    );
+    assert_eq!(ir["observations"][0]["armMajor"], false);
+    let panel = &ir["spaces"][0];
+    assert_eq!(panel["facet"]["name"], "city");
+    assert_eq!(panel["dimensions"], 2);
+    assert_eq!(panel["geometries"][0]["groups"][0]["name"], "series");
+    let legacy = inspect("ir", "city_histograms.ag");
+    assert_eq!(legacy["structural"], false);
+    let bins = &legacy["derivedTables"][0];
+    assert_eq!(bins["data"]["name"], "readings");
+    assert_eq!(bins["scope"]["kind"], "glyph");
+    assert_eq!(bins["scope"]["keys"][0]["name"], "city");
+    assert_eq!(bins["scope"]["scales"], "shared");
+}

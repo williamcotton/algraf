@@ -116,9 +116,31 @@ impl Analyzer<'_> {
                 histogram
                     .mappings
                     .iter()
-                    .find(|m| m.aesthetic == PropertyKey::Fill)
+                    .find(|m| !self.structural && m.aesthetic == PropertyKey::Fill)
             })
             .map(|m| m.column.clone());
+        if self.structural {
+            if let Some(fill) = histogram
+                .mappings
+                .iter()
+                .find(|m| m.aesthetic == PropertyKey::Fill)
+            {
+                if !group.as_ref().is_some_and(|g| g.name == fill.column.name)
+                    && !histogram
+                        .traversal
+                        .groups
+                        .iter()
+                        .any(|g| g.name == fill.column.name)
+                {
+                    self.diag(Diagnostic::error(
+                        codes::E1308,
+                        "Histogram fill must use a grouping key. Add by or group first",
+                        fill.span,
+                    ));
+                    return None;
+                }
+            }
+        }
 
         if let Some(group) = group {
             if input.dtype == DataType::Temporal {
@@ -734,6 +756,24 @@ impl Analyzer<'_> {
         } else {
             grouped_histogram_mappings("bin_start", "bin_end", orientation, false, group_col, span)
         };
+        let mut mappings = mappings;
+        if self.structural {
+            if let Some(fill) = mapping_column(histogram, PropertyKey::Fill) {
+                mappings.retain(|m| m.aesthetic != PropertyKey::Fill);
+                mappings.push(AestheticMapping {
+                    aesthetic: PropertyKey::Fill,
+                    column: fill,
+                    span,
+                });
+            } else if histogram
+                .settings
+                .iter()
+                .any(|s| s.name == PropertyKey::Fill)
+            {
+                mappings.retain(|m| m.aesthetic != PropertyKey::Fill);
+                settings.extend(passthrough_settings(histogram, &[PropertyKey::Fill]));
+            }
+        }
         // Pass through stroke/strokeWidth/alpha; `fill` is a mapping here.
         settings.extend(passthrough_settings(histogram, GROUPED_RECT_SETTINGS));
         let rect = GeometryIr {
@@ -968,6 +1008,7 @@ impl Analyzer<'_> {
         let options = self.density_options(density);
         let output_schema = density_output_schema();
         let derive = DeriveIr {
+            groups: Vec::new(),
             panel: None,
             scope: StatScopeIr::Space,
             name: name.clone(),
@@ -1023,6 +1064,7 @@ impl Analyzer<'_> {
         let name = self.next_synthetic("density");
         let options = self.density_options(density);
         let derive = DeriveIr {
+            groups: Vec::new(),
             panel: None,
             scope: StatScopeIr::Space,
             name: name.clone(),
@@ -1197,6 +1239,7 @@ impl Analyzer<'_> {
         };
 
         let derive = DeriveIr {
+            groups: Vec::new(),
             panel: None,
             scope: StatScopeIr::Space,
             name: name.clone(),
@@ -1388,6 +1431,7 @@ fn stat_derive_for_data(
     span: Span,
 ) -> DeriveIr {
     DeriveIr {
+        groups: Vec::new(),
         panel: None,
         scope: StatScopeIr::Space,
         name,
@@ -1648,6 +1692,8 @@ fn histogram_rect_parts(
     };
     let mut settings = vec![fixed_setting(baseline_key, 0.0, span)];
     settings.extend(passthrough_settings(histogram, FILL_SETTINGS));
+    let mut mappings = mappings;
+    mappings.extend(passthrough_mappings(histogram, &[PropertyKey::Fill]));
     (mappings, settings)
 }
 

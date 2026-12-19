@@ -113,12 +113,14 @@ Use `Chart(data: input)` with `--data - --data-format arrow-stream`, or use a
 
 ## Algebra
 
-Algebra defines visual topology.
+Algebra defines visual topology. These first examples use legacy mode.
+With `Algraf(version: "1.0")`, the right key is outermost in a band and
+blends supply tagged observations. See [structural algebra](#structural-algebra-in-10).
 
 ```ag
 Space(x * y) { }          // Cartesian x by y
 Space((quarter / type) * amount) { }  // type nested inside quarter
-Space(a + b) { }          // blend compatible dimensions
+Space((a + b)) { }        // blend compatible dimensions
 Space((a + b) * y) { }    // parenthesize blends
 ```
 
@@ -340,7 +342,9 @@ Algraf(version: "0.21", features: ["sql"])
 
 Arguments:
 
-- `version`: string. Required when the header is present.
+- `version` is required with a header. `"1.0"` and `"1.0.0"` select
+  structural algebra. Accepted 0.x versions through 0.21 and unversioned
+  files keep legacy algebra. Feature gates are separate.
 - `features`: array of strings. Recognized feature gates are `sql`, `network`,
   `plugins`, and `experimental`; only `sql` enables a shipped source feature.
 
@@ -396,7 +400,7 @@ TopoJson("map.topojson", object: "counties")
 Sqlite("data.db", "SELECT x, y FROM points ORDER BY x")
 ```
 
-`Sqlite(...)` requires `Algraf(version: "0.21", features: ["sql"])` and a
+`Sqlite(...)` requires `features: ["sql"]` with a 0.21 or 1.0 header and a
 native runtime with SQL support. `GeoJson`, `Shapefile`, `Parquet`, and
 `TopoJson` are explicit loader constructors. Bare string paths infer by
 extension.
@@ -443,6 +447,8 @@ projection    string
 zoomX         [number | null, number | null]
 zoomY         [number | null, number | null]
 aspect        positive number
+orderBy       [column, ...] in 1.0
+missing       "gap" | "omit" | "zero" in 1.0
 ```
 
 The first positional item in `Space(...)` is always algebra, not a named
@@ -581,6 +587,7 @@ integer        boolean
 fill           column
 stroke         column
 size           column
+area           numeric host column for a glyph
 strokeWidth    column
 palette        "default" | "accent"
 gradient       "viridis", array of colors, or array of Stop(...)
@@ -697,7 +704,8 @@ scales   "shared" | "local"
 Glyph call arguments:
 
 ```text
-size      column
+size      diameter column
+area      nonnegative host column, excludes size, width and height
 width     number
 height    number
 clip      "rect" | "circle" | false
@@ -787,6 +795,11 @@ Use `Space((day * noon) / city)` for panels. A band factor is
 `inner / outer`. Existing files keep legacy band order and color grouping.
 Space options `orderBy: [day]` and `missing: "gap" | "omit" | "zero"`
 control traversal. A full blend visits arms first, a product visits rows first.
+Generated statistics retain the grouping keys. Use
+`Space(score by team) { Histogram(fill: team) }` for separate counts
+on one grid, or `Space(score / team)` to give each team a panel.
+To stack within bins use `Histogram(group: team)`. A mapped fill alone
+only implies grouping in legacy files.
 
 ### Intervals and arrows in 1.0
 
@@ -808,7 +821,9 @@ Zero and missing values skip the glyph. Set just one of area, diameter
 
 ## Complete Geometry Property Reference
 
-Required properties are marked with `*`.
+Required properties are marked with `*`. In 1.0, typed intervals or
+connections can supply the corresponding required bounds for Rect, Ribbon
+and Segment. Do not repeat those properties explicitly.
 
 ```text
 Point:
@@ -858,6 +873,12 @@ Density:
 ErrorBar:
   xmin, xmax, ymin, ymax, orientation, capWidth, stroke, strokeWidth, dash,
   alpha
+
+Interval:
+  stroke, strokeWidth, dash, alpha (requires one extent)
+
+Arrow:
+  stroke, strokeWidth, dash, alpha (requires a connection)
 
 LineRange:
   xmin, xmax, ymin, ymax, orientation, stroke, strokeWidth, dash, alpha

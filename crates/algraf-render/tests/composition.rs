@@ -558,3 +558,60 @@ fn moving_city_pies_preserves_angles_and_count_areas() {
         assert!(sectors.next().is_none());
     }
 }
+
+#[test]
+fn generated_statistics_keep_all_structural_keys_and_repeated_arms() {
+    let rows = "day,team,zone,lo,hi,series\n1,A,X,1,20,s\n2,A,X,2,30,s\n1,B,X,3,25,s\n2,B,X,4,35,s\n1,A,Y,5,22,t\n2,A,Y,6,24,t\n1,B,Y,7,30,t\n2,B,Y,8,36,t\n";
+    for (expr, expected) in [
+        ("lo by team by zone", 4),
+        ("lo + lo", 2),
+        ("lo + lo by team by zone", 8),
+    ] {
+        let src = format!(
+            r#"Algraf(version: "1.0") Chart(data: "weather.csv") {{ Space({expr}) {{ Histogram(binWidth: 10, boundary: 0) }} }}"#
+        );
+        let d = draw_list(&src, rows);
+        let heights = d
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Rect {
+                    role: DrawRole::Mark,
+                    height,
+                    ..
+                } if *height > 0. => Some(*height),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(heights.len(), expected, "{expr} {heights:?}");
+        assert!(heights.iter().all(|h| (h - heights[0]).abs() < 1e-6));
+    }
+    for mark in ["Density()", "FreqPoly(binWidth: 1)"] {
+        let src = format!(
+            r#"Algraf(version: "1.0") Chart(data: "weather.csv") {{ Space(lo + hi by team) {{ {mark} }} }}"#
+        );
+        let d = draw_list(&src, rows);
+        let paths = d
+            .ops
+            .iter()
+            .filter(|op| {
+                matches!(
+                    op,
+                    DrawOp::Path {
+                        role: DrawRole::Mark,
+                        ..
+                    }
+                )
+            })
+            .count();
+        assert_eq!(paths, 4, "{mark}");
+    }
+}
+
+#[test]
+fn legacy_glyphs_named_like_structural_marks_keep_their_meaning() {
+    for name in ["Arrow", "Interval"] {
+        let src = HIST.replace("hist", name);
+        assert_eq!(occupied(&src, HOST, SAMPLES), occupied(HIST, HOST, SAMPLES));
+    }
+}

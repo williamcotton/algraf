@@ -41,7 +41,11 @@ impl Analyzer<'_> {
     // --- Chart (spec §13.17 phases 2, 6–8) ---
 
     pub(super) fn chart(&mut self, chart: &ChartBlock) -> Option<ChartIr> {
-        self.structural=chart.syntax().ancestors().find_map(Root::cast).and_then(|root|root.source_header()).is_some_and(|header|header.args().iter().any(|a|a.key().as_deref()==Some("version")&& matches!(a.value(),Some(ValueExpr::Literal(lit)) if matches!(lit.text().as_deref(),Some("\"1.0\""|"\"1.0.0\"")))));
+        self.structural = chart
+            .syntax()
+            .ancestors()
+            .find_map(Root::cast)
+            .is_some_and(|root| root.structural_algebra());
         self.reserved_derived_names = chart_derived_names(chart);
         self.collect_document_let_decls(&document_lets_for_chart(chart));
 
@@ -185,6 +189,11 @@ impl Analyzer<'_> {
     }
 
     /// Collect chart-scoped `Glyph` declarations into the analyzer registry.
+    pub(super) fn builtin_geometry(&self, name: &str) -> bool {
+        registry::geometry(name).is_some()
+            && (self.structural || !matches!(name, "Arrow" | "Interval"))
+    }
+
     /// A glyph name that shadows a built-in geometry is rejected (`E2201`,
     /// spec §13.8); a later duplicate keeps the first declaration.
     fn register_glyphs(&mut self, chart: &ChartBlock) {
@@ -196,7 +205,7 @@ impl Analyzer<'_> {
             let name_span = glyph
                 .name_span()
                 .unwrap_or_else(|| node_span(glyph.syntax()));
-            if registry::geometry(&name).is_some() {
+            if self.builtin_geometry(&name) {
                 self.diag(Diagnostic::error(
                     codes::E2201,
                     format!("glyph `{name}` shadows a built-in geometry name"),

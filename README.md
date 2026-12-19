@@ -19,7 +19,17 @@ The complete visual gallery lives in [`examples/README.md`](examples/README.md).
 Live site: [`https://williamcotton.github.io/algraf/`](https://williamcotton.github.io/algraf/)
 Full demos: [`https://williamcotton.github.io/algraf/demos`](https://williamcotton.github.io/algraf/demos)
 
-## A tour in nine charts
+## Choosing a language version
+
+Start a file with `Algraf(version: "1.0")` to use structural grouping,
+tagged alternatives, intervals and connections. Existing files keep their
+legacy interpretation. Compare [grouped lines](examples/weekly_groups.ag)
+with [panels](examples/weekly_facets.ag), or see the
+[migration table](docs/ALGRAF_SPEC.md#398-migration) before converting a chart.
+The [architecture guide](docs/V1_ARCHITECTURE_CHANGES.md) maps these features
+to the Rust workspace.
+
+## A tour in nine parts
 
 Each chart below is a runnable file under [`examples/`](examples/). The examples
 start with one `Space` and one geometry, then add one or two features at a time:
@@ -452,6 +462,27 @@ Chart(data: "temperature_readings.csv", width: 760, height: 300,
 
 ![weekly_facets](examples/weekly_facets.svg)
 
+### Three cities on one pair of axes
+
+Compare this chart with the panels above. The same fifteen noon readings now share one pair of axes. `by city` keeps the three traces separate even if you replace `stroke: city` with a single color. Hover over a point for its city, day and temperature.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: "temperature_readings.csv", width: 710, height: 340,
+      title: "Noon temperatures on the same axes") {
+    Theme(name: "minimal")
+    Guide(axis: x, label: "Day")
+    Guide(axis: y, label: "Temperature (°F)")
+    Scale(stroke: city, label: "City")
+    Space(day * noon by city) {
+        Line(stroke: city, strokeWidth: 2.5)
+        Point(fill: city, size: 4, legend: false, tooltip: [city, day, noon])
+    }
+}
+```
+
+![weekly_groups](examples/weekly_groups.svg)
+
 ### Tagged measurements in 1.0
 
 Every row contributes two positions. The generated series key keeps the high and low lines separate inside each city panel.
@@ -493,6 +524,26 @@ Chart(data: "temperature_readings.csv", width: 810, height: 320,
 
 ![temperature_intervals](examples/temperature_intervals.svg)
 
+### A production schedule with date intervals
+
+Each row in `project_timeline.csv` supplies a closed date interval and a task. Rect uses the start and finish dates as its horizontal bounds and the task band as its height. Writing and illustration overlap even though they belong to different teams.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: "project_timeline.csv", width: 830, height: 335,
+      title: "From research to launch", subtitle: "Production schedule for the May issue") {
+    Theme(name: "minimal")
+    Guide(axis: y, label: "Task")
+    Guide(axis: x, label: "May 2026")
+    Scale(fill: team, label: "Team")
+    Space((start .. finish) * task) {
+        Rect(fill: team, alpha: 0.85)
+    }
+}
+```
+
+![project_timeline](examples/project_timeline.svg)
+
 ### Directed connections
 
 The category stays fixed while the arrow connects the lowest and highest readings. Swapping the endpoints reverses its direction.
@@ -510,6 +561,26 @@ Chart(data: "city_ranges.csv", width: 690, height: 300,
 ```
 
 ![temperature_arrows](examples/temperature_arrows.svg)
+
+### Both endpoints of a temperature range
+
+A connection supplies the two endpoints to both layers. Segment draws the line between them, and Point draws two pickable markers for each city. For Denver, check the dots at −5 °C and 33 °C.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: "temperature_range.csv", width: 710, height: 355,
+      title: "Annual lows and highs in six cities") {
+    Theme(name: "minimal")
+    Guide(axis: y, label: "City")
+    Guide(axis: x, label: "Temperature (°C)")
+    Space((low -> high) * city) {
+        Segment(stroke: "#83beba", strokeWidth: 4)
+        Point(fill: "#114c5c", size: 5, tooltip: [city, low, high])
+    }
+}
+```
+
+![paired_temperatures](examples/paired_temperatures.svg)
 
 ### Polar facets
 

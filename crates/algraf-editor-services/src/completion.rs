@@ -40,6 +40,8 @@ pub enum CompletionContext {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LastTokenKind {
     Operator(char),
+    Partition,
+    Comma,
     Identifier,
     Other,
 }
@@ -172,8 +174,20 @@ fn active_arg_key(tokens: &[algraf_syntax::TokenWithSpan]) -> Option<String> {
 
 fn last_token_kind(tokens: &[algraf_syntax::TokenWithSpan]) -> LastTokenKind {
     use algraf_syntax::TokenKind;
-    for token in tokens.iter().rev() {
+    for (index, token) in tokens.iter().enumerate().rev() {
         return match token.kind {
+            TokenKind::Comma => LastTokenKind::Comma,
+            TokenKind::Ident(ref word)
+                if word == "by"
+                    && index > 0
+                    && matches!(
+                        tokens[index - 1].kind,
+                        TokenKind::Ident(_) | TokenKind::QuotedIdent(_) | TokenKind::RParen
+                    ) =>
+            {
+                LastTokenKind::Partition
+            }
+            TokenKind::RParen => LastTokenKind::Identifier,
             TokenKind::Star => LastTokenKind::Operator('*'),
             TokenKind::Slash => LastTokenKind::Operator('/'),
             TokenKind::Plus => LastTokenKind::Operator('+'),
@@ -239,8 +253,22 @@ pub fn completion_items(state: &DocumentState, context: CompletionContext) -> Ve
             if active_key.as_deref() == Some("data") {
                 return derived_table_items(state);
             }
+            let structural = state.structural_algebra();
+            if structural && active_key.as_deref() == Some("missing") {
+                return declaration_value_items(state, "Space", "missing");
+            }
+            if structural && active_key.as_deref() == Some("orderBy") {
+                return column_items_matching(state, |_| true);
+            }
             match last_kind {
-                LastTokenKind::Identifier => operator_items(),
+                LastTokenKind::Comma => declaration_arg_items("Space")
+                    .into_iter()
+                    .filter(|item| {
+                        structural || !matches!(item.label.as_str(), "missing" | "orderBy")
+                    })
+                    .collect(),
+                LastTokenKind::Partition => column_items_matching(state, |_| true),
+                LastTokenKind::Identifier => operator_items(structural),
                 LastTokenKind::Operator('/') => {
                     let mut categorical = column_items_matching(state, DataType::is_categorical);
                     categorical.extend(column_items_matching(state, |_| true));
@@ -255,7 +283,9 @@ pub fn completion_items(state: &DocumentState, context: CompletionContext) -> Ve
             }
         }
         CompletionContext::SpaceBody => {
+            let structural = state.structural_algebra();
             let mut items = registry::geometry_names()
+                .filter(|name| structural || !matches!(*name, "Arrow" | "Interval"))
                 .map(|name| function(name, registry::geometry_doc(name)))
                 .collect::<Vec<_>>();
             items.push(snippet(
@@ -814,7 +844,17 @@ fn all_property_items() -> Vec<CompletionItem> {
     items
 }
 
-fn operator_items() -> Vec<CompletionItem> {
+fn operator_items(structural: bool) -> Vec<CompletionItem> {
+    if structural {
+        return vec![
+            operator("*", "Pair positions in the same row"),
+            operator("/", "Index the left space by the right key"),
+            operator("+", "Emit tagged alternatives"),
+            operator("..", "Supply a closed interval"),
+            operator("->", "Connect a start position to an end position"),
+            operator("by", "Keep series separate on shared axes"),
+        ];
+    }
     vec![
         operator("*", "Cross operator: builds Cartesian dimensions"),
         operator(
@@ -1023,6 +1063,35 @@ mod tests {
             completion_context(source, source.len()),
             CompletionContext::DeriveSource
         );
+    }
+
+    #[test]
+    fn structural_completions_follow_the_source_mode() {
+        for (header, enabled) in [
+            ("", false),
+            ("Algraf(version: \"0.21\")", false),
+            ("Algraf(version: \"1.0\")", true),
+        ] {
+            for (tail, expected) in [
+                ("x ", "by"),
+                ("x ", ".."),
+                ("x ", "->"),
+                ("x * y, ", "orderBy"),
+                ("x * y, missing: ", "\"omit\""),
+                ("x * y) { ", "Arrow"),
+            ] {
+                let text = format!("{header} Chart(data: \"p.csv\") {{ Space({tail}");
+                let items = completion_items(
+                    &state_with_text(&text),
+                    completion_context(&text, text.len()),
+                );
+                assert_eq!(
+                    labels(&items).contains(&expected),
+                    enabled,
+                    "{text} {expected}"
+                );
+            }
+        }
     }
 
     #[test]

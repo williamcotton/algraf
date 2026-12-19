@@ -79,6 +79,18 @@ fn data_source_json(data_source: &DataSourceIr) -> Value {
 fn derive_json(derive: &DeriveIr) -> Value {
     json!({
         "name": derive.name,
+        "data": space_data_json(&derive.data),
+        "scope": match &derive.scope {
+            algraf_semantics::StatScopeIr::Chart => json!({"kind": "chart"}),
+            algraf_semantics::StatScopeIr::Space => json!({"kind": "space"}),
+            algraf_semantics::StatScopeIr::Glyph { keys, scales } => json!({
+                "kind": "glyph",
+                "keys": keys.iter().map(column_json).collect::<Vec<_>>(),
+                "scales": format!("{scales:?}").to_lowercase()
+            })
+        },
+        "panel": derive.panel.as_ref().map(column_json),
+        "groups": derive.groups.iter().map(column_json).collect::<Vec<_>>(),
         "stat": {
             "kind": stat_kind_str(derive.stat.kind),
             "input": frame_json(&derive.stat.input),

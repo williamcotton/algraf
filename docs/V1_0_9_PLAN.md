@@ -2,7 +2,7 @@
 
 Status: Implemented in v1.0.9.
 
-[Roadmap](V1_0_0_PLAN.md) · [Previous](V1_0_8_PLAN.md) · [Next](V1_0_10_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-v1-design-targets)
+[Roadmap](V1_0_0_PLAN.md) · [Previous](V1_0_8_PLAN.md) · [Next](V1_0_10_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-structural-algebra-in-10)
 
 ## Purpose
 

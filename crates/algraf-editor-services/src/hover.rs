@@ -49,6 +49,26 @@ pub fn hover_at(state: &DocumentState, offset: usize) -> Option<Hover> {
             "Cross operator",
             "`*` builds a Cartesian product between algebraic frames.",
         )),
+        TokenKind::Slash if state.structural_algebra() => Some(operator_hover(
+            "Nest operator", "The right key indexes panels or outer bands for the left operand."
+        )),
+        TokenKind::Plus if state.structural_algebra() => Some(operator_hover(
+            "Blend operator", "Emit tagged alternatives, including repeated occurrences. Map the generated series column to distinguish them."
+        )),
+        TokenKind::DotDot => Some(operator_hover(
+            "Closed interval", "In 1.0, both bounds train the axis. Reversed bounds are omitted."
+        )),
+        TokenKind::Arrow => Some(operator_hover(
+            "Directed connection", "In 1.0, connect compatible positions in order. Point marks both endpoints."
+        )),
+        TokenKind::Ident(word) if word == "by" && state.structural_algebra()
+            && is_partition_operator(&state.text, token.span.start) =>
+        {
+            Some(operator_hover(
+                "Partition operator",
+                "Keep series separate on shared axes. Repeat by to refine the grouping tuple.",
+            ))
+        }
         TokenKind::Slash => Some(operator_hover(
             "Nest operator",
             "`/` nests the right frame inside each value of the left frame.",
@@ -73,6 +93,19 @@ pub fn hover_at(state: &DocumentState, offset: usize) -> Option<Hover> {
         }),
         range: Some(span_to_range(&state.text, token.span)),
     })
+}
+
+fn is_partition_operator(text: &str, offset: usize) -> bool {
+    parse(text)
+        .syntax()
+        .descendants_with_tokens()
+        .filter_map(|node| node.into_token())
+        .any(|token| {
+            u32::from(token.text_range().start()) as usize == offset
+                && token
+                    .parent()
+                    .is_some_and(|p| p.kind() == SyntaxKind::ALGEBRA_BINARY)
+        })
 }
 
 fn hover_for_ident(
@@ -1226,6 +1259,21 @@ mod tests {
             range.start,
             crate::positions::offset_to_position(text, text.find("$accent").unwrap())
         );
+    }
+
+    #[test]
+    fn explains_structural_operators_in_context() {
+        for (expr, needle, word) in [
+            ("x * y by city", "by", "Partition"),
+            ("x * lo .. hi", "..", "interval"),
+            ("x * y -> x * z", "->", "connection"),
+            ("x + y", "+", "tagged"),
+            ("x / y", "/", "right key"),
+        ] {
+            let text = format!("Algraf(version: \"1.0\") Chart {{ Space({expr}) {{ Point() }} }}");
+            let hover = hover_at(&state(&text), text.find(needle).unwrap()).unwrap();
+            assert!(markdown(hover).contains(word), "{expr}");
+        }
     }
 
     #[test]

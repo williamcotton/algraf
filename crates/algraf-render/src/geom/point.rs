@@ -47,14 +47,8 @@ pub(super) fn render(
         let paint = Paint::fill(&color, Some(alpha));
         sink.begin_mark(mark_interaction(geo, table, row));
         emit_marker(sink, shape.resolve(table, row), cx, cy, s, &paint);
-        if geo
-            .mappings
-            .iter()
-            .any(|m| m.aesthetic == PropertyKey::Xend)
-        {
-            if let Some((x, y)) = super::common::endpoint(geo, space, table, row, true) {
-                emit_marker(sink, shape.resolve(table, row), x, y, s, &paint);
-            }
+        if let Some((x, y)) = super::common::point_end(geo, space, table, row) {
+            emit_marker(sink, shape.resolve(table, row), x, y, s, &paint);
         }
         sink.end_mark();
     }

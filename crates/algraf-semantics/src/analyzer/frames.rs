@@ -12,7 +12,6 @@ use algraf_syntax::{node_span, unescape_string_literal as string_value, SyntaxKi
 
 use super::context::{ActiveTable, Analyzer};
 use crate::ir::*;
-use crate::registry;
 use algraf_core::closest;
 
 #[derive(Default)]
@@ -137,7 +136,7 @@ impl Analyzer<'_> {
                     // chart-scoped glyph declaration renders as a glyph mark
                     // (spec §13.8 precedence, §14.27).
                     let name = call.name().unwrap_or_default();
-                    if registry::geometry(&name).is_none() && self.glyphs.contains_key(&name) {
+                    if !self.builtin_geometry(&name) && self.glyphs.contains_key(&name) {
                         last_geometry = None;
                         if let Some(glyph) = self.glyph_call(&call, &table, &mut glyph_derived) {
                             source_layers.push(SpaceLayerIr::Glyph(glyph));
@@ -154,7 +153,11 @@ impl Analyzer<'_> {
                                 .iter()
                                 .any(|m| m.aesthetic == PropertyKey::Group)
                         {
-                            if let Some(key) = traversal.groups.last() {
+                            // Keep a generated series as the stack key. Other keys
+                            // partition the input before we run the statistic.
+                            if let Some(key) = self.observations.iter().find(|o| {
+                                matches!(&data_ref, SpaceDataRef::Derived(n) if *n == o.name)
+                            }).and_then(|o| o.series.as_ref()) {
                                 geo.mappings.push(AestheticMapping {
                                     aesthetic: PropertyKey::Group,
                                     column: key.clone(),
@@ -437,6 +440,31 @@ impl Analyzer<'_> {
         // circular histogram (spec §16.16).
         for produced in &mut analysis.spaces {
             produced.projection.clone_from(&projection);
+            if let SpaceDataRef::Derived(name) = &produced.data {
+                if let Some(d) = analysis.derived.iter_mut().find(|d| d.name == *name) {
+                    d.groups = traversal.groups.clone();
+                    // Grouped bins already carry one stack key in their output.
+                    if d.stat.kind == StatKind::Bin {
+                        if let FrameIr::Cartesian(fields) = &d.stat.input {
+                            if let Some(FrameIr::Vector(stack)) = fields.get(1) {
+                                d.groups.retain(|key| key.name != stack.name);
+                            }
+                        }
+                    }
+                    if !d.groups.is_empty() {
+                        for mark in produced.geometries.iter_mut().chain(
+                            produced.layers.iter_mut().filter_map(|layer| match layer {
+                                SpaceLayerIr::Geometry(mark) => Some(mark),
+                                SpaceLayerIr::Glyph(_) => None,
+                            }),
+                        ) {
+                            mark.traversal.groups.clone_from(&d.groups);
+                            // Adjacent bins and density samples have their own x grid.
+                            mark.traversal.missing = MissingIr::Omit;
+                        }
+                    }
+                }
+            }
             if let Some(key) = &family {
                 if let SpaceDataRef::Derived(name) = &produced.data {
                     if let Some(d) = analysis.derived.iter_mut().find(|d| d.name == *name) {

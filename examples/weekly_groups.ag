@@ -1,0 +1,12 @@
+Algraf(version: "1.0")
+Chart(data: "temperature_readings.csv", width: 710, height: 340,
+      title: "Noon temperatures on the same axes") {
+    Theme(name: "minimal")
+    Guide(axis: x, label: "Day")
+    Guide(axis: y, label: "Temperature (°F)")
+    Scale(stroke: city, label: "City")
+    Space(day * noon by city) {
+        Line(stroke: city, strokeWidth: 2.5)
+        Point(fill: city, size: 4, legend: false, tooltip: [city, day, noon])
+    }
+}

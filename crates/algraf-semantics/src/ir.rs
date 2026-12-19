@@ -843,6 +843,8 @@ pub struct ScaleExpansionIr {
 /// A derived table produced by a `Derive` declaration (spec §13.4).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeriveIr {
+    /// Structural keys outside the statistic's own input tuple.
+    pub groups: Vec<ColumnRef>,
     pub panel: Option<ColumnRef>,
     /// Generated work is evaluated on the enclosing selection. Explicit
     /// derives always run once on their declared table.

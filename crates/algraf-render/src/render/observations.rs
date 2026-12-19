@@ -6,7 +6,7 @@ use algraf_semantics::{
     ColumnRef,
 };
 
-fn gather<'a>(dtype: DataType, values: impl Iterator<Item = Option<V<'a>>>) -> Column {
+pub(super) fn gather<'a>(dtype: DataType, values: impl Iterator<Item = Option<V<'a>>>) -> Column {
     match dtype {
         DataType::Integer => Column::from_int_options(
             values

@@ -4,6 +4,23 @@ This directory contains the complete visual example gallery for Algraf. Each sec
 
 For a shorter feature tour, see the root [`README.md`](../README.md).
 
+## Exploring 1.0
+
+The header `Algraf(version: "1.0")` opts a whole file into structural
+algebra. Charts without it demonstrate the compatible legacy forms.
+Run `cargo run -p algraf-cli -- render examples/weekly_groups.ag --output /tmp/weekly.svg`
+from the repository root to try one. See the [migration table](../docs/ALGRAF_SPEC.md#398-migration)
+for changes in grouping and band order.
+
+| Compare | What to look for |
+| --- | --- |
+| [Shared axes](weekly_groups.ag) and [panels](weekly_facets.ag) | The same three cities retain separate traces. |
+| [Alternatives](tagged_temperatures.ag) and [intervals](temperature_intervals.ag) | Each day supplies two observations or one extent. |
+| [Directed arrows](temperature_arrows.ag) and [paired dots](paired_temperatures.ag) | A connection can show direction or highlight both endpoints. |
+| [Schedule](project_timeline.ag) | Dates bound each task horizontally. |
+| [Child histograms](city_histograms.ag) and [ranges with insets](city_ranges.ag) | Follow each city’s readings through a keyed glyph. |
+| [Grid](city_area_grid.ag) and [map](city_area_map.ag) | Population controls disk area and age counts control the slices. |
+
 ## A first chart: scatter with a categorical fill
 
 A `Chart` block holds a `Space`, and a `Space` holds geometries. The
@@ -532,12 +549,13 @@ Chart(data: "penguin_measurements.csv", width: 900, height: 420, title: "Palmer 
     Guide(axis: x, label: "Flipper length (mm)")
     Guide(axis: y, label: "Body mass (g)")
 
+    // x/y position, color by species, shape by sex, size by bill length,
+    // and one panel per island — every visual channel mapped at once.
     Space((flipper_length * body_mass) / island) {
         Point(fill: species, shape: sex, size: bill_length, alpha: 0.8)
     }
 }
 ```
-
 
 ![penguin_channels](penguin_channels.svg)
 
@@ -1215,6 +1233,27 @@ Chart(data: "temperature_readings.csv", width: 760, height: 300,
 
 ![weekly_facets](weekly_facets.svg)
 
+## Three cities on one pair of axes
+
+Compare this chart with the panels above. The same fifteen noon readings now share one pair of axes. `by city` keeps the three traces separate even if you replace `stroke: city` with a single color. Hover over a point for its city, day and temperature.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: "temperature_readings.csv", width: 710, height: 340,
+      title: "Noon temperatures on the same axes") {
+    Theme(name: "minimal")
+    Guide(axis: x, label: "Day")
+    Guide(axis: y, label: "Temperature (°F)")
+    Scale(stroke: city, label: "City")
+    Space(day * noon by city) {
+        Line(stroke: city, strokeWidth: 2.5)
+        Point(fill: city, size: 4, legend: false, tooltip: [city, day, noon])
+    }
+}
+```
+
+![weekly_groups](weekly_groups.svg)
+
 ## Tagged measurements in 1.0
 
 Every row contributes two positions. The generated series key keeps the high and low lines separate inside each city panel.
@@ -1256,6 +1295,26 @@ Chart(data: "temperature_readings.csv", width: 810, height: 320,
 
 ![temperature_intervals](temperature_intervals.svg)
 
+## A production schedule with date intervals
+
+Each row in `project_timeline.csv` supplies a closed date interval and a task. Rect uses the start and finish dates as its horizontal bounds and the task band as its height. Writing and illustration overlap even though they belong to different teams.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: "project_timeline.csv", width: 830, height: 335,
+      title: "From research to launch", subtitle: "Production schedule for the May issue") {
+    Theme(name: "minimal")
+    Guide(axis: y, label: "Task")
+    Guide(axis: x, label: "May 2026")
+    Scale(fill: team, label: "Team")
+    Space((start .. finish) * task) {
+        Rect(fill: team, alpha: 0.85)
+    }
+}
+```
+
+![project_timeline](project_timeline.svg)
+
 ## Directed connections
 
 The category stays fixed while the arrow connects the lowest and highest readings. Swapping the endpoints reverses its direction.
@@ -1273,6 +1332,26 @@ Chart(data: "city_ranges.csv", width: 690, height: 300,
 ```
 
 ![temperature_arrows](temperature_arrows.svg)
+
+## Both endpoints of a temperature range
+
+A connection supplies the two endpoints to both layers. Segment draws the line between them, and Point draws two pickable markers for each city. For Denver, check the dots at −5 °C and 33 °C.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: "temperature_range.csv", width: 710, height: 355,
+      title: "Annual lows and highs in six cities") {
+    Theme(name: "minimal")
+    Guide(axis: y, label: "City")
+    Guide(axis: x, label: "Temperature (°C)")
+    Space((low -> high) * city) {
+        Segment(stroke: "#83beba", strokeWidth: 4)
+        Point(fill: "#114c5c", size: 5, tooltip: [city, low, high])
+    }
+}
+```
+
+![paired_temperatures](paired_temperatures.svg)
 
 ## Polar facets
 
@@ -1490,7 +1569,15 @@ passenger colorbar. `Cut` creates the low/high text-color class used for
 contrast against the continuous fill scale.
 
 ```algraf
-Chart(data: "annotated_heatmap.csv", width: 1280, height: 900) {
+Chart(
+    data: "annotated_heatmap.csv",
+    width: 1280,
+    height: 900,
+    marginTop: 24,
+    marginRight: 160,
+    marginBottom: 58,
+    marginLeft: 150
+) {
     Derive annotated = Cut(
         passengers,
         breaks: [0, 300],
@@ -1503,17 +1590,31 @@ Chart(data: "annotated_heatmap.csv", width: 1280, height: 900) {
         plotBackground: "#ffffff",
         panelBackground: Rect(fill: "#ffffff", stroke: "#ffffff", strokeWidth: 0),
         axisTitle: Text(hidden: true),
+        axisText: Text(size: 24, fill: "#555555"),
+        axisLine: Line(strokeWidth: 0),
         axisTicks: Line(strokeWidth: 0),
+        legendTitle: Text(size: 30, fill: "#000000"),
+        legendText: Text(size: 22, fill: "#000000"),
         legendPosition: "right"
     )
 
     Space(year * month, data: annotated, aspect: 1) {
         Scale(axis: x, type: "categorical", expand: [0, 0])
-        Scale(axis: y, domain: [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December",
-        ], reverse: true, expand: [0, 0])
-        Scale(fill: passengers, gradient: "viridis", breaks: [200, 300, 400, 500, 600], label: "passengers")
+        Scale(
+            axis: y,
+            domain: [
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December",
+            ],
+            reverse: true,
+            expand: [0, 0]
+        )
+        Scale(
+            fill: passengers,
+            gradient: "viridis",
+            breaks: [200, 300, 400, 500, 600],
+            label: "passengers"
+        )
         Scale(fill: p_group, range: ["low" => "#ffffff", "high" => "#000000"])
         Guide(grid: false)
 
@@ -3274,6 +3375,72 @@ Chart(data: "penguins.csv", width: 760, height: 520,
 
 ![theme_reuse](theme_reuse.svg)
 
+## Editorial annotations and a right-hand axis
+
+Give the plot extra headroom for two numbered event markers. The caption
+explains the markers and direct labels identify the series.
+
+```algraf
+Chart(data: "strategic_reserves.csv", width: 600, height: 560,
+    marginTop: 70, marginRight: 64,
+    title: "Oil spill",
+    subtitle: "Crude-oil strategic reserves*, m barrels",
+    caption: "1 Russia invades Ukraine\n2 US-Israeli air strikes on Iran begin\n*Excludes private reserves",
+    source: "Sources: EIA; Japan's Ministry of Economy, Trade and Industry") {
+    Theme(name: "minimal",
+        background: "#f3f0eb",
+        plotBackground: "#f3f0eb",
+        gridMajor: Line(stroke: "#d8d4cc", strokeWidth: 1),
+        axisText: Text(size: 11, fill: "#7a7a7a"),
+        plotSource: Text(size: 10, fill: "#9a9a9a"),
+        axisYPosition: "right",
+        gridX: false)
+    Scale(stroke: country, range: ["United States" => "#e3120b", "Japan" => "#f6a6a1"])
+    Scale(axis: y, domain: [0, 800], breaks: [0, 200, 400, 600, 800])
+    Guide(axis: x, label: null)
+    Guide(axis: y, label: null, format: ".0f")
+    Guide(legend: false)
+
+    Space(year * reserves) {
+        Line(group: country, stroke: country, strokeWidth: 3)
+        VLine(x: 2022, stroke: "#111111", label: "1", labelShape: "circle", labelPosition: "top")
+        VLine(x: 2025, stroke: "#111111", label: "2", labelShape: "circle", labelPosition: "top")
+        Text(x: 2008, y: 640, label: "United States", fill: "#e3120b", size: 13, anchor: "middle")
+        Text(x: 2010, y: 250, label: "Japan", fill: "#d98884", size: 13, anchor: "middle")
+    }
+}
+```
+
+![strategic_reserves](strategic_reserves.svg)
+
+## Styling titles, captions and sources
+
+Keep the same data and compare the placement of the title, subtitle and
+source. Each text element has its own size, alignment and color.
+
+```algraf
+Chart(data: "strategic_reserves.csv", width: 640, height: 520,
+    title: "Oil spill",
+    subtitle: "Crude-oil strategic reserves, m barrels",
+    caption: "Excludes private reserves",
+    source: "Source: EIA") {
+    Theme(name: "minimal",
+        plotTitle: Text(size: 24, weight: "bold", align: "center", fill: "#111111"),
+        plotSubtitle: Text(size: 13, style: "italic", align: "center", fill: "#666666"),
+        plotCaption: Text(align: "left"),
+        plotSource: Text(align: "left", style: "italic", fill: "#9a9a9a"),
+        axisTitle: Text(hidden: true))
+    Scale(stroke: country, range: ["United States" => "#e3120b", "Japan" => "#f6a6a1"])
+    Guide(legend: false)
+
+    Space(year * reserves) {
+        Line(group: country, stroke: country, strokeWidth: 2)
+    }
+}
+```
+
+![text_chrome](text_chrome.svg)
+
 ## Presentation theme, bottom legend, and accessibility text
 
 The neutral `gray`, `bw`, and `linedraw` themes are presets. Structured theme
@@ -3625,13 +3792,26 @@ Chart(data: GeoJson("us_counties.geojson"), width: 900, height: 600,
 
 ![choropleth](choropleth.svg)
 
-The same map reads from a shapefile by changing only the source — both formats
-decode to the identical `geom` column plus attributes, so the `Space`/`Geo`/`Scale`
-body is unchanged:
+## County population from a shapefile
+
+The shapefile supplies the same geometry and population fields as the
+GeoJSON example above. Keep the projection, fill scale and Geo layer
+unchanged when switching the data source.
 
 ```algraf
-Chart(data: Shapefile("cb_2018_us_county_20m.shp"), ...) { ... }
+Chart(data: Shapefile("cb_2018_us_county_20m.shp"), width: 900, height: 600,
+      title: "US Population by County",
+      subtitle: "Same map, read from a shapefile instead of GeoJSON") {
+    Theme(name: "void")
+    Scale(fill: population, gradient: ["#f7fbff", "#08306b"], label: "Population")
+
+    Space(geom, projection: "albers_usa") {
+        Geo(fill: population, stroke: "#ffffff", strokeWidth: 0.25)
+    }
+}
 ```
+
+![choropleth_shapefile](choropleth_shapefile.svg)
 
 (The `examples/fixtures/build_counties.sh` script rebuilds both fixtures from
 public-domain US Census sources.)

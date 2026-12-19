@@ -1,16 +1,36 @@
 # Algraf 1.0 architecture changes
 
-Design proposal for the [1.0 plan](V1_0_0_PLAN.md), based on v0.100.0
-(`31d97e8`). The [spec](ALGRAF_SPEC.md) describes current behavior.
-[§39](ALGRAF_SPEC.md#39-v1-design-targets) separates the proposed language
-contract from that behavior. Names below describe responsibilities and data
-shapes. They are open to revision before the public API is fixed.
+This document traces the [1.0 changes](V1_0_0_PLAN.md) from v0.100.0
+(`31d97e8`) through v1.0.10. The baseline descriptions and transition
+steps explain the original design decisions. [§39 of the spec](ALGRAF_SPEC.md#39-structural-algebra-in-10)
+defines the shipped language. [§7](#7-algebraic-data-types) gives a
+conceptual type catalogue. The table below maps the distinctions to
+the implementation, including cases where one Rust record carries several
+roles.
 
 [System](#1-system-boundaries) · [Analysis](#2-from-text-to-a-checked-graphic) ·
 [Planning and emission](#3-from-a-checked-graphic-to-a-scene) ·
 [Tools](#4-tools-and-hosts) · [Laws](#5-equivalence-and-laws) ·
 [Cases](#6-worked-cases) · [ADTs](#7-algebraic-data-types) ·
 [Tests](#8-verification-by-boundary)
+
+## Implementation map at 1.0.10
+
+| Boundary | Implemented representation | Where to follow a row |
+| --- | --- | --- |
+| Syntax and mode | `AlgebraExpr`, `AlgebraOp`, document header and `ChartIr.structural` | [Pratt parser](../crates/algraf-syntax/src/parser/algebra.rs) → [chart analysis](../crates/algraf-semantics/src/analyzer/chart.rs). The lossless tree preserves the written association. |
+| Logical position | `DomainIr`, `ScalarIr`, `PositionIr`, `AlternativeIr`, `AxisIr`, `ConsumerIr` | [Position types](../crates/algraf-semantics/src/position.rs) → [role binding](../crates/algraf-semantics/src/analyzer/structural.rs). Existing kernels still take `FrameIr` with checked axis accessors. |
+| Observation and traversal | `ObservationIr`, `TraversalIr`, `MissingIr` | [Expansion](../crates/algraf-render/src/render/observations.rs) tracks original row indices separately from generated values. [Grouping](../crates/algraf-render/src/geom/common.rs) compares typed keys and sorts within groups. |
+| Sources and reductions | `SpaceDataRef`, `StatScopeIr`, `DeriveIr`, `RowSubsetTable`, `Partitioned`, `BinGrid` | [Selection](../crates/algraf-render/src/render/derived.rs) evaluates declared derives first. Matched rows address generated outputs. A [bin grid](../crates/algraf-render/src/stats/bin.rs) caches bounds by input column within one training population. |
+| Placement and order | `SpaceLayerIr`, `GlyphCallIr`, `GlyphMatchIndex`, `PlannedGlyphInstance`, `PlannedLayer` | [Layer expansion](../crates/algraf-semantics/src/analyzer/frames.rs) preserves the source slot. [Glyph planning](../crates/algraf-render/src/render/glyph_plan.rs) resolves keys, host mapping, viewport and clip. |
+| Physical panels | `PanelRequest`, `PanelSlot`, `Panel`, `RenderPlan` | [Physical layout](../crates/algraf-render/src/render/panel_space.rs) takes the selected rows and training hints. [Panel planning](../crates/algraf-render/src/render/panels.rs) retains paint order. |
+| Emission and tooling | `MarkSink`, `InteractionMark`, CLI IR JSON, source spans | The [metadata collector](../crates/algraf-render/src/render/metadata.rs) and painter resolve the same endpoints. [CLI inspection](../crates/algraf-cli/src/ir_json.rs) reports source, scope, panel and keys. |
+
+The abstract catalogue deliberately names more roles than the public Rust
+API. In particular, provenance uses existing source spans and projection
+indices. A family path is compiled into a panel key. A placement edge uses
+the existing glyph call. Optional migration actions and a second spelling
+for placement remain deferred. See [release verification](V1_0_10_PLAN.md).
 
 ## 1. System boundaries
 
@@ -142,7 +162,7 @@ valid siblings still receive analysis.
 The phase that first knows a fact owns the diagnostic. Use parse errors for
 bad tokens, analysis errors for known shape conflicts and aggregated render
 diagnostics for invalid rows. Keep E1302 for incompatible marks and E1306
-for unsupported high-dimensional positions. See [§39](ALGRAF_SPEC.md#39-v1-design-targets)
+for unsupported high-dimensional positions. See [§39](ALGRAF_SPEC.md#39-structural-algebra-in-10)
 for diagnostic allocation. No backend decides that a valid connection
 suddenly means a pair of unrelated points.
 
@@ -160,9 +180,9 @@ Leave `@` out of the spatial token grammar.
 #### Parsing and recovery
 
 Keep [parser/algebra.rs](../crates/algraf-syntax/src/parser/algebra.rs)
-as the sole binding-power table for algebra. The current order is
-`/ * +` from tightest to loosest. The proposed extension and its
-non-associative cases are in §39. Do not use the Pratt parser's left
+as the sole binding-power table for algebra. The order is
+`/ .. * + -> by` from tightest to loosest. See §39 for source gating
+and non-associative cases. Do not use the Pratt parser's left
 association as a substitute for normalization. Keep map values, stat
 arguments and glyph key maps in their existing grammars.
 
@@ -281,10 +301,10 @@ requirements when the axis supplies only a domain.
 | Segment, Arrow, endpoint Point | Compatible directed pair or explicit legacy endpoints | Retain direction through transforms. Directional styling belongs to the mark. |
 | HLine, VLine and annotations | Constant or resolved positional role | Include domain contributions and keep the intended source context. |
 | Geo, Graticule, projected positions | Geometry or compatible longitude/latitude roles | Use the projection fitted for the overlay group. |
-| Glyph or proposed Place | Graphic family, matching rule and host anchor | Produce an edge to a child graphic with bounded placement and local policies. |
+| Glyph | Graphic family, matching rule and host anchor | Produce an edge to a child graphic with bounded placement and local policies. |
 
-Interval and Arrow here are proposed consumers. Existing registries and
-examples remain the authority for accepted names until promotion.
+Interval and Arrow require typed positions under a 1.0 header.
+Unversioned programs can still use either name for a declared glyph.
 
 #### Coordinates, scales and guides
 
@@ -683,7 +703,7 @@ rewrites. They do not require an optimizer.
 
 ## 6. Worked cases
 
-The expressions here are design notation, including future forms. The
+Expressions here include mathematical notation for placement. The
 [release plan](V1_0_0_PLAN.md#baseline-and-acceptance-cases) contains
 executable baseline programs.
 

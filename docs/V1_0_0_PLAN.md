@@ -19,12 +19,12 @@ portable table interface and common rendering backends. Change what the
 compiler hands to the renderer. Resolve the data, observation structure,
 partition, placement and scale scope once. Preserve them through lowering.
 
-This plan starts the release. A workspace version is separate from the
-source-language header, feature availability and npm publication. The
-[spec's design notes](ALGRAF_SPEC.md#39-v1-design-targets) are provisional.
-The [type catalogue](V1_ARCHITECTURE_CHANGES.md#7-algebraic-data-types)
-describes the intended model. Neither authorizes using future syntax in
-current projects.
+Plans 0–10 are implemented. The [release review](V1_0_10_PLAN.md)
+records validation and the remaining optional work. A workspace version
+is separate from the source-language header and npm publication.
+[§39](ALGRAF_SPEC.md#39-structural-algebra-in-10) specifies the opt-in
+mode. The [type catalogue](V1_ARCHITECTURE_CHANGES.md#7-algebraic-data-types)
+describes its conceptual model.
 
 ## What the review established
 
@@ -85,7 +85,7 @@ Status: Implemented. Generated regrouping tests cover C1 and C2 in `analysis.rs`
 
 ### Baselines for comparison
 
-Status: Baseline recorded using the v0.100.0 tag and its example outputs. Detailed scan instrumentation deferred to the performance review.
+Status: Baseline recorded using the v0.100.0 tag and its example outputs. See [plan 10](V1_0_10_PLAN.md) for the measured comparison and scan counts.
 
 Record counts of source scans, grouped outputs, panel instances and
 emitted marks for a small chart, many groups and a nested glyph. Keep a
@@ -214,16 +214,15 @@ intentional errors.
 
 ## Compatibility decisions to close
 
-These are proposed defaults for review. Confirm them before plan 7. The
-[design targets](ALGRAF_SPEC.md#39-v1-design-targets) spell out their effects.
+Closed in plans 7–10. The [migration table](ALGRAF_SPEC.md#398-migration) lists the changes to source.
 
-| Decision | Proposed default | What settles it |
+| Decision | Resolution | Validation |
 | --- | --- | --- |
-| Source opt-in | Use the existing header mechanism for a future 1.0 mode. Keep unversioned files compatible. | Check parser, per-chart analysis, embedded and editor entry points with identical source. |
+| Source opt-in | Opt in with `Algraf(version: "1.0")` or `"1.0.0"`. Keep unversioned files compatible. | Check parser, per-chart analysis, embedded and editor entry points with identical source. |
 | Direction of `/` | In 1.0 the right key indexes the left object. Preserve outer-first band syntax in legacy mode. | Compare grouped bars, temporal bands, whole-plane facets and histogram dodging. |
 | Blend and ordering | Keep provenance and multiplicity. Protect authored traversal for order-sensitive consumers. | Test two independent choices versus paired alternatives, duplicate labels and a real column named `series`. |
 | Group and gap defaults | Use explicit structural groups in 1.0. Default to gaps for known missing cells, with explicit zero fill. | Compare monochrome series and stacks with known versus indeterminate grids. |
-| New spellings | Treat precedence, `orderBy`, `missing`, synthetic references and `Place` as design choices. | Round-trip ambiguous input and inspect diagnostics and migration diffs before freezing syntax. |
+| New spellings | Adopt §39 precedence, `orderBy`, `missing` and collision-safe `series`. Keep glyph calls and defer `Place`. | Round-trip ambiguous input and inspect diagnostics and migration diffs before freezing syntax. |
 
 ## Explicitly deferred
 

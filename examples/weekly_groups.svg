@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="710" height="340" viewBox="0 0 710 340" role="img" aria-label="Noon temperatures on the same axes">
+<title>Noon temperatures on the same axes</title>
+<rect class="algraf-background" x="0" y="0" width="710" height="340" fill="#ffffff" />
+<text class="algraf-title" x="60" y="24" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#222222">Noon temperatures on the same axes</text>
+<rect class="algraf-plot-area" x="60" y="66" width="500" height="224" fill="#ffffff" />
+<g class="algraf-grid">
+  <line x1="60" y1="258.895" x2="560" y2="258.895" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="206.705" x2="560" y2="206.705" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="154.514" x2="560" y2="154.514" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="102.324" x2="560" y2="102.324" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="284.99" x2="560" y2="284.99" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="232.8" x2="560" y2="232.8" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="180.61" x2="560" y2="180.61" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="128.419" x2="560" y2="128.419" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="76.229" x2="560" y2="76.229" stroke="#e6e6e6" stroke-width="1" />
+</g>
+<g class="algraf-layer algraf-geom-line">
+  <path d="M110 102.324 L210 86.667 L310 81.448 L410 107.543 L510 128.419" fill="none" stroke="#4E79A7" stroke-width="2.5" opacity="1" />
+  <path d="M110 180.61 L210 206.705 L310 164.952 L410 227.581 L510 274.552" fill="none" stroke="#F28E2B" stroke-width="2.5" opacity="1" />
+  <path d="M110 238.019 L210 227.581 L310 232.8 L410 217.143 L510 227.581" fill="none" stroke="#E15759" stroke-width="2.5" opacity="1" />
+</g>
+<g class="algraf-layer algraf-geom-point">
+  <circle cx="110" cy="102.324" r="4" fill="#4E79A7" opacity="1"><title>city: Austin
+day: Mon
+noon: 75</title></circle>
+  <circle cx="210" cy="86.667" r="4" fill="#4E79A7" opacity="1"><title>city: Austin
+day: Tue
+noon: 78</title></circle>
+  <circle cx="310" cy="81.448" r="4" fill="#4E79A7" opacity="1"><title>city: Austin
+day: Wed
+noon: 79</title></circle>
+  <circle cx="410" cy="107.543" r="4" fill="#4E79A7" opacity="1"><title>city: Austin
+day: Thu
+noon: 74</title></circle>
+  <circle cx="510" cy="128.419" r="4" fill="#4E79A7" opacity="1"><title>city: Austin
+day: Fri
+noon: 70</title></circle>
+  <circle cx="110" cy="180.61" r="4" fill="#F28E2B" opacity="1"><title>city: Denver
+day: Mon
+noon: 60</title></circle>
+  <circle cx="210" cy="206.705" r="4" fill="#F28E2B" opacity="1"><title>city: Denver
+day: Tue
+noon: 55</title></circle>
+  <circle cx="310" cy="164.952" r="4" fill="#F28E2B" opacity="1"><title>city: Denver
+day: Wed
+noon: 63</title></circle>
+  <circle cx="410" cy="227.581" r="4" fill="#F28E2B" opacity="1"><title>city: Denver
+day: Thu
+noon: 51</title></circle>
+  <circle cx="510" cy="274.552" r="4" fill="#F28E2B" opacity="1"><title>city: Denver
+day: Fri
+noon: 42</title></circle>
+  <circle cx="110" cy="238.019" r="4" fill="#E15759" opacity="1"><title>city: Seattle
+day: Mon
+noon: 49</title></circle>
+  <circle cx="210" cy="227.581" r="4" fill="#E15759" opacity="1"><title>city: Seattle
+day: Tue
+noon: 51</title></circle>
+  <circle cx="310" cy="232.8" r="4" fill="#E15759" opacity="1"><title>city: Seattle
+day: Wed
+noon: 50</title></circle>
+  <circle cx="410" cy="217.143" r="4" fill="#E15759" opacity="1"><title>city: Seattle
+day: Thu
+noon: 53</title></circle>
+  <circle cx="510" cy="227.581" r="4" fill="#E15759" opacity="1"><title>city: Seattle
+day: Fri
+noon: 51</title></circle>
+</g>
+<g class="algraf-axes">
+  <line x1="60" y1="290" x2="560" y2="290" stroke="#333333" stroke-width="1" />
+  <line x1="110" y1="290" x2="110" y2="295" stroke="#333333" stroke-width="1" />
+  <text x="110" y="308" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Mon</text>
+  <line x1="210" y1="290" x2="210" y2="295" stroke="#333333" stroke-width="1" />
+  <text x="210" y="308" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Tue</text>
+  <line x1="310" y1="290" x2="310" y2="295" stroke="#333333" stroke-width="1" />
+  <text x="310" y="308" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Wed</text>
+  <line x1="410" y1="290" x2="410" y2="295" stroke="#333333" stroke-width="1" />
+  <text x="410" y="308" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Thu</text>
+  <line x1="510" y1="290" x2="510" y2="295" stroke="#333333" stroke-width="1" />
+  <text x="510" y="308" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Fri</text>
+  <text x="310" y="328" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Day</text>
+  <line x1="60" y1="66" x2="60" y2="290" stroke="#333333" stroke-width="1" />
+  <line x1="55" y1="284.99" x2="60" y2="284.99" stroke="#333333" stroke-width="1" />
+  <text x="52" y="288.99" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">40</text>
+  <line x1="55" y1="232.8" x2="60" y2="232.8" stroke="#333333" stroke-width="1" />
+  <text x="52" y="236.8" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">50</text>
+  <line x1="55" y1="180.61" x2="60" y2="180.61" stroke="#333333" stroke-width="1" />
+  <text x="52" y="184.61" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">60</text>
+  <line x1="55" y1="128.419" x2="60" y2="128.419" stroke="#333333" stroke-width="1" />
+  <text x="52" y="132.419" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">70</text>
+  <line x1="55" y1="76.229" x2="60" y2="76.229" stroke="#333333" stroke-width="1" />
+  <text x="52" y="80.229" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">80</text>
+  <text x="25.6" y="178" text-anchor="middle" transform="rotate(-90 25.6 178)" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Temperature (°F)</text>
+</g>
+<g class="algraf-legends">
+  <text x="576" y="70" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">City</text>
+  <rect x="576" y="78" width="12" height="12" fill="#4E79A7" />
+  <text x="594" y="88" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Austin</text>
+  <rect x="576" y="96" width="12" height="12" fill="#F28E2B" />
+  <text x="594" y="106" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Denver</text>
+  <rect x="576" y="114" width="12" height="12" fill="#E15759" />
+  <text x="594" y="124" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Seattle</text>
+</g>
+</svg>

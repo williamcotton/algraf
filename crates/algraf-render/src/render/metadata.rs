@@ -348,7 +348,7 @@ fn collect_geometry_marks(
                 emit_field: event.emit.name.clone(),
             }
         });
-        marks.push(InteractionMark {
+        let start = InteractionMark {
             id: format!("{mark_prefix}:g{geometry_index}:r{row}"),
             plot: plot_id.to_string(),
             x_px,
@@ -357,7 +357,19 @@ fn collect_geometry_marks(
             groups: mark_groups,
             interaction,
             tooltip,
-        });
+        };
+        if let Some((x_px, y_px)) = crate::geom::point_end(geo, scaled, table, row) {
+            let end = InteractionMark {
+                id: format!("{}:end", start.id),
+                x_px,
+                y_px,
+                clipped: clip.is_some_and(|clip| clip.clips_point(x_px, y_px)),
+                ..start.clone()
+            };
+            marks.extend([start, end]);
+        } else {
+            marks.push(start);
+        }
     }
 }
 

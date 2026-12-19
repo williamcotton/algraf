@@ -20,6 +20,7 @@ use algraf_semantics::{
 use super::glyph_plan::{render_rows, GlyphMatchIndex, RowContext};
 use super::row_table::RowSubsetTable;
 use crate::stats;
+use crate::stats::bin::BinGrid;
 use algraf_core::{codes, Diagnostic};
 use algraf_semantics::{DeriveIr, GlyphScalePolicyIr, SpaceIr, SpaceLayerIr, StatScopeIr};
 
@@ -49,6 +50,7 @@ struct Partitioned {
     frames: Vec<DataFrame>,
     facet: Option<String>,
     labels: Vec<String>,
+    membership: Option<DataFrame>,
     addresses: Vec<(usize, usize)>,
     outputs: HashMap<usize, std::ops::Range<usize>>,
 }
@@ -65,7 +67,11 @@ impl Table for Partitioned {
         if self.facet.as_deref() == Some(name) {
             return Some(algraf_data::DataValueRef::String(&self.labels[partition]));
         }
-        self.frames[partition].value(name, offset)
+        // A stat output can reuse a source name. The computed column
+        // has precedence for positional mappings such as count.
+        self.frames[partition]
+            .value(name, offset)
+            .or_else(|| self.membership.as_ref()?.value(name, partition))
     }
     fn column(&self, _: &str) -> Option<algraf_data::ColumnView<'_>> {
         None
@@ -221,11 +227,11 @@ pub(super) fn compute_derived(
                 work.entry(d.name.clone()).or_default();
                 continue;
             }
-            if d.panel.is_some() {
+            if d.panel.is_some() || !d.groups.is_empty() {
                 continue;
             }
             let source = active_table(&d.data, primary, &tables);
-            if let Some(frame) = evaluate(d, source, source, &tables.frames) {
+            if let Some(frame) = evaluate(d, source, &mut BinGrid::new(source), &tables.frames) {
                 tables.frames.insert(d.name.clone(), frame);
             } else {
                 diagnostics.push(Diagnostic::error(
@@ -258,7 +264,9 @@ pub(super) fn compute_derived(
                     })
                     .collect::<Vec<_>>(),
             ),
-            _ if d.panel.is_some() => (true, vec![(None, (0..source.row_count()).collect())]),
+            _ if d.panel.is_some() || !d.groups.is_empty() => {
+                (true, vec![(None, (0..source.row_count()).collect())])
+            }
             _ => continue,
         };
         let groups = &projected;
@@ -268,32 +276,50 @@ pub(super) fn compute_derived(
             .copied()
             .collect::<Vec<_>>();
         let shared = RowSubsetTable::new(source, &pooled);
+        let mut shared_grid = BinGrid::new(&shared);
         let mut result = Partitioned::default();
+        let mut representatives = Vec::new();
+        result.facet = d.panel.as_ref().map(|c| c.name.clone());
         for (first, rows) in groups {
             let start = result.row_count();
-            let mut parts = Vec::<(String, Vec<usize>)>::new();
-            if let Some(key) = &d.panel {
-                result.facet = Some(key.name.clone());
+            let mut parts = Vec::<Vec<usize>>::new();
+            if d.panel.is_none() && d.groups.is_empty() {
+                parts.push(rows.clone());
+            } else {
                 let mut lookup = HashMap::new();
                 for &r in rows {
-                    let label = crate::scale::cell_category(source, &key.name, r)
-                        .unwrap_or_else(|| "∅".into());
-                    let slot = *lookup.entry(label.clone()).or_insert_with(|| {
-                        parts.push((label, vec![]));
+                    let tuple = d
+                        .panel
+                        .iter()
+                        .chain(&d.groups)
+                        .map(|c| crate::geom::partition_key(source, &c.name, r))
+                        .collect::<Vec<_>>();
+                    let slot = *lookup.entry(tuple).or_insert_with(|| {
+                        parts.push(vec![]);
                         parts.len() - 1
                     });
-                    parts[slot].1.push(r);
+                    parts[slot].push(r);
                 }
-            } else {
-                parts.push((String::new(), rows.clone()));
             }
-            for (label, selection) in parts {
+            for selection in parts {
+                let label = d
+                    .panel
+                    .as_ref()
+                    .and_then(|key| crate::scale::cell_category(source, &key.name, selection[0]))
+                    .unwrap_or_else(|| "∅".into());
                 let local = RowSubsetTable::new(source, &selection);
-                let grid = if shared_scale { &shared } else { &local };
-                if let Some(frame) = evaluate(d, &local, grid, &tables.frames) {
+                let output = if shared_scale {
+                    evaluate(d, &local, &mut shared_grid, &tables.frames)
+                } else {
+                    evaluate(d, &local, &mut BinGrid::new(&local), &tables.frames)
+                };
+                if let Some(frame) = output {
                     result
                         .addresses
                         .extend((0..frame.row_count()).map(|i| (result.frames.len(), i)));
+                    if !d.groups.is_empty() {
+                        representatives.push(selection[0]);
+                    }
                     result.labels.push(label);
                     result.frames.push(frame);
                 } else {
@@ -308,6 +334,31 @@ pub(super) fn compute_derived(
                 result.outputs.insert(*first, start..result.row_count());
             }
         }
+        if !d.groups.is_empty() {
+            let schema = d
+                .groups
+                .iter()
+                .map(|g| algraf_data::ColumnDef {
+                    name: g.name.clone(),
+                    dtype: g.dtype,
+                    nullable: true,
+                    examples: vec![],
+                })
+                .collect();
+            let columns = d
+                .groups
+                .iter()
+                .map(|g| {
+                    super::observations::gather(
+                        g.dtype,
+                        representatives
+                            .iter()
+                            .map(|&row| source.value(&g.name, row)),
+                    )
+                })
+                .collect();
+            result.membership = Some(DataFrame::new(schema, columns));
+        }
         tables.scoped.insert(d.name.clone(), result);
     }
     tables
@@ -316,7 +367,7 @@ pub(super) fn compute_derived(
 fn evaluate(
     d: &DeriveIr,
     source: &dyn Table,
-    grid: &dyn Table,
+    grid: &mut BinGrid<'_>,
     derived: &HashMap<String, DataFrame>,
 ) -> Option<DataFrame> {
     match &d.stat.options {

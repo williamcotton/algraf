@@ -7,6 +7,36 @@ use crate::scale::{
 
 use super::util::{col_def, deterministic_frame, empty_frame};
 
+/// Only the training population belongs here. A reducer always receives
+/// its own rows, even when many panels reuse the same bin boundaries.
+pub(crate) struct BinGrid<'a> {
+    population: &'a dyn Table,
+    numeric: std::collections::HashMap<String, Option<(f64, f64)>>,
+    temporal: std::collections::HashMap<String, Option<(i64, i64, algraf_data::TemporalPrecision)>>,
+}
+
+impl<'a> BinGrid<'a> {
+    pub(crate) fn new(population: &'a dyn Table) -> Self {
+        Self {
+            population,
+            numeric: Default::default(),
+            temporal: Default::default(),
+        }
+    }
+    fn numeric(&mut self, column: &str) -> Option<(f64, f64)> {
+        *self
+            .numeric
+            .entry(column.to_owned())
+            .or_insert_with(|| numeric_domain(self.population, column))
+    }
+    fn temporal(&mut self, column: &str) -> Option<(i64, i64, algraf_data::TemporalPrecision)> {
+        *self
+            .temporal
+            .entry(column.to_owned())
+            .or_insert_with(|| temporal_domain(self.population, column))
+    }
+}
+
 fn f64_cell(
     view: Option<ColumnView<'_>>,
     table: &dyn Table,
@@ -89,18 +119,24 @@ fn bin_grouped(
     group_column: &str,
     options: BinOptions,
 ) -> DataFrame {
-    bin_grouped_on(table, table, value_column, group_column, options)
+    bin_grouped_on(
+        &mut BinGrid::new(table),
+        table,
+        value_column,
+        group_column,
+        options,
+    )
 }
 
 pub(crate) fn bin_grouped_on(
-    grid: &dyn Table,
+    grid: &mut BinGrid<'_>,
     table: &dyn Table,
     value_column: &str,
     group_column: &str,
     options: BinOptions,
 ) -> DataFrame {
     let bins = options.bins.max(1);
-    let (min, max) = numeric_domain(grid, value_column).unwrap_or((0.0, 1.0));
+    let (min, max) = grid.numeric(value_column).unwrap_or((0.0, 1.0));
     let (start, width, bin_count) = bin_layout(min, max, bins, options);
     let groups = categorical_domain(table, group_column);
 
@@ -199,11 +235,11 @@ pub(crate) fn bin_grouped_on(
 /// column. Rows are emitted bin-major, series-minor for deterministic output.
 #[cfg(test)]
 fn bin_blended(table: &dyn Table, value_columns: &[&str], options: BinOptions) -> DataFrame {
-    bin_blended_on(table, table, value_columns, options)
+    bin_blended_on(&mut BinGrid::new(table), table, value_columns, options)
 }
 
 pub(crate) fn bin_blended_on(
-    grid: &dyn Table,
+    grid: &mut BinGrid<'_>,
     table: &dyn Table,
     value_columns: &[&str],
     options: BinOptions,
@@ -212,7 +248,7 @@ pub(crate) fn bin_blended_on(
     let mut min = f64::INFINITY;
     let mut max = f64::NEG_INFINITY;
     for column in value_columns {
-        if let Some((lo, hi)) = numeric_domain(grid, column) {
+        if let Some((lo, hi)) = grid.numeric(column) {
             min = min.min(lo);
             max = max.max(hi);
         }
@@ -290,11 +326,11 @@ pub(crate) fn bin_blended_on(
 /// Compute a histogram-bin derived table over a numeric input column.
 #[cfg(test)]
 fn bin_with_options(table: &dyn Table, input_column: &str, options: BinOptions) -> DataFrame {
-    bin_with_options_on(table, table, input_column, options)
+    bin_with_options_on(&mut BinGrid::new(table), table, input_column, options)
 }
 
 pub(crate) fn bin_with_options_on(
-    grid: &dyn Table,
+    grid: &mut BinGrid<'_>,
     table: &dyn Table,
     input_column: &str,
     options: BinOptions,
@@ -311,7 +347,7 @@ pub(crate) fn bin_with_options_on(
     }
 
     let bins = options.bins.max(1);
-    let (min, max) = numeric_domain(grid, input_column).unwrap_or((0.0, 1.0));
+    let (min, max) = grid.numeric(input_column).unwrap_or((0.0, 1.0));
     let (start, width, bin_count) = bin_layout(min, max, bins, options);
 
     let mut counts = vec![0i64; bin_count];
@@ -364,14 +400,15 @@ pub(crate) fn bin_with_options_on(
 
 /// Compute a histogram-bin derived table over a temporal input column.
 pub fn temporal_bin_with_options(
-    grid: &dyn Table,
+    grid: &mut BinGrid<'_>,
     table: &dyn Table,
     input_column: &str,
     options: BinOptions,
 ) -> DataFrame {
     let bins = options.bins.max(1);
     let (min, max, precision) =
-        temporal_domain(grid, input_column).unwrap_or((0, 1, algraf_data::TemporalPrecision::Date));
+        grid.temporal(input_column)
+            .unwrap_or((0, 1, algraf_data::TemporalPrecision::Date));
     let numeric_options = BinOptions {
         bins,
         bin_width: options.bin_width,
@@ -430,13 +467,13 @@ pub fn temporal_bin_with_options(
 }
 
 fn temporal_calendar_bin(
-    grid: &dyn Table,
+    grid: &mut BinGrid<'_>,
     table: &dyn Table,
     input_column: &str,
     options: BinOptions,
     interval: BinInterval,
 ) -> DataFrame {
-    let Some((min, max, precision)) = temporal_domain(grid, input_column) else {
+    let Some((min, max, precision)) = grid.temporal(input_column) else {
         return empty_temporal_bin_frame();
     };
     let Some(min_dt) = DateTime::from_timestamp_micros(min).map(|dt| dt.naive_utc()) else {
@@ -632,11 +669,11 @@ pub struct HexBinCell {
 /// Compute rectangular 2D bins for two numeric columns.
 #[cfg(test)]
 fn bin2d(table: &dyn Table, x_col: &str, y_col: &str, options: Bin2DOptions) -> DataFrame {
-    bin2d_on(table, table, x_col, y_col, options)
+    bin2d_on(&mut BinGrid::new(table), table, x_col, y_col, options)
 }
 
 pub(crate) fn bin2d_on(
-    grid: &dyn Table,
+    grid: &mut BinGrid<'_>,
     table: &dyn Table,
     x_col: &str,
     y_col: &str,
@@ -669,15 +706,15 @@ pub(crate) fn bin2d_on(
 }
 
 fn bin2d_cells(
-    grid: &dyn Table,
+    grid: &mut BinGrid<'_>,
     table: &dyn Table,
     x_col: &str,
     y_col: &str,
     options: Bin2DOptions,
 ) -> Vec<(f64, f64, f64, f64, i64, f64)> {
     let bins = options.bins.max(1);
-    let (x_min, x_max) = numeric_domain(grid, x_col).unwrap_or((0.0, 1.0));
-    let (y_min, y_max) = numeric_domain(grid, y_col).unwrap_or((0.0, 1.0));
+    let (x_min, x_max) = grid.numeric(x_col).unwrap_or((0.0, 1.0));
+    let (y_min, y_max) = grid.numeric(y_col).unwrap_or((0.0, 1.0));
     let (x_start, x_width, x_bins) = bin_layout(
         x_min,
         x_max,
@@ -994,6 +1031,44 @@ mod grouped_bin_tests {
             closed: BinClosed::Left,
             interval: None,
         }
+    }
+
+    #[test]
+    fn shared_bin_domain_visits_the_training_population_once() {
+        struct Counted {
+            reads: std::cell::Cell<usize>,
+            frame: DataFrame,
+        }
+        impl Table for Counted {
+            fn schema(&self) -> &[ColumnDef] {
+                self.frame.schema()
+            }
+            fn row_count(&self) -> usize {
+                self.frame.row_count()
+            }
+            fn value(&self, name: &str, row: usize) -> Option<DataValueRef<'_>> {
+                self.reads.set(self.reads.get() + 1);
+                self.frame.value(name, row)
+            }
+            fn column(&self, _: &str) -> Option<ColumnView<'_>> {
+                None
+            }
+        }
+        let shared = Counted {
+            reads: Default::default(),
+            frame: frame(&[(1., "a"), (9., "b")].repeat(128)),
+        };
+        let local = Counted {
+            reads: Default::default(),
+            frame: frame(&[(1., "a")].repeat(8)),
+        };
+        let mut grid = BinGrid::new(&shared);
+        for _ in 0..32 {
+            let result = bin_with_options_on(&mut grid, &local, "v", opts());
+            assert_eq!(result.value("count", 0), Some(DataValueRef::Int(8)));
+        }
+        assert_eq!(shared.reads.get(), 256);
+        assert_eq!(local.reads.get(), 256);
     }
 
     struct ColumnOnlyTable {
