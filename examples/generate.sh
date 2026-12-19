@@ -32,6 +32,7 @@ charts=(
     astronauts
     temperature_histograms
     city_histograms
+    city_ranges
     facet
     connected_scatter
     barcode

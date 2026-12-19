@@ -190,42 +190,12 @@ impl Analyzer<'_> {
         let mut analysis = SpaceAnalysis::default();
         analysis.derived.extend(glyph_derived);
 
-        if source_layers
-            .iter()
-            .any(|layer| matches!(layer, SpaceLayerIr::Glyph(_)))
-        {
-            for geo in &geometry_layers {
-                if is_lowered_geometry(geo) {
-                    self.diag(
-                        Diagnostic::error(
-                            codes::E2201,
-                            "high-level geometry lowering inside a space with a glyph mark is not supported",
-                            geo.span,
-                        )
-                        .with_help("move the derived table into an explicit `Derive` and render a primitive mark"),
-                    );
-                }
-            }
-            analysis.spaces.push(SpaceIr {
-                data: data_ref,
-                frame,
-                layers: source_layers,
-                geometries: primitive_geometries,
-                guides,
-                scales,
-                theme,
-                projection,
-                coords,
-                view,
-                span,
-            });
-            self.space_vars = previous_space_vars;
-            self.row_context_tables = previous_row_context;
-            return analysis;
-        }
-
         let mut pending = Vec::new();
-        for geo in geometry_layers {
+        for layer in source_layers {
+            let SpaceLayerIr::Geometry(geo) = layer else {
+                pending.push(layer);
+                continue;
+            };
             if histogram_annotation_mode && geo.kind != GeometryKind::Histogram {
                 continue;
             }
@@ -392,7 +362,7 @@ impl Analyzer<'_> {
                         analysis.spaces.extend(spaces);
                     }
                 }
-                _ => pending.push(geo),
+                _ => pending.push(SpaceLayerIr::Geometry(geo)),
             }
         }
         push_pending_space(
@@ -416,7 +386,7 @@ impl Analyzer<'_> {
                 guides,
                 scales,
                 theme,
-                projection,
+                projection: projection.clone(),
                 coords,
                 view,
                 span,
@@ -426,6 +396,7 @@ impl Analyzer<'_> {
         // the parent space's coordinate system, so a polar `Histogram` yields a
         // circular histogram (spec §16.16).
         for produced in &mut analysis.spaces {
+            produced.projection.clone_from(&projection);
             produced.coords = coords;
             produced.view = view;
         }
@@ -1823,7 +1794,7 @@ fn match_types_compatible(left: DataType, right: DataType) -> bool {
 #[allow(clippy::too_many_arguments)]
 fn push_pending_space(
     analysis: &mut SpaceAnalysis,
-    pending: &mut Vec<GeometryIr>,
+    pending: &mut Vec<SpaceLayerIr>,
     data_ref: &SpaceDataRef,
     frame: &FrameIr,
     theme: Option<ThemeIr>,
@@ -1836,11 +1807,13 @@ fn push_pending_space(
     if pending.is_empty() {
         return;
     }
-    let geometries = std::mem::take(pending);
-    let layers = geometries
+    let layers = std::mem::take(pending);
+    let geometries = layers
         .iter()
-        .cloned()
-        .map(SpaceLayerIr::Geometry)
+        .filter_map(|layer| match layer {
+            SpaceLayerIr::Geometry(geometry) => Some(geometry.clone()),
+            SpaceLayerIr::Glyph(_) => None,
+        })
         .collect();
     analysis.spaces.push(SpaceIr {
         data: data_ref.clone(),

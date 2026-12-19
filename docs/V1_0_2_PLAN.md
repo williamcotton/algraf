@@ -1,6 +1,6 @@
 # Algraf 1.0 work plan 2 — Ordered layer expansion
 
-Status: Planned. Sequencing guidance for the 1.0 target.
+Status: Implemented in v1.0.2.
 
 [Roadmap](V1_0_0_PLAN.md) · [Previous](V1_0_1_PLAN.md) · [Next](V1_0_3_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-v1-design-targets)
 
@@ -16,7 +16,7 @@ when neighboring layers use different input tables.
 
 ## Must
 
-Status: Planned.
+Status: Implemented. One ordered traversal expands high-level marks and retains the source binding for each following glyph.
 
 - Replace the early glyph branch in `space_with_default` with one
   traversal of source layers. A geometry can lower to several operators
@@ -32,7 +32,7 @@ Status: Planned.
 
 ## Should
 
-Status: Proposed.
+Status: Implemented. CLI JSON adds ordered layers with original spans, recursive children and primitive roles.
 
 Expose the originating layer and generated roles in debug IR while
 preserving the existing JSON contract or versioning a deliberate change.

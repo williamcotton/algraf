@@ -761,6 +761,10 @@ Use the implemented stat names exactly, including capitalization.
 
 Histogram, FreqPoly, Bin2D, Density, count Bar and interval marks inherit the active table. Each glyph reduces its matched rows independently. Shared scales pool domains and bin edges. An explicit chart Derive runs once on its declared source.
 
+### Layer order
+
+A Space may interleave glyphs with high-level marks such as LineRange or PointRange. The expanded primitives draw at the position of the original mark. A following glyph still uses the host rows.
+
 ## Complete Geometry Property Reference
 
 Required properties are marked with `*`.

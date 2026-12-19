@@ -85,3 +85,51 @@ fn explicit_count_reference_and_nested_composite_keys() {
         3
     );
 }
+
+#[test]
+fn mixed_layers_expand_at_their_authored_slot() {
+    let src = HIST.replace(
+        "Space(n) { Histogram(binWidth: 1, boundary: 0) }",
+        "Space(n * z) { Point() }",
+    );
+    let range = "LineRange(ymin: lo, ymax: hi)";
+    let segment = "Segment(x: x, y: lo, xend: x, yend: hi)";
+    let glyph = "hist(width: 60)";
+    let marks = |body: &str| {
+        draw_list_with_tables(&src.replace(glyph, body), HOST, &[("samples", SAMPLES)])
+            .ops
+            .into_iter()
+            .filter_map(|op| match op {
+                DrawOp::Line {
+                    role: DrawRole::Mark,
+                    x1,
+                    y1,
+                    x2,
+                    y2,
+                    ..
+                } => Some(('L', x1, y1, x2, y2)),
+                DrawOp::Circle {
+                    role: DrawRole::Mark,
+                    cx,
+                    cy,
+                    ..
+                } => Some(('C', cx, cy, 0., 0.)),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    for body in [
+        format!("{range} {glyph}"),
+        format!("{glyph} {range}"),
+        format!("{glyph} {range} {glyph}"),
+    ] {
+        let actual = marks(&body);
+        assert!(actual.len() >= 8);
+        assert_eq!(actual, marks(&body.replace(range, segment)));
+    }
+    let ordered = marks(&format!("PointRange(ymin: lo, ymax: hi) {glyph} {range}"));
+    assert_eq!(
+        ordered.iter().map(|m| m.0).collect::<String>(),
+        "LLCCCCCCCCLL"
+    );
+}

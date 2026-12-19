@@ -312,6 +312,34 @@ Chart(data: "temperature_cities.csv", width: 680, height: 260,
 
 ![city_histograms](examples/city_histograms.svg)
 
+### Interleaving glyphs and range marks
+
+Each range draws first, then a five-day inset and a point at the mean noon temperature.
+
+```algraf
+Chart(data: "city_ranges.csv", width: 700, height: 390,
+      title: "Temperature ranges and daily patterns",
+      subtitle: "Whiskers span the week’s extremes. Insets show the five noon readings.") {
+    Theme(name: "minimal")
+    Table readings = "temperature_readings.csv"
+    Glyph week(data: readings, key: city) {
+        Space(day * noon) {
+            Line(stroke: "#057c7b", strokeWidth: 2)
+            Point(fill: "#057c7b", size: 3)
+        }
+    }
+    Guide(axis: x, label: "City")
+    Guide(axis: y, label: "Temperature (°F)")
+    Space(city * mean) {
+        LineRange(ymin: minimum, ymax: maximum, stroke: "#59728b", strokeWidth: 3)
+        week(width: 90, height: 64, dx: 53)
+        Point(fill: "#ce5129", size: 5)
+    }
+}
+```
+
+![city_ranges](examples/city_ranges.svg)
+
 ## 6. Minard: multiple tables and data-driven paths
 
 Minard's march combines a primary troop table with a city label table. The path

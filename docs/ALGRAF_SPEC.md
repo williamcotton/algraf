@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.1 (1.0 series in progress)
+Status: 1.0.2 (1.0 series in progress)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -3995,10 +3995,10 @@ pub struct GlyphCallIr {
 The analyzer resolves a chart-scoped glyph at its call site and includes
 the analyzed child spaces in `GlyphCallIr`. It MUST validate the data table,
 key columns, host-row references, viewport sizing and type compatibility
-before rendering. The current mixed-layer path rejects a high-level
-geometry requiring lowering alongside a glyph with `E2201`. Primitive
-layers can coexist with glyphs. [Plan 2](V1_0_2_PLAN.md) covers this
-restriction.
+before rendering. Glyphs and generated primitives MUST paint in source order.
+An expanded mark occupies its original slot. Each group of primitives
+retains its own table and inherited display settings. The debug IR includes
+an ordered `layers` list with source spans in addition to `geometries`.
 
 ### 13.4 Derived Table IR
 
@@ -10680,7 +10680,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -12102,6 +12102,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 0.100.0 | [`V0_100_PLAN.md`](V0_100_PLAN.md) | Review closeout and panic hardening after v0.97-v0.99 consolidation | Implemented |
 | 1.0.0 | [V1_0_0_PLAN.md](V1_0_0_PLAN.md) | Canonical algebra frames and target checks | Implemented |
 | 1.0.1 | [V1_0_1_PLAN.md](V1_0_1_PLAN.md) | Scoped statistics and source identity | Implemented |
+| 1.0.2 | [V1_0_2_PLAN.md](V1_0_2_PLAN.md) | Ordered layer expansion | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

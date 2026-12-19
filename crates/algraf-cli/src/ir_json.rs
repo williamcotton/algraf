@@ -96,6 +96,11 @@ fn space_json(space: &SpaceIr) -> Value {
         "frame": frame_json(&space.frame),
         "guides": guide_overrides_json(&space.guides),
         "scales": space.scales.iter().map(scale_json).collect::<Vec<_>>(),
+        "layers": space.layers.iter().map(|layer| match layer {
+            algraf_semantics::SpaceLayerIr::Geometry(g) => json!({"geometry": g.kind.display_name(), "span": span_json(g.span)}),
+            algraf_semantics::SpaceLayerIr::Glyph(g) => json!({"glyph": g.glyph_name, "span": span_json(g.span),
+                "children": g.child_spaces.iter().map(space_json).collect::<Vec<_>>()})
+        }).collect::<Vec<_>>(),
         "geometries": space.geometries.iter().map(geometry_json).collect::<Vec<_>>(),
         "span": span_json(space.span),
     })
