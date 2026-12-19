@@ -36,6 +36,7 @@ impl Analyzer<'_> {
         frame: &FrameIr,
         coords: &CoordsIr,
         table: &ActiveTable,
+        roles: Option<&super::structural::Roles>,
     ) -> Option<GeometryIr> {
         let span = node_span(call.syntax());
         let name = call.name().unwrap_or_default();
@@ -56,7 +57,30 @@ impl Analyzer<'_> {
         let args = self.expand_style_args(&call.args());
         let mut seen: HashSet<String> = HashSet::new();
         let mut seen_for_duplicates: HashMap<String, (Span, bool)> = HashMap::new();
-        let mut mappings = Vec::new();
+        let mut mappings = if let Some(roles) = roles {
+            let Some(implicit) = roles
+                .bindings(def.kind)
+                .filter(|_| matches!(coords, CoordsIr::Cartesian))
+            else {
+                self.diag(Diagnostic::error(
+                    codes::E1308,
+                    format!("{} cannot consume these endpoints", def.name),
+                    span,
+                ));
+                return None;
+            };
+            implicit
+        } else {
+            if matches!(def.kind, GeometryKind::Arrow | GeometryKind::Interval) {
+                self.diag(Diagnostic::error(
+                    codes::E1308,
+                    "this mark requires typed endpoints in a 1.0 space",
+                    span,
+                ));
+                return None;
+            }
+            Vec::new()
+        };
         let mut settings = Vec::new();
         let mut interaction = InteractionIr::default();
 
@@ -88,6 +112,14 @@ impl Analyzer<'_> {
                 continue;
             }
 
+            if roles.is_some() && mappings.iter().any(|m| m.aesthetic.as_str() == key) {
+                self.diag(Diagnostic::error(
+                    codes::E1308,
+                    "the space already supplies this endpoint",
+                    key_span,
+                ));
+                continue;
+            }
             let Some(prop) = def.prop(key) else {
                 self.unknown_property(def, key, key_span);
                 continue;
@@ -112,7 +144,7 @@ impl Analyzer<'_> {
         }
 
         for prop in def.props.iter().filter(|p| p.required) {
-            if !seen.contains(prop.name) {
+            if !seen.contains(prop.name) && !mappings.iter().any(|m| m.aesthetic == prop.key) {
                 self.diag(Diagnostic::error(
                     codes::E1205,
                     format!("`{}` requires property `{}`", def.name, prop.name),

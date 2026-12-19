@@ -805,7 +805,9 @@ fn geometry_mark_extent(
         | GeometryKind::HLine
         | GeometryKind::VLine
         | GeometryKind::Rug
-        | GeometryKind::Segment => {
+        | GeometryKind::Segment
+        | GeometryKind::Arrow
+        | GeometryKind::Interval => {
             number_setting(geo, PropertyKey::StrokeWidth, theme.line_width).max(0.0) / 2.0
         }
         GeometryKind::Bar

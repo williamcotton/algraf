@@ -920,6 +920,8 @@ pub fn geometry_example(name: &str) -> &'static str {
         "Text" => "Text(label: name, anchor: \"middle\")",
         "Label" => "Label(label: series, at: \"end\", group: series)",
         "Image" => "Image(src: logo, size: 22)",
+        "Arrow" => "Arrow()",
+        "Interval" => "Interval()",
         "Segment" => "Segment(x: x0, y: y0, xend: x1, yend: y1)",
         "Geo" => "Geo(fill: region)",
         "Graticule" => "Graticule(step: 10)",
@@ -1586,6 +1588,13 @@ const GRATICULE: &[PropSpec] = &[
     opt(PropertyKey::Step, &[Accept::Number]),
 ];
 
+const DIRECTED: &[PropSpec] = &[
+    opt(PropertyKey::Stroke, STROKE),
+    opt(PropertyKey::StrokeWidth, STROKE_WIDTH),
+    opt(PropertyKey::Dash, DASH),
+    opt(PropertyKey::Alpha, ALPHA),
+    LEGEND_SETTING,
+];
 const SEGMENT: &[PropSpec] = &[
     req(PropertyKey::X, POS),
     req(PropertyKey::Y, POS),
@@ -1627,6 +1636,8 @@ const GEOMETRIES: &[GeometryDef] = &[
     geo(GeometryKind::Label, LABEL),
     geo(GeometryKind::Image, IMAGE),
     geo(GeometryKind::Segment, SEGMENT),
+    geo(GeometryKind::Arrow, DIRECTED),
+    geo(GeometryKind::Interval, DIRECTED),
     geo(GeometryKind::Geo, GEO),
     geo(GeometryKind::Graticule, GRATICULE),
 ];
@@ -1706,6 +1717,7 @@ pub fn geometry_doc(name: &str) -> &'static str {
         "Text" => "Draws text labels in the inherited space.",
         "Label" => "Draws one terminal text label per series at the physical start or end.",
         "Image" => "Draws one local image per row in the inherited space.",
+        "Interval"=>"Draws a typed extent in a 1.0 plane.", "Arrow"=>"Draws a directed 1.0 connection.",
         "Segment" => "Draws explicit line segments between endpoints.",
         "Geo" => "Draws geometry values in a spatial space.",
         "Graticule" => "Draws projected longitude/latitude grid lines in a spatial space.",

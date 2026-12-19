@@ -347,3 +347,79 @@ fn structural_series_ignore_restyling_and_refine_per_panel() {
     let d = structural("lo / zone) { Histogram(binWidth: 1) }");
     assert_eq!(d.interactions.plots.len(), 2);
 }
+
+#[test]
+fn intervals_connections_and_endpoint_validation() {
+    let d = structural("day * lo .. hi) { Interval() }");
+    let lines = |draw: &algraf_render::DrawList| {
+        draw.ops
+            .iter()
+            .filter(|op| {
+                matches!(
+                    op,
+                    DrawOp::Line {
+                        role: DrawRole::Mark,
+                        ..
+                    }
+                )
+            })
+            .count()
+    };
+    assert_eq!(lines(&d), 8);
+    let dumbbell = structural("team * (lo -> hi)) { Segment() Point() }");
+    assert_eq!(lines(&dumbbell), 8);
+    assert_eq!(
+        dumbbell
+            .ops
+            .iter()
+            .filter(|op| matches!(
+                op,
+                DrawOp::Circle {
+                    role: DrawRole::Mark,
+                    ..
+                }
+            ))
+            .count(),
+        16
+    );
+    assert_eq!(lines(&structural("day * lo -> lo * hi) { Arrow() }")), 24);
+    assert_eq!(lines(&structural("day * lo -> day * lo) { Arrow() }")), 8);
+    assert_eq!(
+        lines(&structural(
+            "day * lo -> lo * hi, projection: \"equirectangular\") { Arrow() }"
+        )),
+        24
+    );
+    let source =
+        r#"Algraf(version: "1.0") Chart(data: "d.csv") { Space(day * lo .. hi) { Interval() } }"#;
+    let result = render_result_with_tables(source, "day,lo,hi\n1,8,2\n2,1,9\n3,,10\n4,0,0\n", &[]);
+    assert_eq!(
+        result
+            .diagnostics
+            .iter()
+            .filter(|d| d.code == "R0007" && d.message.contains("2 "))
+            .count(),
+        1
+    );
+    for (expr, csv) in [
+        (
+            "(start .. end) * task",
+            "start,end,task\n2020-01-01,2020-01-04,Build\n",
+        ),
+        ("0..x * lo..hi", "x,lo,hi\n1,1,10\n"),
+    ] {
+        let d = draw_list(
+            &source
+                .replace("day * lo .. hi", expr)
+                .replace("Interval()", "Rect()"),
+            csv,
+        );
+        assert!(d.ops.iter().any(|op| matches!(
+            op,
+            DrawOp::Rect {
+                role: DrawRole::Mark,
+                ..
+            }
+        )));
+    }
+}

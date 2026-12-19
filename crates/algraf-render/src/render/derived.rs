@@ -207,7 +207,7 @@ pub(super) fn compute_derived(
         if !chart_phase {
             for plan in &ir.observations {
                 let source = active_table(&plan.source, primary, &tables);
-                let (frame, origins) = super::observations::expand(plan, source);
+                let (frame, origins) = super::observations::expand(plan, source, diagnostics);
                 tables.origins.insert(plan.name.clone(), origins);
                 tables.frames.insert(plan.name.clone(), frame);
             }

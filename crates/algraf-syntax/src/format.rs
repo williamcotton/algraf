@@ -441,6 +441,7 @@ fn render_value(value: &ValueExpr) -> String {
 
 fn render_algebra(expr: &AlgebraExpr) -> String {
     match expr {
+        AlgebraExpr::Number(n) => n.text().unwrap_or_default(),
         AlgebraExpr::Name(name) => name.raw_text().unwrap_or_default(),
         AlgebraExpr::Call(call) => {
             let name = call.name().unwrap_or_default();

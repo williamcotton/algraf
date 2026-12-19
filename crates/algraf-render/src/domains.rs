@@ -280,7 +280,16 @@ pub fn train_space_domains(
             // inside the plot rect (spec §14.19). Numeric/temporal endpoints
             // extend the continuous domain; categorical endpoints are already
             // covered by the frame's band domain.
-            GeometryKind::Segment => {
+            GeometryKind::Segment
+            | GeometryKind::Arrow
+            | GeometryKind::Interval
+            | GeometryKind::Point
+                if geometry.kind != GeometryKind::Point
+                    || geometry
+                        .mappings
+                        .iter()
+                        .any(|m| m.aesthetic == PropertyKey::Xend) =>
+            {
                 for row in 0..table.row_count().max(1) {
                     for property in [PropertyKey::X, PropertyKey::Xend] {
                         if let Some(value) = positional_value(geometry, property, table, row) {

@@ -525,7 +525,7 @@ impl ValueForm {
     pub(super) fn of(value: &ValueExpr) -> ValueForm {
         match value {
             ValueExpr::Algebra(AlgebraExpr::Name(n)) => ValueForm::Column(n.clone()),
-            ValueExpr::Algebra(AlgebraExpr::Error(_)) => ValueForm::Error,
+            ValueExpr::Algebra(AlgebraExpr::Number(_) | AlgebraExpr::Error(_)) => ValueForm::Error,
             ValueExpr::Algebra(_) => ValueForm::ComplexAlgebra,
             ValueExpr::Literal(lit) => match lit.kind() {
                 Some(LiteralKind::Number) => ValueForm::Number(

@@ -77,7 +77,9 @@ pub(crate) fn render(
         GeometryKind::Text => text::render(sink, geo, ctx),
         GeometryKind::Label => text::render_terminal_label(sink, geo, ctx),
         GeometryKind::Image => image::render(sink, geo, ctx, diagnostics),
-        GeometryKind::Segment => annotation::render_segment(sink, geo, ctx, diagnostics),
+        GeometryKind::Segment | GeometryKind::Arrow | GeometryKind::Interval => {
+            annotation::render_segment(sink, geo, ctx, diagnostics)
+        }
         GeometryKind::Geo => geo::render(sink, geo, ctx),
         GeometryKind::Graticule => graticule::render(sink, geo, ctx),
         other => diagnostics.push(Diagnostic::warning(
@@ -132,6 +134,8 @@ fn estimated_row_mark_count(kind: GeometryKind, ctx: &GeometryRenderContext<'_>)
             | GeometryKind::Label
             | GeometryKind::Rug
             | GeometryKind::Segment
+            | GeometryKind::Arrow
+            | GeometryKind::Interval
             | GeometryKind::Geo
     ) {
         return None;

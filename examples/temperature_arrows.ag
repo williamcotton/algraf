@@ -1,0 +1,9 @@
+Algraf(version: "1.0")
+Chart(data: "city_ranges.csv", width: 690, height: 300,
+      title: "From weekly low to weekly high") {
+    Theme(name: "minimal")
+    Guide(axis: x, label: "Temperature (°F)")
+    Space((minimum -> maximum) * city) {
+        Arrow(stroke: "#146f71", strokeWidth: 2.5)
+    }
+}

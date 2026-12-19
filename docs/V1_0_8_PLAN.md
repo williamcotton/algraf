@@ -1,6 +1,6 @@
 # Algraf 1.0 work plan 8 — Intervals and directed connections
 
-Status: Planned. Sequencing guidance for the 1.0 target.
+Status: Implemented in v1.0.8.
 
 [Roadmap](V1_0_0_PLAN.md) · [Previous](V1_0_7_PLAN.md) · [Next](V1_0_9_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-v1-design-targets)
 
@@ -16,7 +16,7 @@ Both endpoints must participate in training.
 
 ## Must
 
-Status: Planned.
+Status: Implemented. Typed extents and connections bind bounds and directed endpoints during analysis. Rendering validates data rows before expansion.
 
 - Add the span and connection operators with explicit precedence,
   non-chainability, byte spans, recovery and formatting. Disambiguate
@@ -32,7 +32,7 @@ Status: Planned.
 
 ## Should
 
-Status: Proposed.
+Status: Deferred. Rewriting legacy unions automatically would require proof that every other consuming layer agrees.
 
 Provide safe rewrites for a legacy Ribbon whose explicit endpoints match
 the entire domain union. Avoid an automatic edit when additional layers

@@ -246,7 +246,8 @@ impl GeometryKind {
             Smooth | Bin2D | HexBin | Line | Path | Area | Tile | Label => ConsumerIr::Plane,
             Point | Bar | Text | Image | Rug | HLine | VLine => ConsumerIr::Positions,
             Rect | ErrorBar | LineRange | PointRange | CrossBar | Ribbon => ConsumerIr::Bounds,
-            Segment => ConsumerIr::Endpoints,
+            Segment | Arrow => ConsumerIr::Endpoints,
+            Interval => ConsumerIr::Bounds,
             Geo | Graticule => ConsumerIr::Spatial,
         }
     }
@@ -257,6 +258,8 @@ impl GeometryKind {
 /// source schema, so a generated value can never replace an authored one.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ObservationIr {
+    pub span: Span,
+    pub checks: Vec<(ScalarIr, ScalarIr, bool)>,
     pub source: crate::SpaceDataRef,
     pub name: String,
     pub arm_major: bool,

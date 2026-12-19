@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.7 (1.0 series in progress)
+Status: 1.0.8 (1.0 series in progress)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -10707,7 +10707,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11457,6 +11457,8 @@ For temporal-position bars without an active interval, this help SHOULD point to
 
 `R0004 scale declaration could not be applied during rendering`
 
+`R0007 incomplete endpoint or reversed interval omitted`
+
 `R0006 missing named or derived table dependency`
 
 A missing dependency MUST produce an error and MUST NOT fall back to the primary table. An empty table is valid.
@@ -12140,6 +12142,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.5 | [V1_0_5_PLAN.md](V1_0_5_PLAN.md) | Typed spatial expressions and frames | Implemented |
 | 1.0.6 | [V1_0_6_PLAN.md](V1_0_6_PLAN.md) | Partitions, traversal and missing data | Implemented |
 | 1.0.7 | [V1_0_7_PLAN.md](V1_0_7_PLAN.md) | Source mode, grouping and tagged blends | Implemented |
+| 1.0.8 | [V1_0_8_PLAN.md](V1_0_8_PLAN.md) | Intervals and directed connections | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
@@ -13217,6 +13220,19 @@ equivalence, including order and provenance, has been proved. See the
 [weather counterexample](V1_ARCHITECTURE_CHANGES.md#62-weather-order-and-grouping).
 
 ### 39.5 Extents and connections
+
+In 1.0 the operators are implemented. From tightest to loosest the
+precedence is parentheses, `/`, `..`, `*`, `+`, `->`, `by`.
+Unparenthesized chains are errors (E1308). A numeric literal is valid
+as an endpoint. A typed two-dimensional extent binds Interval or Rect.
+Ribbon requires a y extent. A directed plane binds Segment, Arrow or
+Point (both endpoints). A scalar movement can be lifted with a fixed
+factor. Typed endpoints and explicit endpoint properties conflict
+(E1308). The renderer MUST omit incomplete or reversed input with a
+single R0007 summary per projection. Equal endpoints remain valid and
+a zero-length arrow omits the arrowhead. Polar endpoint marks are
+unsupported. A longitude/latitude connection uses one fitted projection.
+
 
 An interval `a .. b` requires compatible numeric or temporal bounds with
 `a ≤ b`. A pair of equal endpoints is a valid zero-width extent. Diagnose

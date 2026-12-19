@@ -83,10 +83,14 @@ fn def(c: &ColumnRef) -> ColumnDef {
     }
 }
 
-pub(super) fn expand(plan: &ObservationIr, source: &dyn Table) -> (DataFrame, Vec<usize>) {
+pub(super) fn expand(
+    plan: &ObservationIr,
+    source: &dyn Table,
+    diagnostics: &mut Vec<algraf_core::Diagnostic>,
+) -> (DataFrame, Vec<usize>) {
     let arms = plan.labels.len().max(1);
     let n = source.row_count();
-    let index = (0..n.saturating_mul(arms))
+    let mut index = (0..n.saturating_mul(arms))
         .map(|i| {
             if plan.arm_major {
                 (i % n, i / n)
@@ -95,6 +99,45 @@ pub(super) fn expand(plan: &ObservationIr, source: &dyn Table) -> (DataFrame, Ve
             }
         })
         .collect::<Vec<_>>();
+    if !plan.checks.is_empty() {
+        let before = index.len();
+        index.retain(|&(r, _)| {
+            let value = |s: &ScalarIr| match s {
+                ScalarIr::Column(c) => source.value(&c.name, r),
+                ScalarIr::Literal(n, _) => Some(V::Float(*n)),
+            };
+            plan.checks
+                .iter()
+                .all(|(a, b, ordered)| match (value(a), value(b)) {
+                    (None, _) | (_, None) | (Some(V::Null), _) | (_, Some(V::Null)) => false,
+                    (Some(V::Temporal(x)), Some(V::Temporal(y))) => {
+                        !*ordered || x.instant <= y.instant
+                    }
+                    (Some(V::Int(x)), Some(V::Int(y))) => !*ordered || x <= y,
+                    (Some(x), Some(y)) => {
+                        let number = |v: V<'_>| match v {
+                            V::Int(n) => Some(n as f64),
+                            V::Float(n) => Some(n),
+                            _ => None,
+                        };
+                        match (number(x), number(y)) {
+                            (Some(x), Some(y)) => {
+                                x.is_finite() && y.is_finite() && (!*ordered || x <= y)
+                            }
+                            _ => !*ordered,
+                        }
+                    }
+                })
+        });
+        let skipped = before - index.len();
+        if skipped > 0 {
+            diagnostics.push(algraf_core::Diagnostic::warning(
+                algraf_core::codes::R0007,
+                format!("skipped {skipped} incomplete or reversed endpoint rows"),
+                plan.span,
+            ));
+        }
+    }
     let mut schema = source.schema().to_vec();
     let mut columns = schema
         .iter()

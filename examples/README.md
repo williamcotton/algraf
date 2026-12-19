@@ -1163,6 +1163,44 @@ Chart(data: "temperature_readings.csv", width: 800, height: 330,
 
 ![tagged_temperatures](tagged_temperatures.svg)
 
+## Sharing bounds across layers
+
+The Ribbon and the five vertical intervals per city read the same ordered bounds.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: "temperature_readings.csv", width: 810, height: 320,
+      title: "Each day’s temperature range") {
+    Theme(name: "minimal")
+    Layout(facetColumns: 3)
+    Guide(axis: y, label: "Temperature (°F)")
+    Space((day * low .. high) / city) {
+        Ribbon(fill: "#24877b", alpha: 0.15)
+        Interval(stroke: "#146f71", strokeWidth: 4)
+    }
+}
+```
+
+![temperature_intervals](temperature_intervals.svg)
+
+## Directed connections
+
+The category stays fixed while the arrow connects the lowest and highest readings. Swapping the endpoints reverses its direction.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: "city_ranges.csv", width: 690, height: 300,
+      title: "From weekly low to weekly high") {
+    Theme(name: "minimal")
+    Guide(axis: x, label: "Temperature (°F)")
+    Space((minimum -> maximum) * city) {
+        Arrow(stroke: "#146f71", strokeWidth: 2.5)
+    }
+}
+```
+
+![temperature_arrows](temperature_arrows.svg)
+
 ## Polar facets
 
 The city key selects the observations in each panel before the polar transform maps weekdays to angles.

@@ -46,6 +46,8 @@ pub enum TokenKind {
     FatArrow,
     Dollar,
     Dot,
+    DotDot,
+    Arrow,
     Star,
     Slash,
     Plus,
@@ -196,6 +198,10 @@ enum RawToken {
     Dollar,
     #[token(".")]
     Dot,
+    #[token("..")]
+    DotDot,
+    #[token("->")]
+    Arrow,
     #[token("=")]
     Equal,
     #[token("*")]
@@ -229,6 +235,8 @@ impl RawToken {
             RawToken::Comma => TokenKind::Comma,
             RawToken::FatArrow => TokenKind::FatArrow,
             RawToken::Dollar => TokenKind::Dollar,
+            RawToken::DotDot => TokenKind::DotDot,
+            RawToken::Arrow => TokenKind::Arrow,
             RawToken::Dot => TokenKind::Dot,
             RawToken::Equal => TokenKind::Equal,
             RawToken::Star => TokenKind::Star,

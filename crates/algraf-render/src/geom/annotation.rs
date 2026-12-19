@@ -10,8 +10,7 @@ use crate::sink::{Fill, MarkSink, Paint, Stroke, TextRun};
 use crate::theme::Theme;
 
 use super::common::{
-    any_mapped, constant_or, emit_svg_line, emit_svg_line_with_dash, pos_center, render_rows,
-    DEFAULT_STROKE,
+    any_mapped, constant_or, emit_svg_line, emit_svg_line_with_dash, render_rows, DEFAULT_STROKE,
 };
 use super::GeometryRenderContext;
 
@@ -334,10 +333,6 @@ pub(super) fn render_segment(
     let alpha = number_setting(geo, PropertyKey::Alpha, 1.0);
     let dash = string_setting(geo, PropertyKey::Dash);
 
-    let x_axis = space.x_axis();
-    let Some(y_axis) = space.y_axis() else {
-        return;
-    };
     let endpoints = [
         PropertyKey::X,
         PropertyKey::Y,
@@ -346,14 +341,10 @@ pub(super) fn render_segment(
     ];
 
     let resolve = |table: &dyn Table, row: usize| {
-        Some((
-            pos_center(geo, PropertyKey::X, x_axis, table, row)?,
-            pos_center(geo, PropertyKey::Y, y_axis, table, row)?,
-            pos_center(geo, PropertyKey::Xend, x_axis, table, row)?,
-            pos_center(geo, PropertyKey::Yend, y_axis, table, row)?,
-        ))
+        let (x, y) = super::common::endpoint(geo, space, table, row, false)?;
+        let (x1, y1) = super::common::endpoint(geo, space, table, row, true)?;
+        Some((x, y, x1, y1))
     };
-
     if any_mapped(geo, &endpoints) {
         let mut skipped = 0usize;
         for row in render_rows(table, ctx.rows) {
@@ -375,6 +366,27 @@ pub(super) fn render_segment(
                 alpha,
                 dash.as_deref(),
             );
+            if geo.kind == algraf_semantics::GeometryKind::Arrow {
+                let dx = xend - x;
+                let dy = yend - y;
+                let len = dx.hypot(dy);
+                if len > f64::EPSILON {
+                    let k = (4. + width * 2.).min(len * 0.45) / len;
+                    for side in [-0.5, 0.5] {
+                        emit_svg_line_with_dash(
+                            sink,
+                            xend,
+                            yend,
+                            xend - k * (dx + side * dy),
+                            yend - k * (dy - side * dx),
+                            &color,
+                            width,
+                            alpha,
+                            None,
+                        );
+                    }
+                }
+            }
         }
         if skipped > 0 {
             diagnostics.push(Diagnostic::warning(

@@ -4360,3 +4360,23 @@ fn structural_header_controls_every_chart_and_leaves_by_available_as_a_name() {
     cols.push(col("by", DataType::String));
     assert!(analyze_source(by, &cols).diagnostics.is_empty());
 }
+
+#[test]
+fn endpoint_shapes_are_checked_before_paint() {
+    for body in [
+        "x * 7..2) { Interval() }",
+        "x * y -> z) { Arrow() }",
+        "x * y) { Arrow() }",
+        "x * lower..upper) { Ribbon(ymin: lower) }",
+        "x * time..y) { Interval() }",
+        "(x -> y) * (x -> z)) { Arrow() }",
+    ] {
+        assert!(
+            has(
+                &format!("Algraf(version: \"1.0\") Chart(data: \"d.csv\") {{ Space({body} }}"),
+                "E1308"
+            ),
+            "{body}"
+        );
+    }
+}

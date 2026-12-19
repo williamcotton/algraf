@@ -36,6 +36,8 @@ charts=(
     weekly_band
     weekly_facets
     tagged_temperatures
+    temperature_intervals
+    temperature_arrows
     polar_week
     facet
     connected_scatter

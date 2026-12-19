@@ -74,10 +74,12 @@ impl Analyzer<'_> {
                 }
             }
         }
+        let mut roles = None;
         let mut traversal = TraversalIr::default();
         let mut family = None;
         let frame = if self.structural {
             let compiled = self.structural_frame(space, &mut table, &mut data_ref);
+            roles = compiled.roles;
             traversal = compiled.traversal;
             family = compiled.family;
             self.row_context_tables[0] = table.clone();
@@ -142,7 +144,9 @@ impl Analyzer<'_> {
                         }
                         continue;
                     }
-                    if let Some(mut geo) = self.geometry(&call, &frame, &coords, &table) {
+                    if let Some(mut geo) =
+                        self.geometry(&call, &frame, &coords, &table, roles.as_ref())
+                    {
                         geo.traversal = traversal.clone();
                         if geo.kind == GeometryKind::Histogram
                             && !geo
@@ -1559,6 +1563,14 @@ impl Analyzer<'_> {
                 None => FrameIr::Invalid,
             },
             AlgebraExpr::Binary(binary) => self.build_binary(binary, table),
+            AlgebraExpr::Number(n) => {
+                self.diag(Diagnostic::error(
+                    codes::E1308,
+                    "a number needs a typed endpoint role",
+                    node_span(n.syntax()),
+                ));
+                FrameIr::Invalid
+            }
             AlgebraExpr::Error(_) => FrameIr::Invalid,
         }
     }
@@ -1601,10 +1613,10 @@ impl Analyzer<'_> {
             .unwrap_or(FrameIr::Invalid);
 
         match binary.op() {
-            Some(AlgebraOp::By) => {
+            Some(AlgebraOp::By | AlgebraOp::Extent | AlgebraOp::Connect) => {
                 self.diag(Diagnostic::error(
                     codes::E1309,
-                    "structural grouping requires Algraf 1.0",
+                    "this operator requires Algraf 1.0",
                     node_span(binary.syntax()),
                 ));
                 FrameIr::Invalid

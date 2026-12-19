@@ -134,7 +134,7 @@
       "patterns": [
         {
           "name": "entity.name.function.geometry.algraf",
-          "match": "\\b(?:Point|Line|Path|Bar|Rect|Histogram|FreqPoly|Bin2D|HexBin|Smooth|Boxplot|Violin|Sina|Density|ErrorBar|LineRange|PointRange|CrossBar|Ribbon|Tile|HLine|VLine|Rug|Area|Text|Label|Image|Segment|Geo|Graticule)\\b(?=\\s*\\()"
+          "match": "\\b(?:Point|Line|Path|Bar|Rect|Histogram|FreqPoly|Bin2D|HexBin|Smooth|Boxplot|Violin|Sina|Density|ErrorBar|LineRange|PointRange|CrossBar|Ribbon|Tile|HLine|VLine|Rug|Area|Text|Label|Image|Segment|Interval|Arrow|Geo|Graticule)\\b(?=\\s*\\()"
         }
       ]
     },
@@ -206,7 +206,7 @@
       "patterns": [
         {
           "name": "keyword.operator.algebra.algraf",
-          "match": "[*/+]|\\bby\\b(?!\\s*:)"
+          "match": "\\.\\.|->|[*/+]|\\bby\\b(?!\\s*:)"
         },
         {
           "name": "keyword.operator.map.algraf",

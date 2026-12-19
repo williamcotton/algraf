@@ -9,6 +9,7 @@ use algraf_syntax::ast::{AlgebraExpr, AlgebraOp, SpaceBlock, ValueExpr};
 use algraf_syntax::{node_span, unescape_string_literal};
 
 pub(super) struct Structural {
+    pub roles: Option<Roles>,
     pub frame: FrameIr,
     pub traversal: TraversalIr,
     pub family: Option<ColumnRef>,
@@ -98,9 +99,24 @@ impl Analyzer<'_> {
                         family,
                         factor || op == AlgebraOp::Cross,
                     );
-                    combine(left, right, op == AlgebraOp::Cross)
+                    match op {
+                        AlgebraOp::Extent => {
+                            if let (P::Value(a), P::Value(b)) = (left, right) {
+                                P::Extent(a, b)
+                            } else {
+                                P::Invalid
+                            }
+                        }
+                        AlgebraOp::Connect => P::Connection(Box::new(left), Box::new(right)),
+                        _ => combine(left, right, op == AlgebraOp::Cross),
+                    }
                 }
             }
+            AlgebraExpr::Number(n) => n
+                .text()
+                .and_then(|s| s.parse::<f64>().ok())
+                .filter(|v| v.is_finite())
+                .map_or(P::Invalid, |v| P::Value(S::Literal(v, span))),
             _ => self.build_frame(expr, table).position(),
         }
     }
@@ -113,6 +129,7 @@ impl Analyzer<'_> {
     ) -> Structural {
         let span = node_span(space.syntax());
         let mut result = Structural {
+            roles: None,
             frame: FrameIr::Invalid,
             traversal: TraversalIr {
                 missing: MissingIr::Gap,
@@ -156,6 +173,8 @@ impl Analyzer<'_> {
             return result;
         };
         let mut projection = ObservationIr {
+            checks: Vec::new(),
+            span,
             source: data.clone(),
             name: String::new(),
             arm_major: matches!(pos, P::Choice(_)),
@@ -176,52 +195,72 @@ impl Analyzer<'_> {
         };
         let mut axes = Vec::new();
         let mut labels = vec![Vec::new(); arms.len()];
-        for i in 0..domains.len() {
-            if let Some(P::Band { outer, inner }) = arms.first().and_then(|a| a.factors.get(i)) {
-                axes.push(FrameIr::Nested {
-                    outer: Box::new(FrameIr::Vector(outer.clone())),
-                    inner: Box::new(FrameIr::Vector(inner.clone())),
-                });
-                continue;
-            }
-            let mut values = Vec::new();
-            for arm in &arms {
-                let Some(P::Value(S::Column(c))) = arm.factors.get(i) else {
-                    self.diag(Diagnostic::error(
-                        codes::E1308,
-                        "a position needs a column",
-                        span,
-                    ));
-                    return result;
-                };
-                values.push(c.clone());
-            }
-            let Some(first) = values.first() else {
+        if arms
+            .iter()
+            .flat_map(|a| &a.factors)
+            .any(|f| matches!(f, P::Extent(..) | P::Connection(..)))
+        {
+            let Some(roles) = endpoint_roles(&pos, table, &mut projection) else {
+                self.diag(Diagnostic::error(
+                    codes::E1308,
+                    "expected ordered bounds or one connection between compatible plane positions",
+                    node_span(expr.syntax()),
+                ));
                 return result;
             };
-            let axis = if values.iter().all(|v| v.name == first.name) {
-                first.clone()
-            } else {
-                for (label, c) in labels.iter_mut().zip(&values) {
-                    label.push(c.name.clone());
+            for (start, _) in &roles.pairs {
+                axes.push(FrameIr::Vector(start.clone()));
+            }
+            result.roles = Some(roles);
+        } else {
+            for i in 0..domains.len() {
+                if let Some(P::Band { outer, inner }) = arms.first().and_then(|a| a.factors.get(i))
+                {
+                    axes.push(FrameIr::Nested {
+                        outer: Box::new(FrameIr::Vector(outer.clone())),
+                        inner: Box::new(FrameIr::Vector(inner.clone())),
+                    });
+                    continue;
                 }
-                let dtype = if values.iter().any(|v| v.dtype == DataType::Float) {
-                    DataType::Float
-                } else {
-                    first.dtype
+                let mut values = Vec::new();
+                for arm in &arms {
+                    let Some(P::Value(S::Column(c))) = arm.factors.get(i) else {
+                        self.diag(Diagnostic::error(
+                            codes::E1308,
+                            "a position needs a column",
+                            span,
+                        ));
+                        return result;
+                    };
+                    values.push(c.clone());
+                }
+                let Some(first) = values.first() else {
+                    return result;
                 };
-                let c = generated(
-                    table,
-                    if i == 0 { "value_x" } else { "value_y" },
-                    dtype,
-                    span,
-                );
-                projection
-                    .columns
-                    .push((c.clone(), values.into_iter().map(S::Column).collect()));
-                c
-            };
-            axes.push(FrameIr::Vector(axis));
+                let axis = if values.iter().all(|v| v.name == first.name) {
+                    first.clone()
+                } else {
+                    for (label, c) in labels.iter_mut().zip(&values) {
+                        label.push(c.name.clone());
+                    }
+                    let dtype = if values.iter().any(|v| v.dtype == DataType::Float) {
+                        DataType::Float
+                    } else {
+                        first.dtype
+                    };
+                    let c = generated(
+                        table,
+                        if i == 0 { "value_x" } else { "value_y" },
+                        dtype,
+                        span,
+                    );
+                    projection
+                        .columns
+                        .push((c.clone(), values.into_iter().map(S::Column).collect()));
+                    c
+                };
+                axes.push(FrameIr::Vector(axis));
+            }
         }
         if arms.len() > 1 {
             let series = generated(table, "series", DataType::String, span);
@@ -254,7 +293,8 @@ impl Analyzer<'_> {
                 projection.labels.push(label);
             }
         }
-        if projection.series.is_some()
+        if !projection.checks.is_empty()
+            || projection.series.is_some()
             || projection.family.is_some()
             || !projection.columns.is_empty()
         {
@@ -314,4 +354,118 @@ impl Analyzer<'_> {
         }
         result
     }
+}
+
+/// Paired endpoints have distinct roles even when their values coincide.
+#[derive(Debug)]
+pub(super) struct Roles {
+    pub pairs: [(ColumnRef, ColumnRef); 2],
+    pub extent: [bool; 2],
+    pub directed: bool,
+}
+
+impl Roles {
+    pub fn bindings(&self, kind: GeometryKind) -> Option<Vec<AestheticMapping>> {
+        use GeometryKind::*;
+        use PropertyKey::*;
+        let [(x, x1), (y, y1)] = &self.pairs;
+        let keys = match kind {
+            Ribbon if self.extent == [false, true] => vec![(Ymin, y), (Ymax, y1)],
+            Rect if !self.directed
+                && (self.extent[0] || x.dtype.is_categorical())
+                && (self.extent[1] || y.dtype.is_categorical()) =>
+            {
+                vec![(Xmin, x), (Xmax, x1), (Ymin, y), (Ymax, y1)]
+            }
+            Segment | Arrow | Point if self.directed => {
+                vec![(X, x), (Y, y), (Xend, x1), (Yend, y1)]
+            }
+            GeometryKind::Interval if self.extent[0] ^ self.extent[1] => {
+                vec![(X, x), (Y, y), (Xend, x1), (Yend, y1)]
+            }
+            _ => return None,
+        };
+        Some(
+            keys.into_iter()
+                .map(|(aesthetic, c)| AestheticMapping {
+                    aesthetic,
+                    column: c.clone(),
+                    span: c.span,
+                })
+                .collect(),
+        )
+    }
+}
+
+fn scalar_column(s: &S, table: &mut ActiveTable, projection: &mut ObservationIr) -> ColumnRef {
+    match s {
+        S::Column(c) => c.clone(),
+        S::Literal(_, span) => {
+            let col = generated(table, "bound", DataType::Float, *span);
+            projection.columns.push((col.clone(), vec![s.clone()]));
+            col
+        }
+    }
+}
+
+fn endpoint_roles(
+    pos: &P,
+    table: &mut ActiveTable,
+    projection: &mut ObservationIr,
+) -> Option<Roles> {
+    let mut directed = false;
+    let mut extent = [false; 2];
+    let mut pairs = Vec::new();
+    match pos {
+        P::Connection(a, b) => {
+            directed = true;
+            let (P::Product(l), P::Product(r)) = (a.as_ref(), b.as_ref()) else {
+                return None;
+            };
+            for (x, y) in l.iter().zip(r) {
+                let (P::Value(x), P::Value(y)) = (x, y) else {
+                    return None;
+                };
+                pairs.push((x.clone(), y.clone()));
+            }
+        }
+        P::Product(v) if v.len() == 2 => {
+            for (i, axis) in v.iter().enumerate() {
+                match axis {
+                    P::Value(a) => pairs.push((a.clone(), a.clone())),
+                    P::Extent(a, b) => {
+                        extent[i] = true;
+                        pairs.push((a.clone(), b.clone()));
+                    }
+                    P::Connection(a, b) if !directed => {
+                        let (P::Value(x), P::Value(y)) = (a.as_ref(), b.as_ref()) else {
+                            return None;
+                        };
+                        directed = true;
+                        pairs.push((x.clone(), y.clone()));
+                    }
+                    _ => return None,
+                }
+            }
+        }
+        _ => return None,
+    }
+    if pairs.len() != 2 || directed && extent.contains(&true) {
+        return None;
+    }
+    let mut columns = vec![];
+    for (i, (start, end)) in pairs.into_iter().enumerate() {
+        if extent[i] && matches!((&start,&end),(S::Literal(a,_),S::Literal(b,_)) if a>b) {
+            return None;
+        }
+        let a = scalar_column(&start, table, projection);
+        let b = scalar_column(&end, table, projection);
+        projection.checks.push((start, end, extent[i]));
+        columns.push((a, b));
+    }
+    Some(Roles {
+        pairs: columns.try_into().ok()?,
+        extent,
+        directed,
+    })
 }

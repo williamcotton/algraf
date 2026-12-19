@@ -138,9 +138,12 @@ fn semantic_token_type(tokens: &[algraf_syntax::TokenWithSpan], idx: usize) -> O
         TokenKind::Ident(_) | TokenKind::QuotedIdent(_) => {
             Some(token_type_index(SemanticTokenType::VARIABLE))
         }
-        TokenKind::Star | TokenKind::Slash | TokenKind::Plus | TokenKind::Equal => {
-            Some(token_type_index(SemanticTokenType::OPERATOR))
-        }
+        TokenKind::Arrow
+        | TokenKind::DotDot
+        | TokenKind::Star
+        | TokenKind::Slash
+        | TokenKind::Plus
+        | TokenKind::Equal => Some(token_type_index(SemanticTokenType::OPERATOR)),
         TokenKind::String(_) => Some(token_type_index(SemanticTokenType::STRING)),
         TokenKind::Number(_) => Some(token_type_index(SemanticTokenType::NUMBER)),
         TokenKind::True | TokenKind::False | TokenKind::Null => {

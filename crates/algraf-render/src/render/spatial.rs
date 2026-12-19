@@ -172,6 +172,27 @@ fn accumulate_space_bbox(
         }
     }
     if let Some((lon_col, lat_col)) = lonlat_columns(&space.frame) {
+        for mark in &space.geometries {
+            let column = |key| {
+                mark.mappings
+                    .iter()
+                    .find(|m| m.aesthetic == key)
+                    .map(|m| m.column.name.as_str())
+            };
+            if let (Some(x), Some(y)) = (
+                column(algraf_semantics::PropertyKey::Xend),
+                column(algraf_semantics::PropertyKey::Yend),
+            ) {
+                for r in 0..table.row_count() {
+                    if let (Some(lon), Some(lat)) = (cell_f64(table, x, r), cell_f64(table, y, r)) {
+                        geo_bbox.add(lon, lat);
+                        if let Some((x, y)) = projection.project(lon, lat) {
+                            bbox.add(x, y);
+                        }
+                    }
+                }
+            }
+        }
         for row in 0..table.row_count() {
             if let (Some(lon), Some(lat)) = (
                 cell_f64(table, &lon_col, row),

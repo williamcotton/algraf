@@ -39,6 +39,7 @@ fn fmt(expr: &AlgebraExpr) -> String {
             format!("({lhs} {op} {rhs})")
         }
         AlgebraExpr::Paren(p) => p.inner().map(|e| fmt(&e)).unwrap_or_else(|| "<err>".into()),
+        AlgebraExpr::Number(n) => n.text().unwrap_or_default(),
         AlgebraExpr::Error(_) => "<err>".into(),
     }
 }
@@ -211,4 +212,24 @@ fn test_empty_input_recovers() {
     let parse = parse_algebra("");
     assert!(parse.diagnostics().iter().any(|d| d.code == "E0009"));
     assert!(first_algebra(&parse.syntax()).is_some());
+}
+
+#[test]
+fn endpoint_precedence_and_recovery_are_lossless() {
+    assert_eq!(shape("x*y->a*b by team"), "(((x * y) -> (a * b)) by team)");
+    assert_eq!(shape("day * -2.5..high"), "(day * (-2.5 .. high))");
+    assert_eq!(shape("a/b*c..d+e"), "(((a / b) * (c .. d)) + e)");
+    for source in ["`été`..b..c", "`été` -> b -> c"] {
+        let parsed = parse_algebra(source);
+        let error = parsed
+            .diagnostics()
+            .iter()
+            .find(|d| d.code == "E1308")
+            .unwrap();
+        assert!(matches!(
+            &source[error.span.start..error.span.end],
+            ".." | "->"
+        ));
+        assert_eq!(parsed.syntax().text().to_string(), source);
+    }
 }

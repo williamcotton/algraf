@@ -594,3 +594,26 @@ pub(crate) fn partitions(
     }
     groups
 }
+
+/// Project each endpoint in the host projection, or resolve its physical
+/// axes separately (including band centers and temporal scales).
+pub(super) fn endpoint(
+    geo: &GeometryIr,
+    space: &ScaledSpace,
+    table: &dyn Table,
+    row: usize,
+    end: bool,
+) -> Option<(f64, f64)> {
+    let (x, y) = if end {
+        (PropertyKey::Xend, PropertyKey::Yend)
+    } else {
+        (PropertyKey::X, PropertyKey::Y)
+    };
+    if let Some(projection) = &space.spatial {
+        return projection.project_ll(pos(geo, x, table, row)?, pos(geo, y, table, row)?);
+    }
+    Some((
+        pos_center(geo, x, space.x_axis(), table, row)?,
+        pos_center(geo, y, space.y_axis()?, table, row)?,
+    ))
+}

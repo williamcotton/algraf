@@ -14,10 +14,19 @@ impl Parser {
         let checkpoint = self.builder.checkpoint();
         self.algebra_primary();
 
+        let mut previous = None;
         while let Some((left_bp, right_bp)) = self.current_binding_power() {
             if left_bp < min_bp {
                 break;
             }
+            if matches!(left_bp, 3 | 9) && previous == Some(left_bp) {
+                self.error(
+                    codes::E1308,
+                    "intervals and connections cannot be chained",
+                    self.current_span(),
+                );
+            }
+            previous = Some(left_bp);
             self.bump(); // operator token
             self.algebra_expr(right_bp);
             self.builder
@@ -31,6 +40,8 @@ impl Parser {
     pub(super) fn current_binding_power(&self) -> Option<(u8, u8)> {
         match self.current_kind() {
             TokenKind::Ident(name) if name == "by" => Some((1, 2)),
+            TokenKind::Arrow => Some((3, 4)),
+            TokenKind::DotDot => Some((9, 10)),
             TokenKind::Plus => Some((5, 6)),
             TokenKind::Star => Some((7, 8)),
             TokenKind::Slash => Some((11, 12)),
@@ -40,6 +51,11 @@ impl Parser {
 
     pub(super) fn algebra_primary(&mut self) {
         match self.current_kind().clone() {
+            TokenKind::Number(_) => {
+                self.builder.start_node(SyntaxKind::LITERAL.into());
+                self.bump();
+                self.builder.finish_node();
+            }
             TokenKind::Ident(_) if self.nth_kind(1) == SyntaxKind::L_PAREN => {
                 self.builder.start_node(SyntaxKind::ALGEBRA_CALL.into());
                 self.bump(); // operator name

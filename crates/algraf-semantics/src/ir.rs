@@ -1558,6 +1558,8 @@ pub enum GeometryKind {
     Label,
     Image,
     Segment,
+    Interval,
+    Arrow,
     /// Polymorphic spatial mark: dispatches on each row's geometry value
     /// (Point→circle, LineString→polyline, Polygon/MultiPolygon→path),
     /// projecting coordinates through the spatial scale (spec §14.x).
@@ -1598,6 +1600,8 @@ pub const GEOMETRY_KINDS: &[GeometryKind] = &[
     GeometryKind::Label,
     GeometryKind::Image,
     GeometryKind::Segment,
+    GeometryKind::Interval,
+    GeometryKind::Arrow,
     GeometryKind::Geo,
     GeometryKind::Graticule,
 ];
@@ -1635,6 +1639,8 @@ impl GeometryKind {
             GeometryKind::Label => "Label",
             GeometryKind::Image => "Image",
             GeometryKind::Segment => "Segment",
+            GeometryKind::Interval => "Interval",
+            GeometryKind::Arrow => "Arrow",
             GeometryKind::Geo => "Geo",
             GeometryKind::Graticule => "Graticule",
         }
@@ -1671,6 +1677,8 @@ impl GeometryKind {
             GeometryKind::Label => "label",
             GeometryKind::Image => "image",
             GeometryKind::Segment => "segment",
+            GeometryKind::Interval => "interval",
+            GeometryKind::Arrow => "arrow",
             GeometryKind::Geo => "geo",
             GeometryKind::Graticule => "graticule",
         }

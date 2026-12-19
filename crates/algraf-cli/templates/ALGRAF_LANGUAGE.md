@@ -788,6 +788,15 @@ Use `Space((day * noon) / city)` for panels. A band factor is
 Space options `orderBy: [day]` and `missing: "gap" | "omit" | "zero"`
 control traversal. A full blend visits arms first, a product visits rows first.
 
+### Intervals and arrows in 1.0
+
+Use `Space(day * low .. high) { Interval() Ribbon() }` for vertical
+bounds, `Space((start .. finish) * task) { Rect() }` for time spans,
+or `Space(city * (low -> high)) { Segment() Point() }` for paired
+points. `Space(x0 * y0 -> x1 * y1) { Arrow() }` preserves direction.
+Interval and Arrow accept stroke, strokeWidth, dash and alpha. Typed
+bounds replace explicit endpoint properties. Chains are invalid.
+
 ## Complete Geometry Property Reference
 
 Required properties are marked with `*`.

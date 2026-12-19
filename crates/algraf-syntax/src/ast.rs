@@ -712,6 +712,8 @@ impl CallValue {
 /// An algebra operator (spec section 11.11).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AlgebraOp {
+    Extent,
+    Connect,
     By,
     /// `*` Cartesian product.
     Cross,
@@ -725,6 +727,8 @@ impl AlgebraOp {
     /// The source symbol for this operator.
     pub fn symbol(self) -> &'static str {
         match self {
+            AlgebraOp::Extent => "..",
+            AlgebraOp::Connect => "->",
             AlgebraOp::By => "by",
             AlgebraOp::Cross => "*",
             AlgebraOp::Nest => "/",
@@ -736,6 +740,7 @@ impl AlgebraOp {
 /// A typed view of an algebra expression node (spec section 11.11).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AlgebraExpr {
+    Number(Literal),
     Name(AlgebraName),
     Call(AlgebraCall),
     Binary(AlgebraBinary),
@@ -747,6 +752,7 @@ impl AlgebraExpr {
     /// Cast a syntax node to a typed algebra expression, if it is one.
     pub fn cast(node: SyntaxNode) -> Option<AlgebraExpr> {
         match node.kind() {
+            SyntaxKind::LITERAL => Literal::cast(node).map(AlgebraExpr::Number),
             SyntaxKind::ALGEBRA_NAME => AlgebraName::cast(node).map(AlgebraExpr::Name),
             SyntaxKind::ALGEBRA_CALL => AlgebraCall::cast(node).map(AlgebraExpr::Call),
             SyntaxKind::ALGEBRA_BINARY => AlgebraBinary::cast(node).map(AlgebraExpr::Binary),
@@ -759,6 +765,7 @@ impl AlgebraExpr {
     /// The underlying syntax node.
     pub fn syntax(&self) -> &SyntaxNode {
         match self {
+            AlgebraExpr::Number(it) => it.syntax(),
             AlgebraExpr::Name(it) => it.syntax(),
             AlgebraExpr::Call(it) => it.syntax(),
             AlgebraExpr::Binary(it) => it.syntax(),
@@ -870,6 +877,8 @@ impl AlgebraBinary {
             .filter_map(|e| e.into_token())
             .find_map(|t| match t.kind() {
                 SyntaxKind::IDENT if t.text() == "by" => Some(AlgebraOp::By),
+                SyntaxKind::DOT_DOT => Some(AlgebraOp::Extent),
+                SyntaxKind::ARROW => Some(AlgebraOp::Connect),
                 SyntaxKind::STAR => Some(AlgebraOp::Cross),
                 SyntaxKind::SLASH => Some(AlgebraOp::Nest),
                 SyntaxKind::PLUS => Some(AlgebraOp::Blend),
