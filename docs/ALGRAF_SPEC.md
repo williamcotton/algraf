@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 0.100.0
+Status: 1.0.0 draft (planning, implemented baseline 0.100.0)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -32,13 +32,17 @@ It is written to support implementation without relying on the original chat con
 
 Released version 0.1 behavior is preserved by repository tags.
 
-This working copy is the 0.100.0 specification.
+This working copy tracks the 1.0.0 effort. The implemented language remains
+at the v0.100.0 baseline while the work is planned. In particular, the
+workspace version does not select a source language (§30.1). Current
+programs use §§6–8. [§39](#39-v1-design-targets) is a **non-normative**
+design target. It introduces no accepted source forms or runtime guarantees.
 
-The staged release plans and optional-item audits live under `docs/` as
-`V0_*_PLAN.md` files. The earliest unreleased plan is the active implementation
-target, and later unreleased plans are sequencing guidance.
-
-Items in the plan are planning guidance until they are promoted into normative sections of this specification.
+The [1.0 plan and regression cases](V1_0_0_PLAN.md) identify the active work.
+The [architecture and ADTs](V1_ARCHITECTURE_CHANGES.md) describe its intended
+representation. Numbered work plans guide implementation in order. Promote
+a rule to its normative section with its implementation and tests. Completed
+`V0_*_PLAN.md` files remain historical records.
 
 The keyword `MUST` means required behavior.
 
@@ -608,7 +612,7 @@ Chart(data: "penguins.csv") {
 ```ag
 Chart(data: "intervals.csv") {
     Space(time * (lower + upper)) {
-        Ribbon(fill: "steelblue", alpha: 0.25)
+        Ribbon(ymin: lower, ymax: upper, fill: "steelblue", alpha: 0.25)
     }
 
     Space(time * estimate) {
@@ -1368,6 +1372,9 @@ Parse(column: started_at, as: "datetime", format: "%m/%d/%Y %H:%M")
 
 ### 7.7 Algebra
 
+The implemented grammar below applies to unversioned documents and all
+currently supported headers. The candidate productions in §39.2 are deferred.
+
 ```ebnf
 Algebra        ::= BlendExpr
 BlendExpr      ::= CrossExpr ("+" CrossExpr)*
@@ -1624,11 +1631,11 @@ Chart(data: "stores.csv") {
 
 Algebra expressions define frames.
 
-Frames are symbolic before data loading.
-
-Frames are evaluated into `DimensionalSpace`.
-
-`DimensionalSpace` is then hydrated into `ScaledSpace`.
+A frame describes the potential positions of observations. The analyzer
+resolves column references against the active schema and represents the
+frame as `FrameIr` (§13.5). A renderer trains a `ScaledSpace` for a particular
+table selection and plot rectangle (§16). A product domain can contain
+positions for which no row exists.
 
 The algebra operators are not arithmetic.
 
@@ -1694,7 +1701,12 @@ The LSP SHOULD expose that suggestion as a quick fix.
 
 ### 8.4 Nest Operator
 
-The nest operator conditions one domain inside another domain.
+The nest operator conditions one domain inside another domain. Current
+source uses different roles for the left and right operands depending on
+context. A positional band uses the outer component first. A plane facet
+uses the panel column last. Histogram has a separate dodge lowering
+(§14.7). Keep this distinction when reading older charts. The proposed
+versioned convention is described in §39.3.
 
 Expression:
 
@@ -1792,25 +1804,13 @@ Union(Vector("lower"), Vector("upper"))
 
 In a continuous position context, the union domain spans the minimum and maximum of both operands.
 
-In a categorical context, the union domain contains unique categories from both operands in deterministic order.
+Current union position scales support numeric and temporal values (§16.7).
+A union supplies a shared domain. It does not by itself provide a single
+row coordinate to `Point`. Certain stats, including blended Histogram,
+explicitly enumerate members (§14.7). A general tagged observation stream
+is deferred to §39.
 
 Blend is used for intervals, ribbons, ranges, and multi-measure axes.
-
-Example:
-
-```ag
-Chart(data: "intervals.csv") {
-    Space(time * (lower + upper)) {
-        Ribbon(fill: "steelblue", alpha: 0.25)
-    }
-}
-```
-
-The y scale domain includes both `lower` and `upper`.
-
-The `Ribbon` geometry uses properties or conventions to know which columns are lower and upper.
-
-If a geometry cannot infer lower and upper columns from the union expression, it MUST require explicit properties.
 
 Example:
 
@@ -1821,6 +1821,10 @@ Chart(data: "intervals.csv") {
     }
 }
 ```
+
+The y scale domain includes both `lower` and `upper`. The geometry MUST
+still specify `ymin` and `ymax` (§14.13). Omitting either property is
+`E1205`. A blend alone establishes no endpoint roles.
 
 ### 8.6 Operator Precedence Rationale
 
@@ -1923,15 +1927,23 @@ The analyzer SHOULD report one primary diagnostic for a malformed expression.
 
 The semantic analyzer SHOULD normalize frames into a canonical representation.
 
+**Known limitation in the baseline.** An accumulated product or union on
+the left is flattened. A compound right operand can survive as a nested
+member. As a result, `x * (y * v)` can reach layout with `R0003` while
+`(x * y) * v` is rejected during analysis with `E1306`. Regrouped blended
+histograms can likewise disagree. These are conformance gaps tracked by
+[cases C1 and C2](V1_0_0_PLAN.md#regression-matrix). The examples below
+describe the intended normalization of left-associated chains.
+
 Canonical representation examples:
 
 `a * b` becomes `Cartesian { axes: [a, b] }`.
 
-`a * b * c` becomes `Cartesian { axes: [a, b, c] }` before the version 0.1 renderer rejects it as unsupported.
+`a * b * c` becomes `Cartesian { axes: [a, b, c] }` before analysis rejects the unsupported rendering target.
 
 `(a + b + c)` becomes `Union { members: [a, b, c] }`.
 
-`a / b / c` becomes `Nested { root: a, children: [b, c] }`.
+`a / b / c` becomes `Nested(Nested(a, b), c)`. Nesting retains its hierarchy.
 
 Canonicalization makes scale training simpler.
 
@@ -3896,18 +3908,21 @@ The AST mirrors source.
 
 The IR mirrors executable meaning.
 
-Recommended IR root:
+The current IR root includes the following fields. This sketch omits
+chart text, accessibility strings and optional margin overrides.
 
 ```rust
 pub struct ChartIr {
     pub data_source: DataSourceIr,
+    pub tables: Vec<TableDeclIr>,
     pub derived_tables: Vec<DeriveIr>,
+    pub layout: LayoutIr,
+    pub guides: GuideIr,
+    pub scales: Vec<ScaleIr>,
+    pub theme: Option<ThemeIr>,
     pub width: u32,
     pub height: u32,
     pub spaces: Vec<SpaceIr>,
-    pub theme: ThemeIr,
-    pub guides: GuideConfig,
-    pub scales: ScaleConfig,
 }
 ```
 
@@ -3919,6 +3934,12 @@ pub struct SpaceIr {
     pub frame: FrameIr,
     pub layers: Vec<SpaceLayerIr>,
     pub geometries: Vec<GeometryIr>,
+    pub guides: GuideOverridesIr,
+    pub scales: Vec<ScaleIr>,
+    pub theme: Option<ThemeIr>,
+    pub projection: Option<String>,
+    pub coords: CoordsIr,
+    pub view: CoordinateViewIr,
     pub span: Span,
 }
 ```
@@ -3944,42 +3965,43 @@ lowerings, but emission MUST use `layers` when a space contains glyph marks so
 marks and child scenes render in the order authored.
 
 ```rust
-pub struct GlyphDeclIr {
-    pub name: String,
-    pub data: SpaceDataRef,
-    pub key: Vec<GlyphKeyIr>,
-    pub scale_policy: GlyphScalePolicyIr,
-    pub child_spaces: Vec<SpaceIr>,
+pub struct GlyphKeyIr {
+    pub child: ColumnRef,
+    pub host: GlyphHostRefIr,
     pub span: Span,
 }
 
-pub struct GlyphKeyIr {
-    pub child_column: String,
-    pub host_ref: GlyphHostRefIr,
-}
-
 pub enum GlyphHostRefIr {
-    Current(String),
-    Outer(String),
+    Current(ColumnRef),
+    Outer(ColumnRef),
 }
 
 pub struct GlyphCallIr {
-    pub glyph: String,
+    pub glyph_name: String,
+    pub data: SpaceDataRef,
+    pub key: Vec<GlyphKeyIr>,
     pub size: GlyphSizeIr,
+    pub scale_policy: GlyphScalePolicyIr,
+    pub guides: bool,
     pub clip: GlyphClipIr,
     pub padding: f64,
     pub placement: GlyphPlacementIr,
     pub dx: f64,
     pub dy: f64,
     pub legend: bool,
+    pub body_scales: Vec<ScaleIr>,
+    pub child_spaces: Vec<SpaceIr>,
     pub span: Span,
 }
 ```
 
-A `GlyphDeclIr` is lowered once per chart-scoped `Glyph` declaration. A
-`GlyphCallIr` is lowered per call site and references a declaration by name. The
-semantic analyzer MUST validate the glyph data table, key columns, host-row
-references, viewport sizing, and type compatibility before rendering.
+The analyzer resolves a chart-scoped glyph at its call site and includes
+the analyzed child spaces in `GlyphCallIr`. It MUST validate the data table,
+key columns, host-row references, viewport sizing and type compatibility
+before rendering. The current mixed-layer path rejects a high-level
+geometry requiring lowering alongside a glyph with `E2201`. Primitive
+layers can coexist with glyphs. [Plan 2](V1_0_2_PLAN.md) covers this
+restriction.
 
 ### 13.4 Derived Table IR
 
@@ -3988,7 +4010,7 @@ pub struct DeriveIr {
     pub name: String,
     pub data: SpaceDataRef,
     pub stat: StatCallIr,
-    pub output_schema: Vec<ColumnDef>,
+    pub output_schema: Vec<ColumnDefIr>,
     pub span: Span,
 }
 ```
@@ -4023,6 +4045,7 @@ pub enum StatKind {
     Count,
     Smooth,
     StepVertices,
+    JitterPoints,
     VectorEndpoints,
     CurveSample,
     IntervalSegments,
@@ -4040,11 +4063,11 @@ Built-in stat options MUST be carried as the typed `StatOptionsIr` enum rather t
 
 ```rust
 pub enum StatOptionsIr {
-    Bin { bins: Option<f64>, bin_width: Option<f64>, boundary: Option<f64>, closed: BinClosedIr },
+    Bin { bins: Option<f64>, bin_width: Option<f64>, boundary: Option<f64>, closed: BinClosedIr, interval: Option<BinIntervalIr> },
     Bin2D { bins: Option<f64> },
     HexBin { bins: Option<f64> },
     Summary2D { bins: GridBinsIr, reducer: SummaryReducerIr },
-    SummaryHex { bins: usize, reducer: SummaryReducerIr },
+    SummaryHex { bins: Option<f64>, reducer: SummaryReducerIr },
     ContourLines { levels: LevelSpecIr },
     ContourBands { levels: LevelSpecIr },
     Density2D { bandwidth: Option<f64>, grid: GridBinsIr },
@@ -4065,6 +4088,7 @@ pub enum StatOptionsIr {
     Cut { breaks: Vec<f64>, labels: Option<Vec<String>>, output: String },
     Smooth { method: SmoothMethodIr, span: Option<f64>, se: bool },
     StepVertices { direction: StepDirectionIr },
+    JitterPoints { width: f64, height: f64 },
     VectorEndpoints { length_scale: Option<f64> },
     CurveSample { curvature: f64, points: usize },
     IntervalSegments { orientation: IntervalOrientationIr, cap_width: Option<f64> },
@@ -4111,6 +4135,13 @@ without `from` MUST set `DeriveIr.data` to `Primary`.
 Forward references through `from` MAY be accepted if the analyzer still emits a
 deterministic acyclic order.
 
+**Known limitation in generated derives.** Some high-level lowerings
+select `Primary` even inside a named-table space. A child histogram can
+therefore read the host's same-named column. A generated result can also
+lose the selection by glyph key. Use an explicit grouped derive over
+the intended source for this case. [Plan 1](V1_0_1_PLAN.md) tracks both
+problems. The rules above for explicit `Derive` remain in force.
+
 ### 13.5 Frame IR
 
 ```rust
@@ -4133,32 +4164,15 @@ pub struct GeometryIr {
     pub kind: GeometryKind,
     pub mappings: Vec<AestheticMapping>,
     pub settings: Vec<GeometrySetting>,
+    pub interaction: InteractionIr,
     pub span: Span,
-    pub origin: IrOrigin,
 }
 ```
 
-```rust
-pub enum IrOrigin {
-    Source(Span),
-    Desugared {
-        source: Span,
-        role: DesugaredRole,
-    },
-}
-```
-
-```rust
-pub enum DesugaredRole {
-    HistogramBinTable,
-    HistogramRect,
-    HistogramCountAxis,
-}
-```
-
-IR produced by high-level geometry desugaring MUST carry an origin mapping.
-
-Diagnostics on synthetic IR nodes MUST use the origin mapping to report source spans in the user-authored program.
+Generated geometry diagnostics MUST use the originating user-authored
+source span. The current records carry spans directly. A structured
+origin with distinct generated roles is proposed in the
+[ADT catalogue](V1_ARCHITECTURE_CHANGES.md#71-source-diagnostics-and-provenance).
 
 A geometry's aesthetic mappings and literal settings are keyed by a typed
 property key rather than a raw string:
@@ -4644,17 +4658,14 @@ alpha number
 
 dash string option
 
-Default grouping:
+An explicit `group` mapping selects the series. Otherwise a categorical
+or binned `stroke` mapping partitions rows. A constant or continuous stroke
+without `group` leaves one group. For a series whose continuous stroke
+varies, the baseline may draw one color while showing a gradient legend.
+This limitation is tracked in [plan 4](V1_0_4_PLAN.md).
 
-group aesthetic if present
-
-stroke mapping if present
-
-fill mapping if present
-
-otherwise all rows one group
-
-Line MUST sort rows by x within each group unless `sort: false`.
+Cartesian Line MUST sort valid runs by x within each group. Use `Path`
+for source-order traversal. Polar order is specified separately in §16.16.
 
 Line MUST skip rows with missing x, or with missing y in 2D spaces.
 
@@ -4678,8 +4689,9 @@ Path(stroke: direction, strokeWidth: survivors, group: group)
 ```
 
 `Path` is identical to `Line` except it connects rows in **source order** and
-never sorts by x. It honors `group:` (separate sub-paths), `stroke:`
-(categorical or continuous color mapping), and `strokeWidth:` (a numeric literal
+never sorts by x in Cartesian coordinates. It shares the grouping and
+continuous-stroke limitation of Line. It accepts `group:` (separate
+sub-paths), `stroke:` and `strokeWidth:` (a numeric literal
 or a column mapping). `Path` reuses `Line`'s registry shape and group-splitting;
 the only difference is row ordering. `Line`'s automatic x-sort remains a
 deliberate feature, so a path that must preserve a non-monotone trajectory (such
@@ -5446,13 +5458,22 @@ stroke
 
 alpha
 
-group
+strokeWidth
 
+legend
+
+Ribbon groups by categorical or binned fill, then categorical or binned
+stroke if fill does not group the data. Otherwise it uses one group.
 Ribbon MUST sort by x within group.
 
 Ribbon MUST render closed SVG paths.
 
 Ribbon MUST skip rows with missing x, ymin, or ymax.
+
+**Known limitation.** The baseline trains the position domain from the
+frame without automatically extending it for both Ribbon properties.
+Include both endpoint columns in the y union (§8.5) to avoid drawing
+out of bounds. See [case C9](V1_0_0_PLAN.md#regression-matrix).
 
 ### 14.14 Area
 
@@ -6084,10 +6105,12 @@ entry, a shape shortcut, or a raw SVG/HTML injection surface.
 pie(size: footfall, clip: "circle", padding: 1, at: "position")
 ```
 
-- **`size`** is the ordinary size aesthetic. It MAY be a finite pixel number or a
-  numeric host-table column. A mapped `size` trains the chart `Scale(size:)` and
-  uses that scale's `range:` as the min/max viewport footprint; there is no
-  `minSize`/`maxSize`.
+- **`size`** on a glyph maps a host column to a square viewport diameter
+  in pixels. Use `width` for a fixed square. The default mapped diameter
+  range is 12–48 pixels. A matching `Scale(size:)` can supply the range.
+  There is no `minSize` or `maxSize`. In the baseline, an explicit domain
+  can affect the legend while the viewport still uses observed host
+  extrema. See [case C6](V1_0_0_PLAN.md#regression-matrix).
 - **`width`/`height`** give a fixed rectangular footprint and MUST NOT be
   combined with `size` (`E2206`). If only `width` is present, `height` defaults
   to the same value.
@@ -7113,9 +7136,8 @@ minimum of all members
 
 maximum of all members
 
-For categorical domains:
-
-stable unique categories across members
+Categorical union position scales are deferred. Use a single categorical
+axis for a band scale (§16.5).
 
 For temporal domains:
 
@@ -7938,6 +7960,12 @@ facetCols: col)`. Row and column facet domains use first-appearance categorical
 order, and panels are assigned row-major. Empty row/column combinations MUST
 still reserve plot rectangles and strips. When either `facetRows` or `facetCols`
 is omitted, that dimension has one implicit level.
+
+**Known limitation.** When a chart grid and a plane facet both select
+columns, the current grid path can replace the space facet without a
+diagnostic. Avoid competing membership declarations. A physical wrap count
+uses `facetColumns`, while `facetCols` names a field. See
+[case C8](V1_0_0_PLAN.md#regression-matrix).
 
 `Layout(facetScales: mode)` controls per-facet position-scale training. The
 accepted string modes are `"fixed"` (default), `"free-x"`/`"free_x"`,
@@ -10021,12 +10049,14 @@ The human diagnostic renderer SHOULD use the same diagnostic data model as JSON 
 
 ### 23.1 Workspace Layout
 
-Recommended layout:
+The workspace contains eleven crates. The [1.0 architecture map](V1_ARCHITECTURE_CHANGES.md#13-workspace-map)
+shows their current dependencies and proposed changes.
 
 ```text
 algraf/
   Cargo.toml
   crates/
+    algraf-bench/
     algraf-cli/
     algraf-core/
     algraf-data/
@@ -10042,9 +10072,8 @@ algraf/
   tests/
 ```
 
-For early implementation, a single crate is acceptable.
-
-The design SHOULD keep module boundaries aligned with future crates.
+`algraf-bench` supplies native benchmark fixtures and data workloads.
+It is outside the language and browser dependency paths.
 
 ### 23.2 Module Boundaries
 
@@ -10645,7 +10674,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "0.100.0",
+  "version": "1.0.0",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11678,6 +11707,11 @@ draining.
 
 ### 27.8 Property-Based Tests
 
+The [1.0 law catalogue](V1_ARCHITECTURE_CHANGES.md#5-equivalence-and-laws)
+distinguishes equality of shapes, domains, tagged multisets, sequences,
+plans and presentations. The [regression matrix](V1_0_0_PLAN.md#regression-matrix)
+records current counterexamples and proposed acceptance criteria.
+
 Property tests MAY verify:
 
 parser never panics on random token streams
@@ -11885,6 +11919,11 @@ The canonical v0.21 spelling is `"0.21"`; `"0.21.0"` is accepted. Older
 supported minor versions such as `"0.20"` remain accepted. Unsupported future
 versions MUST emit a diagnostic while preserving parser recovery.
 
+The current validator accepts major zero with minor up through 21 and an
+optional numeric patch component. The package stamp does not extend that
+range. A 1.0 source header is still unsupported (`E0023`). The opt-in mode
+in §39 is a design proposal.
+
 ### 30.2 Stability
 
 Before 1.0, syntax may change.
@@ -11935,7 +11974,7 @@ advanced quoted-identifier escape modes
 
 ### 30.4 Release Planning
 
-Each minor release is planned in a versioned plan file under `docs/`. A plan
+Each release is planned in a versioned plan file under `docs/`. A plan
 states the release thesis, lists Must/Should items, and records what stays
 deferred. Plans are guidance, not normative: a feature is real only once this
 specification says `MUST`/`SHOULD` and the implementation provides it.
@@ -12051,6 +12090,11 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 0.98.0 | [`V0_98_PLAN.md`](V0_98_PLAN.md) | Semantic helper consolidation and shared core utilities | Implemented |
 | 0.99.0 | [`V0_99_PLAN.md`](V0_99_PLAN.md) | Maintenance consolidation for small clones and shared test helpers | Implemented |
 | 0.100.0 | [`V0_100_PLAN.md`](V0_100_PLAN.md) | Review closeout and panic hardening after v0.97-v0.99 consolidation | Implemented |
+| 1.0.0 | [V1_0_0_PLAN.md](V1_0_0_PLAN.md) | Composable spatial types, scoped statistics and recursive graphics | Planning |
+
+The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) divides 1.0
+into reviewable chunks. The suffixes in `V1_0_X_PLAN.md` identify work
+within this release. They do not introduce separate package versions.
 
 The earliest unreleased plan is the active implementation target; later
 unreleased plans are sequencing guidance and may be revised as earlier refactors
@@ -12064,7 +12108,7 @@ maintained in [`V0_3_PLAN.md`](V0_3_PLAN.md) and referenced by later plans.
 Feature work, maintenance back-ports, and release-scoped fixes MUST have a
 current versioned plan artifact. If implementation starts before planning is
 written down, the implementation change MUST create or update the appropriate
-`docs/V0_<minor>_PLAN.md` artifact in the same change and MUST update this
+versioned plan artifact in the same change and MUST update this
 specification before stopping. New work outside the active plan's declared
 purpose/scope, or work that begins after all active plan items are already
 `Implemented`, MUST start the next minor plan and immediately align
@@ -12215,6 +12259,14 @@ Implement faceted space.
 Implement facet layout.
 
 Add examples.
+
+### 31.10 Milestone 10 — Composable graphics
+
+Status: Planning for 1.0.0. Start with canonical analysis of the existing
+operators. Continue with scoped lowering, ordered recursive panels and
+shared training. Introduce typed spatial values and policies before the
+opt-in syntax. The [release plan](V1_0_0_PLAN.md) defines the acceptance
+criteria and [§39](#39-v1-design-targets) records provisional decisions.
 
 ## 32. Resolved Design Decisions
 
@@ -12913,3 +12965,308 @@ CLI checklist:
 - [ ] `ir`.
 - [ ] JSON diagnostics.
 - [ ] Nonzero exit codes.
+
+## 39. V1 design targets
+
+**Non-normative draft. All additions in this section are deferred.**
+This section specifies the proposed behavior for review. Current syntax,
+diagnostics and compatibility remain governed by §§6–8, 13–17, 26 and
+30.1. In particular, examples below are design notation. The implementation
+sequence begins with [existing programs](V1_0_0_PLAN.md) and a
+[checked spatial model](V1_ARCHITECTURE_CHANGES.md#7-algebraic-data-types).
+
+### 39.1 A space has a domain and observations
+
+A column maps a source row to a typed value or missing state. A space
+describes possible positions, their ordered dimensionality, the mapping
+from rows to observations, and structure such as membership, nesting,
+extent and direction. One row may provide zero, one or many observations
+after validation and expansion. Distinct rows that occupy one position
+retain their identities. An unoccupied position contributes no observation.
+
+The algebra is many-sorted. Each constructor has specific input and
+output types. The following signatures omit source spans, row contexts
+and validity checks.
+
+| Operation | Inputs → result | Meaning |
+| --- | --- | --- |
+| `A * B` | Component A, component B → ordered product | Combine positions or extents from the same row. Dimensions add. |
+| `A + B` | Compatible shape T, T → tagged alternatives of T | Share coordinate domains and retain origin and multiplicity. |
+| `S / k` | Space S, key K → family of S indexed by K | Allocate a local space per key. An axis factor can allocate bands. |
+| `S by k` | Space S, key K → grouped S | Keep distinct groups in one frame. |
+| `a .. b` | Two ordered scalar values of one domain → closed interval | Retain the full extent on one axis. |
+| `p -> q` | Two positions of the same shape → directed connection | Give start and end distinct roles on the same axes. |
+| `G @ P` | Keyed graphics and matching anchors → placed graphic | Embed a graphic at each matching host. This is mathematical notation only. |
+
+A product adds positional dimensions. A blend preserves its common
+dimension. An interval has one positional dimension. A connection has
+the dimension of one endpoint. Group and family indices do not consume
+position axes. A renderer can lack a realization for a well-typed shape.
+In particular, the initial target remains one or two position axes.
+Report unsupported dimension during target checking, before rendering.
+
+### 39.2 Candidate grammar and precedence
+
+The proposed opt-in is a document header with version `"1.0"` or
+`"1.0.0"`. Unversioned files and accepted 0.x headers retain their
+existing interpretation. A change of package version or formatting
+alone cannot opt in. All charts in the document share one mode.
+This proposal does not change the feature gates of §30.3.
+
+```ebnf
+SpaceExpr    ::= Connection ("by" Key)*
+Connection   ::= Blend ("->" Blend)?
+Blend        ::= Product ("+" Product)*
+Product      ::= Extent ("*" Extent)*
+Extent       ::= Nest (".." Nest)?
+Nest         ::= Atom ("/" Key)*
+Atom         ::= Column | Number | "(" SpaceExpr ")"
+Column       ::= Ident | QuotedIdent
+Key          ::= Column
+```
+
+From tightest to loosest the proposal is parentheses, `/`, `..`, `*`,
+`+`, `->`, `by`. Keep repeated products, blends, nests and partitions
+left-associated in source. Flatten only same-operator products and blends,
+on both sides, in semantic analysis. A repeated partition refines the
+previous key tuple. Bare span and arrow chains are syntax errors. A grouped
+subexpression must still satisfy the enclosing operator's type constraints.
+
+- `type / quarter * amount` groups the first two terms as a banded axis.
+- `day * low .. high` means `day * (low .. high)`.
+- `x0 * y0 -> x1 * y1` connects two pairs. Write `category * (before -> after)`
+  for a fixed category and a scalar movement.
+- `day * low + day * high` is a blend of pairs. `day * low + high`
+  fails shape checking. Top-level `Space(low + high)` needs no extra
+  pair of parentheses in the new mode.
+- `((time * sales) by product) / region` keeps separate product series
+  inside each region. Parentheses around the left family member matter.
+
+Read `by` contextually. Preserve existing `by:` options and column names.
+Recognize `..` alongside decimals, and `->` alongside negative numbers
+and map `=>`. Preserve quoted identifiers and qualified glyph keys.
+Initially permit numeric constants for typed endpoint roles such as
+`0 .. revenue`. This is not an arithmetic expression language. A lone
+numeric constant still needs a valid positional role.
+
+### 39.3 Products, grouping and nesting
+
+For a row r, `x * y` supplies `(x(r), y(r))`. The possible domain is the
+ordered product of the two domains. There is no table cross join. The
+first coordinate is horizontal and the second vertical before any physical
+coordinate transform. Axis swaps are observable.
+
+The proposed direction of `S / k` is **S within each k**. Classify roles
+during analysis, before choosing the layout algorithm.
+
+- A nested categorical factor inside a product allocates sub-bands for
+  the left values inside the right key's bands. A supported temporal
+  bucket can play the outer role. For `(city / state) * population`,
+  Portland in two states identifies two different positions.
+- A complete space under `/` creates an indexed family. For
+  `((time * sales) / region) / country`, each country contains a family
+  of regions. Preserve the hierarchy. A complete measure space such as
+  `score / cohort` would create one distribution per cohort in this mode.
+  The older histogram-dodge convention remains available in legacy mode.
+- `S by k` creates the same key classes in a shared frame. Groups preserve
+  within-class source order before any explicit ordering. A local
+  `group:` adds a refinement. Repeating a resolved key adds no split.
+  Structural keys and generated series survive changes to color or style.
+
+In this proposed pair, both spaces have one series per city. The first
+overlays the series in one plot. The second allocates a separate panel
+for each city. Changing the stroke leaves membership unchanged.
+
+```text
+Space((day * high) by city) {
+    Line(stroke: "#333333")
+}
+
+Space((day * high) / city) {
+    Line(stroke: city)
+}
+```
+
+Keys compare typed values, never formatted labels. For grouping, the
+proposed null rule is one missing class per distinct key tuple. Invalid
+keys are reported separately. Glyph matching retains the nonmatching
+null rule of §14.27. Partition conservation applies to admitted rows of
+one source. A join can have multiple hosts per key.
+
+Layout arranges the chosen family. Column count, panel spacing, label
+maps and shared/free training cannot replace its members. Translate a
+legacy grid-only declaration to one explicit family. Coalesce identical
+key selections and diagnose incompatible ones with both spans. Preserve
+empty Cartesian grid cells as slots. Do not invent observations for them.
+In the new mode, row and column layout arguments can arrange existing
+family keys only. A new key needs an explicit nesting expression.
+
+### 39.4 Tagged alternatives and traversal
+
+Two compatible alternatives have the same positional roles and arity,
+with a common domain for each corresponding component. Integer and float
+measurements can share a numeric domain. A temporal value and an ordinary
+number cannot. A shared representation alone cannot establish physical
+units. Incompatible known shapes fail analysis. Unknown schema information
+can defer the check during editing.
+
+A blend tags each branch by its source occurrence. Repeated `x + x`
+supplies two observations per valid row. The trained domain may be
+unchanged. A histogram counts both contributions and preserves their
+series identities. A Point layer receives both even when the resulting
+pixels coincide.
+
+Choices in separate factors vary independently within one row.
+`(x0 + x1) * (y0 + y1)` gives four positions in left-major order.
+`(x0 * y0) + (x1 * y1)` gives exactly two. One null arm does not erase
+a valid sibling. A missing component invalidates only the positions that
+need it. Keep the ordered choice path for compound alternatives.
+
+Use the occurrence path as the structural series identity. A proposed
+`series` reference exposes a generated categorical label. For example,
+`Line(stroke: series)` over `day * (actual + forecast)` has two series.
+Grouping by that same identity again is harmless. Preserve a real column
+named `series`. Require disambiguation for a generated reference on
+collision. The explicit spelling and display labels for repeated arms
+are open decisions for [plan 7](V1_0_7_PLAN.md).
+
+Two expressions can agree on domains, tags and multiplicities and differ
+in sequence. The proposed traversal is arm-major for a top-level blend
+and row-major for choices inside a product. Preserve branch order and
+stable ties. For a grouped Line, sort valid runs by x. Preserve emission
+order for a Path unless the author supplies an explicit order within
+the group. A candidate `orderBy: [series, day]` makes ordering visible.
+Do not distribute a product across a blend unless the consumer's required
+equivalence, including order and provenance, has been proved. See the
+[weather counterexample](V1_ARCHITECTURE_CHANGES.md#62-weather-order-and-grouping).
+
+### 39.5 Extents and connections
+
+An interval `a .. b` requires compatible numeric or temporal bounds with
+`a ≤ b`. A pair of equal endpoints is a valid zero-width extent. Diagnose
+a known reversed literal pair during analysis. Report reversed data
+bounds in aggregate and omit invalid extents. Never swap them implicitly.
+A signed bar can retain its existing baseline behavior independently.
+
+A connection `p -> q` preserves both positions and their order. Require
+equal arity and compatible corresponding domains. A product with one
+connection and fixed positional factors lifts the fixed factors into both
+endpoints. Thus `category * (before -> after)` connects
+`(category, before)` to `(category, after)`. A missing endpoint makes
+that connection incomplete. A zero-length connection retains its identity
+without requiring an arrowhead. Two independent connections in a product
+or a chain of connections need a separate trajectory contract and are
+deferred.
+
+| Candidate space | Consumer | Result |
+| --- | --- | --- |
+| `day * (low + high)` | Point | Two tagged positions per complete row |
+| `day * (low .. high)` | Interval | One vertical extent per row |
+| `day * (low .. high)` | Ribbon | Ordered upper and lower runs within each group |
+| `(start .. finish) * task` | Rect | One temporal extent in each task band |
+| `(xmin .. xmax) * (ymin .. ymax)` | Rect | Product of two extents |
+| `category * (before -> after)` | Segment plus Point | One segment and its two endpoint marks |
+| `(x0 * y0) -> (x1 * y1)` | Arrow | A directed change in a plane |
+
+A typed extent supplies the corresponding bounds. Do not require redundant
+properties or accept contradictory definitions. A plain value axis cannot
+satisfy an interval-only consumer. A pair of coordinates alone cannot
+satisfy an Arrow. Legacy explicit properties remain available in legacy
+mode. Interpolating a ribbon is a geometry operation. The span supplies
+only the individual measured extents.
+
+### 39.6 Membership, missingness and statistics
+
+The candidate policy distinguishes a present zero, an explicit null, a
+missing combination and an invalid value. Apply policy to the relevant
+role before computing counts, bounds, connections or legends. Only an
+operation with a known expected domain can detect an absent combination.
+
+| Input | Proposed default | Explicit alternative or constraint |
+| --- | --- | --- |
+| Present zero | Include the observation at zero | Never turn zero into a missing value |
+| Null coordinate | Break a connected run, skip an incomplete point or interval | Explicit omission can join the surrounding valid samples |
+| Missing group at a known x | Gap for a connected series or incomplete stack | Allow explicit zero contribution for a quantitative measure |
+| No known x grid | Use observed positions only | Do not infer a missing date from numeric distance |
+| Invalid value | Report the affected role and count, exclude unusable observations | A missing-value policy cannot legalize reversed bounds |
+
+For a stack with an unknown contribution, the proposed gap covers the
+affected stack at that x. A known zero remains a valid contribution.
+Keep the existing §14.14 zero-fill convention for legacy stacks. Candidate
+`missing` choices and their scope require review before promotion.
+
+Lower each statistical layer with its active source, outer memberships,
+local keys, missing policy, traversal and scale scope. A histogram over
+a chart, a country facet and a city glyph uses the same operation over
+different selected rows. Keep declared derives tied to their declared
+inputs. Preserve inherited keys through a scoped result or explicit
+output fields. A shared count axis pools the resulting domains. It never
+pools samples for the count. An explicitly common bin grid can use the
+combined input range without merging the counts.
+
+### 39.7 Placement, scaling and guides
+
+Use placement between graphics. The shorthand `G @ P` denotes keyed
+matching and local placement. Keep ordinary glyph calls. A readable
+`Place` layer remains optional. The glyph key, any explicit key map and
+the resolved ancestor chain determine the matches. Layout supplies a
+grid slot or a host anchor. Coordinates, local facets, scales and ordered
+layers inside the member survive the change of placement.
+
+A projected glyph uses a projected anchor p and local unit position u.
+For radius r, placement gives `p + r u` before any configured offset.
+The host projection does not deform the local pie. Apply the child's
+padding and clip policy in screen space. Each level uses the same panel
+rules and respects the existing recursion and mark budgets.
+
+Train automatic position domains on every eligible position used by the
+mark, including both endpoints of extents and connections. Keep explicit
+bounds and post-stat visual zoom distinct. A trained mapping supplies
+both marks and guide samples. Report a varying stroke that the selected
+geometry cannot represent, or realize the variation with a corresponding
+legend. A constant stroke must not silently stand in for a gradient key.
+
+Keep fixed dimensions and mapped glyph diameter. Add a mutually exclusive
+area choice, such as `pie(area: population)`. For a nonnegative input v
+and a positive reference maximum M, the proposed painted disk radius is
+`rMax × sqrt(v / M)`. A zero value gives zero area. Exclude nulls and
+report negative or non-finite values. With no positive maximum, emit
+no positive-area instances and avoid division by zero. A matching legend
+uses the same radius. Padding around a disk must not silently shrink the
+encoded radius. Explicit nonzero minima or saturation would invalidate
+a claim of strict proportionality.
+
+For nonnegative group counts summing to T > 0, a normalized polar stack
+assigns sweep `2π × count / T`. Skip invalid totals with a diagnostic.
+When T equals the host quantity in consistent units, equal counts have
+equal wedge areas across full pies sharing one unsaturated area scale.
+See the [eight-city example](V1_ARCHITECTURE_CHANGES.md#64-city-pies-on-a-map).
+
+### 39.8 Compatibility and promotion
+
+| Current surface | Candidate migration | Evidence required before changing meaning |
+| --- | --- | --- |
+| `(quarter / type) * amount` | `(type / quarter) * amount` | Match outer and inner band order, ticks and width |
+| `(time * sales) / region` | Same structure | Preserve each panel's observations and default shared axes |
+| Histogram over `score / cohort` | Keep legacy dodge or use explicit grouped bins and dodge bounds | Do not silently convert dodge to separate panels |
+| `Line(stroke: team)` | Partition the space by team or preserve an explicit layer group | Recolor without changing series membership |
+| Ribbon with explicit bounds on a union | Use a span only when both endpoints and all consuming layers agree | Compare measured bounds, groups and gaps |
+| Grid plus space facet | Coalesce matching keys, report contradictions | Show both declarations and preserve empty slots |
+| Glyph with mapped size | Retain diameter unless area is requested | Verify mark and legend units agree |
+
+Use existing diagnostics where the contract matches. Examples include
+`E1302` for incompatible geometry, `E1306` for target dimensionality,
+`E2203`–`E2206` for glyph arguments and `E2209`–`E2210` for limits.
+Keep `E1305` specific to legacy blend syntax. `E1304` remains reserved
+for incompatible blend domains. Distinguish conflicting membership,
+incompatible span and connection operands, missing ordering information,
+ambiguous series references and invalid runtime values when defining
+new diagnostics. Reserve new codes in §26 and the core registry before
+emission. Use the offending source span and related locations even after
+lowering. This draft introduces no new emitted codes.
+
+For each promoted rule, update the affected lexical, grammar, AST, typing,
+geometry, statistics, scale, layout, rendering, diagnostic and tooling
+sections as applicable. Include the corresponding [work plan](V1_0_0_PLAN.md#work-sequence),
+examples, template and editor updates. Remove or narrow the provisional
+text as soon as the implemented contract replaces it.

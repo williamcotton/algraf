@@ -1138,11 +1138,7 @@ impl Analyzer<'_> {
         for item in values {
             match item {
                 ValueExpr::Call(call) if call.name().as_deref() == Some("Stop") => {
-                    if let Some(stop) = self.gradient_stop(&call) {
-                        stops.push(stop);
-                    } else {
-                        return None;
-                    }
+                    stops.push(self.gradient_stop(&call)?);
                 }
                 other => {
                     self.diag(Diagnostic::error(
