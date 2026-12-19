@@ -585,6 +585,35 @@ impl ScaledSpace {
         direction: PolarDirectionIr,
         font_size: f64,
     ) -> Option<ScaledSpace> {
+        Self::build_polar_axes(
+            frame,
+            table,
+            table,
+            plot,
+            hints,
+            scales,
+            theta,
+            inner_radius,
+            start_angle,
+            direction,
+            font_size,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn build_polar_axes(
+        frame: &FrameIr,
+        table: &dyn Table,
+        y_table: &dyn Table,
+        plot: Rect,
+        hints: &SpaceDomainHints,
+        scales: &[ScaleIr],
+        theta: PolarThetaIr,
+        inner_radius: f64,
+        start_angle: f64,
+        direction: PolarDirectionIr,
+        font_size: f64,
+    ) -> Option<ScaledSpace> {
         let cx = plot.x + plot.width / 2.0;
         let cy = plot.y + plot.height / 2.0;
         let max_r = plot.width.min(plot.height) / 2.0;
@@ -593,6 +622,7 @@ impl ScaledSpace {
             Self::assemble_polar(
                 frame,
                 table,
+                y_table,
                 Polar {
                     cx,
                     cy,
@@ -634,6 +664,7 @@ impl ScaledSpace {
     fn assemble_polar(
         frame: &FrameIr,
         table: &dyn Table,
+        y_table: &dyn Table,
         polar: Polar,
         hints: &SpaceDomainHints,
         scales: &[ScaleIr],
@@ -652,7 +683,7 @@ impl ScaledSpace {
                     PolarThetaIr::Y => (radial, angular),
                 };
                 let mut x = build_axis(&axes[0], table, x_range, Some(&hints.x), &x_config)?;
-                let mut y = build_axis(&axes[1], table, y_range, Some(&hints.y), &y_config)?;
+                let mut y = build_axis(&axes[1], y_table, y_range, Some(&hints.y), &y_config)?;
                 // The angular band axis tiles the full circle: no band padding.
                 match theta {
                     PolarThetaIr::X => clear_band_padding(&mut x),

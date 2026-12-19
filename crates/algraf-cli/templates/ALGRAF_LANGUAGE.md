@@ -765,6 +765,10 @@ Histogram, FreqPoly, Bin2D, Density, count Bar and interval marks inherit the ac
 
 A Space may interleave glyphs with high-level marks such as LineRange or PointRange. The expanded primitives draw at the position of the original mark. A following glyph still uses the host rows.
 
+### Panels inside glyphs
+
+A complete plane such as `(day * value) / team` can be faceted inside a glyph. Each panel keeps the matched rows for its key. Polar coordinates apply within each facet. Fixed and free scale policies apply before the transform.
+
 ## Complete Geometry Property Reference
 
 Required properties are marked with `*`.

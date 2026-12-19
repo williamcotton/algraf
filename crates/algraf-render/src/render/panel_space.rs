@@ -108,3 +108,54 @@ pub(super) fn build_cartesian_scaled(
     )?;
     Some((adjusted_scaled, adjusted))
 }
+
+/// A placed panel has independent training inputs for the two physical axes.
+/// Both root and child requests apply the transform after membership selection.
+pub(super) struct PanelRequest<'a> {
+    pub frame: &'a FrameIr,
+    pub x: &'a dyn algraf_data::Table,
+    pub y: &'a dyn algraf_data::Table,
+    pub plot: Rect,
+    pub hints: &'a SpaceDomainHints,
+    pub scales: &'a [algraf_semantics::ScaleIr],
+    pub space: &'a SpaceIr,
+    pub font_size: f64,
+}
+impl PanelRequest<'_> {
+    pub fn resolve(self) -> Option<(ScaledSpace, Rect)> {
+        let Self {
+            frame,
+            x,
+            y,
+            plot,
+            hints,
+            scales,
+            space,
+            font_size,
+        } = self;
+        match space.coords {
+            algraf_semantics::CoordsIr::Cartesian => {
+                build_cartesian_scaled(frame, x, y, plot, hints, scales, space)
+            }
+            algraf_semantics::CoordsIr::Polar {
+                theta,
+                inner_radius,
+                start_angle,
+                direction,
+            } => ScaledSpace::build_polar_axes(
+                frame,
+                x,
+                y,
+                plot,
+                hints,
+                scales,
+                theta,
+                inner_radius,
+                start_angle,
+                direction,
+                font_size,
+            )
+            .map(|s| (s, plot)),
+        }
+    }
+}

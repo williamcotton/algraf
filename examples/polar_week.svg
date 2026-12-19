@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="340" viewBox="0 0 800 340" role="img" aria-label="A week of noon temperatures">
+<title>A week of noon temperatures</title>
+<desc>Each spoke represents one weekday · °F</desc>
+<rect class="algraf-background" x="0" y="0" width="800" height="340" fill="#ffffff" />
+<text class="algraf-title" x="10" y="24" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#222222">A week of noon temperatures</text>
+<text class="algraf-subtitle" x="10" y="50" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Each spoke represents one weekday · °F</text>
+<rect class="algraf-plot-area algraf-facet-panel" x="10" y="76" width="244" height="254" fill="#ffffff" />
+<rect class="algraf-plot-area algraf-facet-panel" x="278" y="76" width="244" height="254" fill="#ffffff" />
+<rect class="algraf-plot-area algraf-facet-panel" x="546" y="76" width="244" height="254" fill="#ffffff" />
+<g class="algraf-facet-strip">
+  <rect x="10" y="52" width="244" height="18" fill="#ffffff" />
+  <text x="132" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Austin</text>
+</g>
+<g class="algraf-facet-strip">
+  <rect x="278" y="52" width="244" height="18" fill="#ffffff" />
+  <text x="400" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Denver</text>
+</g>
+<g class="algraf-facet-strip">
+  <rect x="546" y="52" width="244" height="18" fill="#ffffff" />
+  <text x="668" y="66" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Seattle</text>
+</g>
+<g class="algraf-polar-grid">
+  <circle cx="132" cy="203" r="32.428" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <circle cx="132" cy="203" r="51.438" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <circle cx="132" cy="203" r="70.448" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <circle cx="132" cy="203" r="89.457" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="139.887" y1="192.144" x2="184.582" y2="130.628" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="144.762" y1="207.147" x2="217.079" y2="230.644" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="132" y1="216.419" x2="132" y2="292.457" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="119.238" y1="207.147" x2="46.921" y2="230.644" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="124.113" y1="192.144" x2="79.418" y2="130.628" stroke="#e6e6e6" stroke-width="1" />
+</g>
+<g class="algraf-polar-grid">
+  <circle cx="400" cy="203" r="32.428" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <circle cx="400" cy="203" r="51.438" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <circle cx="400" cy="203" r="70.448" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <circle cx="400" cy="203" r="89.457" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="407.887" y1="192.144" x2="452.582" y2="130.628" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="412.762" y1="207.147" x2="485.079" y2="230.644" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="400" y1="216.419" x2="400" y2="292.457" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="387.238" y1="207.147" x2="314.921" y2="230.644" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="392.113" y1="192.144" x2="347.418" y2="130.628" stroke="#e6e6e6" stroke-width="1" />
+</g>
+<g class="algraf-polar-grid">
+  <circle cx="668" cy="203" r="32.428" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <circle cx="668" cy="203" r="51.438" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <circle cx="668" cy="203" r="70.448" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <circle cx="668" cy="203" r="89.457" fill="none" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="675.887" y1="192.144" x2="720.582" y2="130.628" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="680.762" y1="207.147" x2="753.079" y2="230.644" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="668" y1="216.419" x2="668" y2="292.457" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="655.238" y1="207.147" x2="582.921" y2="230.644" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="660.113" y1="192.144" x2="615.418" y2="130.628" stroke="#e6e6e6" stroke-width="1" />
+</g>
+<g class="algraf-layer algraf-geom-bar">
+  <path d="M 132 118.295 A 84.705 84.705 0 0 1 212.559 176.825 L 144.762 198.853 A 13.419 13.419 0 0 0 132 189.581 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 215.271 175.944 A 87.556 87.556 0 0 1 183.464 273.834 L 139.887 213.856 A 13.419 13.419 0 0 0 144.762 198.853 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 184.023 274.603 A 88.507 88.507 0 0 1 79.977 274.603 L 124.113 213.856 A 13.419 13.419 0 0 0 139.887 213.856 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 82.77 270.759 A 83.754 83.754 0 0 1 52.345 177.119 L 119.238 198.853 A 13.419 13.419 0 0 0 124.113 213.856 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 55.961 178.293 A 79.952 79.952 0 0 1 132 123.048 L 132 189.581 A 13.419 13.419 0 0 0 119.238 198.853 Z" fill="#277b8f" opacity="0.85" />
+</g>
+<g class="algraf-layer algraf-geom-bar">
+  <path d="M 400 132.552 A 70.448 70.448 0 0 1 467 181.231 L 412.762 198.853 A 13.419 13.419 0 0 0 400 189.581 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 462.48 182.699 A 65.695 65.695 0 0 1 438.615 256.148 L 407.887 213.856 A 13.419 13.419 0 0 0 412.762 198.853 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 443.084 262.3 A 73.299 73.299 0 0 1 356.916 262.3 L 392.113 213.856 A 13.419 13.419 0 0 0 407.887 213.856 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 363.62 253.073 A 61.893 61.893 0 0 1 341.136 183.874 L 387.238 198.853 A 13.419 13.419 0 0 0 392.113 213.856 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 349.272 186.517 A 53.339 53.339 0 0 1 400 149.661 L 400 189.581 A 13.419 13.419 0 0 0 387.238 198.853 Z" fill="#277b8f" opacity="0.85" />
+</g>
+<g class="algraf-layer algraf-geom-bar">
+  <path d="M 668 143.008 A 59.992 59.992 0 0 1 725.056 184.461 L 680.762 198.853 A 13.419 13.419 0 0 0 668 189.581 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 726.864 183.874 A 61.893 61.893 0 0 1 704.38 253.073 L 675.887 213.856 A 13.419 13.419 0 0 0 680.762 198.853 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 703.821 252.304 A 60.943 60.943 0 0 1 632.179 252.304 L 660.113 213.856 A 13.419 13.419 0 0 0 675.887 213.856 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 630.503 254.611 A 63.794 63.794 0 0 1 607.328 183.287 L 655.238 198.853 A 13.419 13.419 0 0 0 660.113 213.856 Z" fill="#277b8f" opacity="0.85" />
+  <path d="M 609.136 183.874 A 61.893 61.893 0 0 1 668 141.107 L 668 189.581 A 13.419 13.419 0 0 0 655.238 198.853 Z" fill="#277b8f" opacity="0.85" />
+</g>
+<g class="algraf-polar-theta-labels">
+  <text x="191.635" y="120.919" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Mon</text>
+  <text x="228.492" y="234.352" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Tue</text>
+  <text x="132" y="304.457" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Wed</text>
+  <text x="35.508" y="234.352" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Thu</text>
+  <text x="72.365" y="120.919" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Fri</text>
+</g>
+<g class="algraf-polar-radius-labels">
+  <text x="135" y="168.572" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">20</text>
+  <text x="135" y="149.562" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">40</text>
+  <text x="135" y="130.552" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">60</text>
+  <text x="135" y="111.543" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">80</text>
+</g>
+<g class="algraf-polar-theta-labels">
+  <text x="459.635" y="120.919" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Mon</text>
+  <text x="496.492" y="234.352" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Tue</text>
+  <text x="400" y="304.457" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Wed</text>
+  <text x="303.508" y="234.352" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Thu</text>
+  <text x="340.365" y="120.919" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Fri</text>
+</g>
+<g class="algraf-polar-radius-labels">
+  <text x="403" y="168.572" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">20</text>
+  <text x="403" y="149.562" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">40</text>
+  <text x="403" y="130.552" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">60</text>
+  <text x="403" y="111.543" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">80</text>
+</g>
+<g class="algraf-polar-theta-labels">
+  <text x="727.635" y="120.919" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Mon</text>
+  <text x="764.492" y="234.352" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Tue</text>
+  <text x="668" y="304.457" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Wed</text>
+  <text x="571.508" y="234.352" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Thu</text>
+  <text x="608.365" y="120.919" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Fri</text>
+</g>
+<g class="algraf-polar-radius-labels">
+  <text x="671" y="168.572" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">20</text>
+  <text x="671" y="149.562" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">40</text>
+  <text x="671" y="130.552" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">60</text>
+  <text x="671" y="111.543" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">80</text>
+</g>
+</svg>

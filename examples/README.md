@@ -1103,6 +1103,24 @@ Chart(data: "city_ranges.csv", width: 700, height: 390,
 
 ![city_ranges](city_ranges.svg)
 
+## Polar facets
+
+The city key selects the observations in each panel before the polar transform maps weekdays to angles.
+
+```algraf
+Chart(data: "temperature_readings.csv", width: 800, height: 340,
+      title: "A week of noon temperatures", subtitle: "Each spoke represents one weekday · °F") {
+    Theme(name: "minimal")
+    Layout(facetColumns: 3)
+    Scale(axis: y, domain: [0, 80], breaks: [20, 40, 60, 80])
+    Space((day * noon) / city, coords: "polar", innerRadius: 0.15) {
+        Bar(fill: "#277b8f", alpha: 0.85)
+    }
+}
+```
+
+![polar_week](polar_week.svg)
+
 ## Frequency polygon
 
 `FreqPoly` uses the same binning controls as `Histogram`, but connects bin

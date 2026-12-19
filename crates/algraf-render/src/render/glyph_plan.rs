@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use algraf_core::{codes, Diagnostic};
 use algraf_data::{DataValueRef, DateTimeValue, Table};
 use algraf_semantics::{
-    ChartIr, CoordsIr, GlyphCallIr, GlyphClipIr, GlyphHostRefIr, GlyphPlacementIr,
-    GlyphScalePolicyIr, GlyphSizeIr, ScaleIr, ScaleTargetIr, SpaceIr,
+    ChartIr, GlyphCallIr, GlyphClipIr, GlyphHostRefIr, GlyphPlacementIr, GlyphScalePolicyIr,
+    GlyphSizeIr, ScaleIr, ScaleTargetIr, SpaceIr,
 };
 
 use crate::aes::{Legend, LegendKind, NumberSpec};
@@ -275,8 +275,8 @@ pub(super) fn plan_glyph<'t>(
         let mut child_panels = glyph
             .child_spaces
             .iter()
-            .filter_map(|child_space| {
-                plan_child_panel(
+            .flat_map(|child_space| {
+                plan_child_panels(
                     ir,
                     primary,
                     derived,
@@ -319,7 +319,7 @@ pub(super) fn plan_glyph<'t>(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn plan_child_panel<'t>(
+fn plan_child_panels<'t>(
     ir: &'t ChartIr,
     primary: &'t dyn Table,
     derived: &'t super::derived::Tables,
@@ -335,7 +335,7 @@ fn plan_child_panel<'t>(
     ancestors: &[RowContext<'t>],
     depth: usize,
     diagnostics: &mut Vec<Diagnostic>,
-) -> Option<Panel<'t>> {
+) -> Vec<Panel<'t>> {
     let table = active_table(&space.data, primary, derived);
     let scoped_shared = derived.selection(&space.data, shared_rows);
     let rows = if let Some(selected) = derived.selection(&space.data, child_rows) {
@@ -361,78 +361,108 @@ fn plan_child_panel<'t>(
     let panel_theme = resolve_space_theme(theme, space.theme.as_ref(), cli_theme_override);
     let space_guides = ir.guides.with_overrides(&space.guides);
     let space_scales = merged_scales(&ir.scales, &space.scales);
-    let hints = train_space_domains(&space.frame, &training, &space.geometries, &space_scales);
-    validate_scale_configs(
-        &space.frame,
-        &training,
-        &space_scales,
-        space.span,
-        diagnostics,
+    use super::panel_space::PanelRequest;
+    use super::panels::{facet_categories, facet_frame, facet_rows, facet_training};
+    let (frame, facet) =
+        facet_frame(&space.frame).map_or((&space.frame, None), |(plane, col)| (plane, Some(col)));
+    let fixed = train_space_domains(frame, &training, &space.geometries, &space_scales);
+    validate_scale_configs(frame, &training, &space_scales, space.span, diagnostics);
+    let categories = facet.map_or_else(
+        || vec![String::new()],
+        |col| facet_categories(&training, &col.name),
     );
-    let scaled = match space.coords {
-        CoordsIr::Polar {
-            theta,
-            inner_radius,
-            start_angle,
-            direction,
-        } => ScaledSpace::build_polar(
-            &space.frame,
-            &training,
-            plot,
-            &hints,
-            &space_scales,
-            theta,
-            inner_radius,
-            start_angle,
-            direction,
-            panel_theme.font_size,
-        ),
-        CoordsIr::Cartesian => ScaledSpace::build(
-            &space.frame,
-            &training,
-            (plot.x, plot.right()),
-            (plot.bottom(), plot.y),
-            &hints,
-            &space_scales,
-            space.view,
-        ),
-    };
-    let Some(scaled) = scaled else {
-        diagnostics.push(Diagnostic::warning(
-            codes::R0003,
-            "glyph child space could not be laid out",
-            space.span,
-        ));
-        return None;
-    };
-    let render_table = if space.data == glyph.data {
-        glyph_table
+    let count = categories.len();
+    let columns = ir
+        .layout
+        .facet_columns
+        .unwrap_or_else(|| (count as f64).sqrt().ceil() as usize)
+        .clamp(1, count);
+    let bands = count.div_ceil(columns);
+    let w = plot.width / columns as f64;
+    let h = plot.height / bands as f64;
+    let gap_x = if columns > 1 {
+        ir.layout.panel_spacing.map_or(4., |s| s.x).min(w / 2.)
     } else {
-        table
+        0.
     };
-    Some(planned_panel(
-        ir,
-        primary,
-        derived,
-        theme,
-        cli_theme_override,
-        limits,
-        space,
-        render_table,
-        scaled,
-        plot,
-        Some(rows),
-        legend_rows,
-        None,
-        None,
-        panel_theme,
-        space_guides,
-        space_scales,
-        glyph.guides,
-        ancestors,
-        depth,
-        diagnostics,
-    ))
+    let gap_y = if bands > 1 {
+        ir.layout.panel_spacing.map_or(4., |s| s.y).min(h / 2.)
+    } else {
+        0.
+    };
+    let mut panels = Vec::new();
+    for (i, category) in categories.iter().enumerate() {
+        let bounds = Rect {
+            x: plot.x + (i % columns) as f64 * w + gap_x / 2.,
+            y: plot.y + (i / columns) as f64 * h + gap_y / 2.,
+            width: w - gap_x,
+            height: h - gap_y,
+        };
+        let select = |indices: &[usize]| match facet {
+            None => indices.to_vec(),
+            Some(col) => facet_rows(&RowSubsetTable::new(table, indices), &col.name, category)
+                .into_iter()
+                .map(|r| indices[r])
+                .collect(),
+        };
+        let selected = select(&rows);
+        let pool = select(training_rows);
+        let filtered = RowSubsetTable::new(table, &pool);
+        let free = if facet.is_some() {
+            train_space_domains(frame, &filtered, &space.geometries, &space_scales)
+        } else {
+            fixed.clone()
+        };
+        let (x, y, hints) = facet_training(
+            ir.layout.facet_scales,
+            &training,
+            &filtered,
+            fixed.clone(),
+            free,
+        );
+        let request = PanelRequest {
+            frame,
+            x,
+            y,
+            plot: bounds,
+            hints: &hints,
+            scales: &space_scales,
+            space,
+            font_size: panel_theme.font_size,
+        };
+        let Some((scaled, plot)) = request.resolve() else {
+            diagnostics.push(Diagnostic::warning(
+                codes::R0003,
+                "glyph child space could not be laid out",
+                space.span,
+            ));
+            continue;
+        };
+        panels.push(planned_panel(
+            ir,
+            primary,
+            derived,
+            theme,
+            cli_theme_override,
+            limits,
+            space,
+            table,
+            scaled,
+            plot,
+            Some(selected),
+            legend_rows.clone(),
+            facet.map(|_| category.clone()),
+            facet.map(|_| i),
+            panel_theme.clone(),
+            space_guides.clone(),
+            space_scales.clone(),
+            glyph.guides,
+            ancestors,
+            depth,
+            diagnostics,
+        ));
+    }
+    panels
 }
 
 fn empty_glyph(glyph: &GlyphCallIr) -> PlannedGlyph<'_> {

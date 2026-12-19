@@ -1,0 +1,9 @@
+Chart(data: "temperature_readings.csv", width: 800, height: 340,
+      title: "A week of noon temperatures", subtitle: "Each spoke represents one weekday · °F") {
+    Theme(name: "minimal")
+    Layout(facetColumns: 3)
+    Scale(axis: y, domain: [0, 80], breaks: [20, 40, 60, 80])
+    Space((day * noon) / city, coords: "polar", innerRadius: 0.15) {
+        Bar(fill: "#277b8f", alpha: 0.85)
+    }
+}

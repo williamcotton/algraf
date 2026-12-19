@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.2 (1.0 series in progress)
+Status: 1.0.3 (1.0 series in progress)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -340,7 +340,7 @@ along a radius (spec §16.16). Polar accepts two further arguments:
   angular sweep sense. Invalid values are `E1910`.
 
 `coords` MUST be `"cartesian"` or `"polar"` (otherwise `E1901`). Polar requires a
-1D or 2D (`a * b`) frame; a faceted frame is `E1904` and a 3D+ frame is rejected
+1D or 2D (`a * b`) frame in each panel. Whole-plane facets MUST apply the transform independently in each panel, including glyph children. A 3D+ frame is rejected
 as for Cartesian. Circular charts (pie, donut, coxcomb, wind rose, polar
 scatter/line, annular heatmap, radar) arise from applying this transform to the
 ordinary geometries, not from dedicated geometries. Cartesian output MUST be
@@ -10680,7 +10680,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11317,8 +11317,7 @@ binning support is implemented where documented, and invalid bin settings use
 `E1904 polar coordinates require a 1D or 2D (a * b) frame`
 
 `E1905 3D+ polar frames are unsupported` (reserved; current frame validation
-rejects 3D Cartesian frames with `E1306` before polar lowering, and faceted polar
-frames use `E1904`)
+rejects 3D Cartesian frames with `E1306` before polar lowering, and unsupported non-plane polar nesting uses `E1904`)
 
 `E1906 invalid polar gridShape (expected "circle" or "polygon")`
 
@@ -12103,6 +12102,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.0 | [V1_0_0_PLAN.md](V1_0_0_PLAN.md) | Canonical algebra frames and target checks | Implemented |
 | 1.0.1 | [V1_0_1_PLAN.md](V1_0_1_PLAN.md) | Scoped statistics and source identity | Implemented |
 | 1.0.2 | [V1_0_2_PLAN.md](V1_0_2_PLAN.md) | Ordered layer expansion | Implemented |
+| 1.0.3 | [V1_0_3_PLAN.md](V1_0_3_PLAN.md) | Recursive panels and placement | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

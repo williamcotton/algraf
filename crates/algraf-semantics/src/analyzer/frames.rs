@@ -620,13 +620,13 @@ impl Analyzer<'_> {
                 let inner_radius = self.polar_inner_radius(&args);
                 let start_angle = self.polar_start_angle(&args);
                 let direction = self.polar_direction(&args);
-                // The transform supports 1D and 2D (a * b) frames. Faceted
-                // (nested) polar frames are deferred.
+                // A facet places a plane. Only the placed axes go through the transform.
                 match frame {
-                    FrameIr::Nested { .. } => {
+                    FrameIr::Nested { outer, inner } if !matches!((outer.as_ref(), inner.as_ref()), (FrameIr::Cartesian(axes), FrameIr::Vector(_)) if axes.len()==2) =>
+                    {
                         self.diag(Diagnostic::error(
                             codes::E1904,
-                            "polar coordinates support a 1D or 2D (a * b) frame, not a faceted frame",
+                            "polar coordinates require a vector or a plane per panel",
                             value_span,
                         ));
                         CoordsIr::Cartesian

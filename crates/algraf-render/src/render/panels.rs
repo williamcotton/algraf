@@ -274,15 +274,18 @@ pub(super) fn build_render_plan<'t>(
                         fixed_hints.clone(),
                         free_hints,
                     );
-                    match build_cartesian_scaled(
-                        plane,
-                        x_table,
-                        y_table,
-                        facet.plot,
-                        &domain_hints,
-                        &space_scales,
+                    match (super::panel_space::PanelRequest {
+                        frame: plane,
+                        x: x_table,
+                        y: y_table,
+                        plot: facet.plot,
+                        hints: &domain_hints,
+                        scales: &space_scales,
                         space,
-                    ) {
+                        font_size: panel_theme.font_size,
+                    })
+                    .resolve()
+                    {
                         Some((scaled, plot)) => panels.push(build_root_panel(
                             ir,
                             primary,
@@ -337,15 +340,18 @@ pub(super) fn build_render_plan<'t>(
                         domain_hints.clone(),
                         free_hints,
                     );
-                    match build_cartesian_scaled(
-                        plane,
-                        x_table,
-                        y_table,
-                        facet.plot,
-                        &domain_hints,
-                        &space_scales,
+                    match (super::panel_space::PanelRequest {
+                        frame: plane,
+                        x: x_table,
+                        y: y_table,
+                        plot: facet.plot,
+                        hints: &domain_hints,
+                        scales: &space_scales,
                         space,
-                    ) {
+                        font_size: panel_theme.font_size,
+                    })
+                    .resolve()
+                    {
                         Some((scaled, plot)) => panels.push(build_root_panel(
                             ir,
                             primary,
@@ -1000,7 +1006,7 @@ fn plan_layers<'t>(
         .collect()
 }
 
-fn facet_training<'a>(
+pub(super) fn facet_training<'a>(
     mode: FacetScaleModeIr,
     full: &'a dyn Table,
     filtered: &'a dyn Table,
@@ -1313,7 +1319,7 @@ fn facet_panel_count(
         .max()
 }
 
-fn facet_frame(frame: &FrameIr) -> Option<(&FrameIr, &ColumnRef)> {
+pub(super) fn facet_frame(frame: &FrameIr) -> Option<(&FrameIr, &ColumnRef)> {
     let FrameIr::Nested { outer, inner } = frame else {
         return None;
     };
@@ -1430,7 +1436,7 @@ fn accumulate_axis_extent(frame: &FrameIr, table: &dyn Table, extent: &mut AxisE
     }
 }
 
-fn facet_categories(table: &dyn Table, column: &str) -> Vec<String> {
+pub(super) fn facet_categories(table: &dyn Table, column: &str) -> Vec<String> {
     let categories = categorical_domain(table, column);
     if categories.is_empty() {
         vec![String::new()]
@@ -1439,7 +1445,7 @@ fn facet_categories(table: &dyn Table, column: &str) -> Vec<String> {
     }
 }
 
-fn facet_rows(table: &dyn Table, column: &str, category: &str) -> Vec<usize> {
+pub(super) fn facet_rows(table: &dyn Table, column: &str, category: &str) -> Vec<usize> {
     (0..table.row_count())
         .filter(|&row| cell_category(table, column, row).as_deref() == Some(category))
         .collect()

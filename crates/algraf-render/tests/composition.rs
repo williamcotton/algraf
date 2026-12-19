@@ -133,3 +133,41 @@ fn mixed_layers_expand_at_their_authored_slot() {
         "LLCCCCCCCCLL"
     );
 }
+
+#[test]
+fn facets_are_placed_inside_each_host_before_coordinate_transforms() {
+    for coords in ["", ", coords: \"polar\""] {
+        let src = HIST.replace(
+            "Space(n) { Histogram(binWidth: 1, boundary: 0) }",
+            &format!("Space((n * z) / part{coords}) {{ Point() }}"),
+        );
+        let draw = draw_list_with_tables(&src, HOST, &[("samples", SAMPLES)]);
+        let child = draw
+            .interactions
+            .plots
+            .iter()
+            .filter(|p| p.id.contains(":i"))
+            .collect::<Vec<_>>();
+        assert_eq!(child.len(), 4);
+        for pair in child.chunks_exact(2) {
+            assert!(pair[0].plot_rect.right() <= pair[1].plot_rect.x);
+            assert!(pair[1].plot_rect.right() - pair[0].plot_rect.x <= 60.);
+        }
+        assert_eq!(
+            draw.ops
+                .iter()
+                .filter(|op| matches!(
+                    op,
+                    DrawOp::Circle {
+                        role: DrawRole::Mark,
+                        ..
+                    }
+                ))
+                .count(),
+            6
+        );
+    }
+    let polar = r#"Chart(data: "d.csv") { Space((x * y) / team, coords: "polar") { Point() } }"#;
+    let draw = draw_list(polar, HOST);
+    assert_eq!(draw.interactions.plots.len(), 2);
+}

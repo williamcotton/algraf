@@ -1,6 +1,6 @@
 # Algraf 1.0 work plan 3 — Recursive panels and placement
 
-Status: Planned. Sequencing guidance for the 1.0 target.
+Status: Implemented in v1.0.3.
 
 [Roadmap](V1_0_0_PLAN.md) · [Previous](V1_0_2_PLAN.md) · [Next](V1_0_4_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-v1-design-targets)
 
@@ -16,7 +16,7 @@ transform can apply inside each member of a family.
 
 ## Must
 
-Status: Planned.
+Status: Implemented. Root and child panels share coordinate planning and fixed/free domain selection. Child slots keep global row indices, clips and unique plot IDs.
 
 - Replace separate root and single-child construction with a shared
   request carrying viewport, membership, ancestry, defaults, scale scope
@@ -32,7 +32,7 @@ Status: Planned.
 
 ## Should
 
-Status: Proposed.
+Status: Implemented for derived results. Both passes reuse the same result store. Row selection profiling remains future work.
 
 Share row selections and computed stat results between provisional and
 final layouts. Measure the number of distinct evaluations and ensure
