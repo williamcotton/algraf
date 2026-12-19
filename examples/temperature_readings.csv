@@ -1,0 +1,16 @@
+day,city,low,noon,high
+Mon,Austin,65,75,85
+Tue,Austin,68,78,88
+Wed,Austin,67,79,87
+Thu,Austin,63,74,84
+Fri,Austin,61,70,79
+Mon,Denver,43,60,71
+Tue,Denver,41,55,66
+Wed,Denver,46,63,76
+Thu,Denver,39,51,62
+Fri,Denver,31,42,51
+Mon,Seattle,42,49,56
+Tue,Seattle,45,51,58
+Wed,Seattle,46,50,54
+Thu,Seattle,47,53,60
+Fri,Seattle,44,51,59

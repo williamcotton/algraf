@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.0 draft (planning, implemented baseline 0.100.0)
+Status: 1.0.0 (1.0 series in progress)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -32,11 +32,9 @@ It is written to support implementation without relying on the original chat con
 
 Released version 0.1 behavior is preserved by repository tags.
 
-This working copy tracks the 1.0.0 effort. The implemented language remains
-at the v0.100.0 baseline while the work is planned. In particular, the
-workspace version does not select a source language (§30.1). Current
-programs use §§6–8. [§39](#39-v1-design-targets) is a **non-normative**
-design target. It introduces no accepted source forms or runtime guarantees.
+The 1.0 series is implemented in numbered increments. The workspace
+version does not select a source language (§30.1). Current programs use
+§§6–8. [§39](#39-v1-design-targets) records pending design work.
 
 The [1.0 plan and regression cases](V1_0_0_PLAN.md) identify the active work.
 The [architecture and ADTs](V1_ARCHITECTURE_CHANGES.md) describe its intended
@@ -1927,13 +1925,12 @@ The analyzer SHOULD report one primary diagnostic for a malformed expression.
 
 The semantic analyzer SHOULD normalize frames into a canonical representation.
 
-**Known limitation in the baseline.** An accumulated product or union on
-the left is flattened. A compound right operand can survive as a nested
-member. As a result, `x * (y * v)` can reach layout with `R0003` while
-`(x * y) * v` is rejected during analysis with `E1306`. Regrouped blended
-histograms can likewise disagree. These are conformance gaps tracked by
-[cases C1 and C2](V1_0_0_PLAN.md#regression-matrix). The examples below
-describe the intended normalization of left-associated chains.
+Since 1.0.0, semantic normalization MUST flatten both operands of a
+product or blend when they have the same operator. Preserve ordered
+occurrences, duplicates and leaf spans. Never flatten through a nest.
+Target checks MUST diagnose a product of three or more positional axes
+with `E1306` on either association. This limit does not apply to tuples
+of input fields for statistical transforms.
 
 Canonical representation examples:
 
@@ -12090,11 +12087,10 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 0.98.0 | [`V0_98_PLAN.md`](V0_98_PLAN.md) | Semantic helper consolidation and shared core utilities | Implemented |
 | 0.99.0 | [`V0_99_PLAN.md`](V0_99_PLAN.md) | Maintenance consolidation for small clones and shared test helpers | Implemented |
 | 0.100.0 | [`V0_100_PLAN.md`](V0_100_PLAN.md) | Review closeout and panic hardening after v0.97-v0.99 consolidation | Implemented |
-| 1.0.0 | [V1_0_0_PLAN.md](V1_0_0_PLAN.md) | Composable spatial types, scoped statistics and recursive graphics | Planning |
+| 1.0.0 | [V1_0_0_PLAN.md](V1_0_0_PLAN.md) | Canonical algebra frames and target checks | Implemented |
 
-The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) divides 1.0
-into reviewable chunks. The suffixes in `V1_0_X_PLAN.md` identify work
-within this release. They do not introduce separate package versions.
+The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
+1.0.x implementation releases.
 
 The earliest unreleased plan is the active implementation target; later
 unreleased plans are sequencing guidance and may be revised as earlier refactors
@@ -12262,7 +12258,7 @@ Add examples.
 
 ### 31.10 Milestone 10 — Composable graphics
 
-Status: Planning for 1.0.0. Start with canonical analysis of the existing
+Status: In progress. Start with canonical analysis of the existing
 operators. Continue with scoped lowering, ordered recursive panels and
 shared training. Introduce typed spatial values and policies before the
 opt-in syntax. The [release plan](V1_0_0_PLAN.md) defines the acceptance

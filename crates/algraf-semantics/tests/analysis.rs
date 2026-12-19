@@ -4262,3 +4262,54 @@ fn test_vline_badge_properties_analyze() {
         analysis.diagnostics
     );
 }
+
+#[test]
+fn every_association_keeps_order_duplicates_spans_and_target_checks() {
+    fn forms(names: &[&str], op: char) -> Vec<String> {
+        if let [only] = names {
+            return vec![only.to_string()];
+        }
+        let mut out = Vec::new();
+        for i in 1..names.len() {
+            for l in forms(&names[..i], op) {
+                for r in forms(&names[i..], op) {
+                    out.push(format!("({l} {op} {r})"));
+                }
+            }
+        }
+        out
+    }
+    let mut columns = schema();
+    columns.push(col("été", DataType::Float));
+    let names = ["`été`", "x", "y", "x"];
+    for n in [3, 4] {
+        for expr in forms(&names[..n], '*') {
+            let src = format!(r#"Chart(data: "p.csv") {{ Space(({expr})) {{ Point() }} }}"#);
+            let a = analyze_source(&src, &columns);
+            assert_eq!(
+                a.diagnostics.iter().filter(|d| d.code == "E1306").count(),
+                1,
+                "{src}"
+            );
+        }
+        for expr in forms(&names[..n], '+') {
+            let src = format!(r#"Chart(data: "p.csv") {{ Space(({expr})) {{ Histogram() }} }}"#);
+            let a = analyze_source(&src, &columns);
+            assert!(a.diagnostics.is_empty(), "{:?}", a.diagnostics);
+            let ir = a.ir.unwrap();
+            let FrameIr::Union(arms) = &ir.derived_tables[0].stat.input else {
+                panic!()
+            };
+            assert_eq!(arms.len(), n);
+            for (arm, expected) in arms.iter().zip(names) {
+                let FrameIr::Vector(c) = arm else { panic!() };
+                assert_eq!(c.name, expected.trim_matches('`'));
+                assert_eq!(&src[c.span.start..c.span.end], expected);
+            }
+        }
+    }
+    assert!(has(
+        r#"Chart(data:"p.csv"){Space((x + (bad + y))){Histogram()}}"#,
+        "E1101"
+    ));
+}

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="380" viewBox="0 0 700 380" role="img" aria-label="Three readings across a week">
+<title>Three readings across a week</title>
+<rect class="algraf-background" x="0" y="0" width="700" height="380" fill="#ffffff" />
+<text class="algraf-title" x="60" y="24" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#222222">Three readings across a week</text>
+<rect class="algraf-plot-area" x="60" y="66" width="490" height="264" fill="#ffffff" />
+<g class="algraf-grid">
+  <line x1="100.833" y1="66" x2="100.833" y2="330" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="182.5" y1="66" x2="182.5" y2="330" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="264.167" y1="66" x2="264.167" y2="330" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="345.833" y1="66" x2="345.833" y2="330" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="427.5" y1="66" x2="427.5" y2="330" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="509.167" y1="66" x2="509.167" y2="330" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="305.556" x2="550" y2="305.556" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="256.667" x2="550" y2="256.667" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="207.778" x2="550" y2="207.778" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="158.889" x2="550" y2="158.889" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="110" x2="550" y2="110" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="66" x2="60" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="141.667" y1="66" x2="141.667" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="223.333" y1="66" x2="223.333" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="305" y1="66" x2="305" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="386.667" y1="66" x2="386.667" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="468.333" y1="66" x2="468.333" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="550" y1="66" x2="550" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="330" x2="550" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="281.111" x2="550" y2="281.111" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="232.222" x2="550" y2="232.222" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="183.333" x2="550" y2="183.333" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="134.444" x2="550" y2="134.444" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="85.556" x2="550" y2="85.556" stroke="#e6e6e6" stroke-width="1" />
+</g>
+<g class="algraf-layer algraf-geom-rect">
+  <rect x="60" y="281.111" width="40.833" height="48.889" fill="#4E79A7" opacity="0.65" />
+  <rect x="100.833" y="281.111" width="40.833" height="48.889" fill="#4E79A7" opacity="0.65" />
+  <rect x="141.667" y="134.444" width="40.833" height="195.556" fill="#4E79A7" opacity="0.65" />
+  <rect x="141.667" y="281.111" width="40.833" height="48.889" fill="#F28E2B" opacity="0.65" />
+  <rect x="182.5" y="134.444" width="40.833" height="195.556" fill="#4E79A7" opacity="0.65" />
+  <rect x="182.5" y="281.111" width="40.833" height="48.889" fill="#F28E2B" opacity="0.65" />
+  <rect x="223.333" y="85.556" width="40.833" height="244.444" fill="#F28E2B" opacity="0.65" />
+  <rect x="223.333" y="232.222" width="40.833" height="97.778" fill="#E15759" opacity="0.65" />
+  <rect x="264.167" y="281.111" width="40.833" height="48.889" fill="#F28E2B" opacity="0.65" />
+  <rect x="264.167" y="183.333" width="40.833" height="146.667" fill="#E15759" opacity="0.65" />
+  <rect x="305" y="232.222" width="40.833" height="97.778" fill="#4E79A7" opacity="0.65" />
+  <rect x="305" y="232.222" width="40.833" height="97.778" fill="#F28E2B" opacity="0.65" />
+  <rect x="305" y="232.222" width="40.833" height="97.778" fill="#E15759" opacity="0.65" />
+  <rect x="345.833" y="183.333" width="40.833" height="146.667" fill="#4E79A7" opacity="0.65" />
+  <rect x="345.833" y="281.111" width="40.833" height="48.889" fill="#E15759" opacity="0.65" />
+  <rect x="386.667" y="232.222" width="40.833" height="97.778" fill="#F28E2B" opacity="0.65" />
+  <rect x="386.667" y="281.111" width="40.833" height="48.889" fill="#E15759" opacity="0.65" />
+  <rect x="427.5" y="183.333" width="40.833" height="146.667" fill="#F28E2B" opacity="0.65" />
+  <rect x="427.5" y="232.222" width="40.833" height="97.778" fill="#E15759" opacity="0.65" />
+  <rect x="468.333" y="281.111" width="40.833" height="48.889" fill="#E15759" opacity="0.65" />
+  <rect x="509.167" y="183.333" width="40.833" height="146.667" fill="#E15759" opacity="0.65" />
+</g>
+<g class="algraf-axes">
+  <line x1="60" y1="330" x2="550" y2="330" stroke="#333333" stroke-width="1" />
+  <line x1="60" y1="330" x2="60" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="60" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">30</text>
+  <line x1="141.667" y1="330" x2="141.667" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="141.667" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">40</text>
+  <line x1="223.333" y1="330" x2="223.333" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="223.333" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">50</text>
+  <line x1="305" y1="330" x2="305" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="305" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">60</text>
+  <line x1="386.667" y1="330" x2="386.667" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="386.667" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">70</text>
+  <line x1="468.333" y1="330" x2="468.333" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="468.333" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">80</text>
+  <line x1="550" y1="330" x2="550" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="550" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">90</text>
+  <text x="305" y="368" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Temperature (°F)</text>
+  <line x1="60" y1="66" x2="60" y2="330" stroke="#333333" stroke-width="1" />
+  <line x1="55" y1="330" x2="60" y2="330" stroke="#333333" stroke-width="1" />
+  <text x="52" y="334" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">0</text>
+  <line x1="55" y1="281.111" x2="60" y2="281.111" stroke="#333333" stroke-width="1" />
+  <text x="52" y="285.111" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">1</text>
+  <line x1="55" y1="232.222" x2="60" y2="232.222" stroke="#333333" stroke-width="1" />
+  <text x="52" y="236.222" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">2</text>
+  <line x1="55" y1="183.333" x2="60" y2="183.333" stroke="#333333" stroke-width="1" />
+  <text x="52" y="187.333" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">3</text>
+  <line x1="55" y1="134.444" x2="60" y2="134.444" stroke="#333333" stroke-width="1" />
+  <text x="52" y="138.444" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">4</text>
+  <line x1="55" y1="85.556" x2="60" y2="85.556" stroke="#333333" stroke-width="1" />
+  <text x="52" y="89.556" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">5</text>
+  <text x="32.8" y="198" text-anchor="middle" transform="rotate(-90 32.8 198)" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Readings</text>
+</g>
+<g class="algraf-legends">
+  <text x="566" y="70" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">series</text>
+  <rect x="566" y="78" width="12" height="12" fill="#4E79A7" />
+  <text x="584" y="88" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">low</text>
+  <rect x="566" y="96" width="12" height="12" fill="#F28E2B" />
+  <text x="584" y="106" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">noon</text>
+  <rect x="566" y="114" width="12" height="12" fill="#E15759" />
+  <text x="584" y="124" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">high</text>
+</g>
+</svg>

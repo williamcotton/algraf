@@ -1035,6 +1035,24 @@ Chart(
 
 ![astronauts](astronauts.svg)
 
+## Three temperature distributions
+
+A nested blend gives all three measurements the same bin boundaries. Each measurement keeps its own series.
+
+```algraf
+Chart(data: "temperature_readings.csv", width: 700, height: 380,
+      title: "Three readings across a week") {
+    Theme(name: "minimal")
+    Guide(axis: x, label: "Temperature (°F)")
+    Guide(axis: y, label: "Readings")
+    Space((low + (noon + high))) {
+        Histogram(binWidth: 5, boundary: 0, alpha: 0.65)
+    }
+}
+```
+
+![temperature_histograms](temperature_histograms.svg)
+
 ## Frequency polygon
 
 `FreqPoly` uses the same binning controls as `Histogram`, but connects bin

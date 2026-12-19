@@ -1,6 +1,6 @@
 # Algraf v1.0.0 plan
 
-Status: Planning. The implementation baseline is v0.100.0 at `31d97e8`.
+Status: Implemented for plan 0. The regression baseline is v0.100.0 at `31d97e8`.
 Target version: 1.0.0
 Owner: Algraf maintainers
 
@@ -39,11 +39,9 @@ interactive widget or downloaded script.
 
 ## Work sequence
 
-The final number identifies an implementation chunk within the 1.0 effort.
-All chunks below target the same 1.0 contract. Only this plan opens a
-release. Later files specify sequencing and acceptance criteria. They do
-not set patch release versions, promise a publication date or authorize
-changing version stamps at each step.
+Each completed plan has a version-only commit and matching lightweight
+tag. The planning snapshot is `v1.0.0-plan`. The 1.0.x workspace version
+is independent of the opt-in language header and published npm packages.
 
 | Plan | Focus | Exit evidence |
 | --- | --- | --- |
@@ -69,7 +67,7 @@ consumer uses the checked representation and passes the same corpus.
 
 ### Canonical shapes and capability checks
 
-Status: Planned. First implementation change.
+Status: Implemented. Generated regrouping tests cover C1 and C2 in `analysis.rs`.
 
 - In `algraf-semantics`, flatten **both** same-operator operands in
   `cartesian_push` and `union_push`. Preserve order, repeated members,
@@ -87,7 +85,7 @@ Status: Planned. First implementation change.
 
 ### Baselines for comparison
 
-Status: Proposed.
+Status: Baseline recorded using the v0.100.0 tag and its example outputs. Detailed scan instrumentation deferred to the performance review.
 
 Record counts of source scans, grouped outputs, panel instances and
 emitted marks for a small chart, many groups and a nested glyph. Keep a

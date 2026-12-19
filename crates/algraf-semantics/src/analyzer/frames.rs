@@ -1864,21 +1864,25 @@ fn temporal_nesting_span(frame: &FrameIr) -> Option<Span> {
 }
 
 fn cartesian_push(acc: FrameIr, next: FrameIr) -> FrameIr {
-    match acc {
-        FrameIr::Cartesian(mut axes) => {
-            axes.push(next);
-            FrameIr::Cartesian(axes)
-        }
-        other => FrameIr::Cartesian(vec![other, next]),
+    let mut axes = match acc {
+        FrameIr::Cartesian(items) => items,
+        other => vec![other],
+    };
+    match next {
+        FrameIr::Cartesian(rest) => axes.extend(rest),
+        other => axes.push(other),
     }
+    FrameIr::Cartesian(axes)
 }
 
 fn union_push(acc: FrameIr, next: FrameIr) -> FrameIr {
-    match acc {
-        FrameIr::Union(mut members) => {
-            members.push(next);
-            FrameIr::Union(members)
-        }
-        other => FrameIr::Union(vec![other, next]),
+    let mut members = match acc {
+        FrameIr::Union(items) => items,
+        other => vec![other],
+    };
+    match next {
+        FrameIr::Union(rest) => members.extend(rest),
+        other => members.push(other),
     }
+    FrameIr::Union(members)
 }
