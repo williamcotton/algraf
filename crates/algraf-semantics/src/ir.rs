@@ -1351,6 +1351,9 @@ impl GlyphHostRefIr {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum GlyphSizeIr {
+    Area {
+        column: ColumnRef,
+    },
     Fixed {
         width: f64,
         height: f64,

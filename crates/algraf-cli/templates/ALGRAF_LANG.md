@@ -797,6 +797,15 @@ points. `Space(x0 * y0 -> x1 * y1) { Arrow() }` preserves direction.
 Interval and Arrow accept stroke, strokeWidth, dash and alpha. Typed
 bounds replace explicit endpoint properties. Chains are invalid.
 
+### Area-proportional glyphs
+
+Use `pie(area: population, padding: 0)` and
+`Scale(area: population, domain: [0, 9000000], range: [0, 24])`.
+The range gives radii in pixels. Padding is outside the disk. The radius
+uses the square root of the population fraction, capped at the maximum.
+Zero and missing values skip the glyph. Set just one of area, diameter
+(`size`), or fixed dimensions.
+
 ## Complete Geometry Property Reference
 
 Required properties are marked with `*`.

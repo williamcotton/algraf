@@ -340,6 +340,79 @@ Chart(data: "city_ranges.csv", width: 700, height: 390,
 
 ![city_ranges](examples/city_ranges.svg)
 
+### Population as pie area
+
+The host supplies population in people. The pie normalizes counts in thousands within each city. The largest disk has a radius of 25 pixels.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: GeoJson("us_counties.geojson"), width: 860, height: 520,
+      title: "Population and age mix by city", marginTop: 82,
+      subtitle: "Disk area represents population. Each slice shows an age group.") {
+    Theme(name: "void")
+    Table cities = "inset_cities.csv"
+    Table city_mix = "city_population_mix.csv"
+
+    Glyph pie(data: city_mix, key: [city], scales: "shared") {
+        Space(count, coords: "polar", theta: "y") {
+            Scale(fill: age_group,
+                  range: ["under 25" => "#4E79A7", "25-64" => "#F28E2B", "65+" => "#59A14F"],
+                  label: "Age group")
+            Bar(fill: age_group, layout: "fill")
+        }
+    }
+
+    Scale(area: population, domain: [0, 8400000], range: [0, 25],
+          breaks: [500000, 2700000, 8400000], labels: ["0.5M", "2.7M", "8.4M"], label: "Population")
+
+    Space(geom, projection: "albers_usa") {
+        Geo(fill: "#f3f4f6", stroke: "#d1d5db", strokeWidth: 0.25)
+    }
+
+    Space(long * lat, projection: "albers_usa", data: cities) {
+        pie(area: population, clip: "circle", padding: 0)
+        Text(label: city, dy: -30, size: 10, fill: "#1f2937", anchor: "middle")
+    }
+}
+```
+
+![city_area_map](examples/city_area_map.svg)
+
+### Changing placement while keeping area
+
+The same key, counts, scale and zero padding put the eight pies on a grid. Compare the oldest groups in Seattle and Miami. Both represent 90,000 people.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: "city_grid.csv", width: 860, height: 340,
+      title: "Comparing the same cities in a grid",
+      subtitle: "Disk area represents population. Each slice shows an age group.") {
+    Theme(name: "void")
+    Table city_mix = "city_population_mix.csv"
+
+    Glyph pie(data: city_mix, key: [city], scales: "shared") {
+        Space(count, coords: "polar", theta: "y") {
+            Scale(fill: age_group,
+                  range: ["under 25" => "#4E79A7", "25-64" => "#F28E2B", "65+" => "#59A14F"],
+                  label: "Age group")
+            Bar(fill: age_group, layout: "fill")
+        }
+    }
+
+    Scale(area: population, domain: [0, 8400000], range: [0, 25],
+          breaks: [500000, 2700000, 8400000], labels: ["0.5M", "2.7M", "8.4M"], label: "Population")
+
+    Space(x * y) {
+        Scale(axis: x, domain: [0.5, 4.5])
+        Scale(axis: y, domain: [0.4, 2.6])
+        pie(area: population, clip: "circle", padding: 0)
+        Text(label: city, dy: 43, size: 11, fill: "#1f2937", anchor: "middle")
+    }
+}
+```
+
+![city_area_grid](examples/city_area_grid.svg)
+
 ### Daily ranges and numeric stroke
 
 Both limits of the band train the y axis. Each line segment takes its color from the starting day’s high.

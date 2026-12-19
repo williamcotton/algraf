@@ -231,6 +231,20 @@ pub(super) fn plan_glyph<'t>(
         ));
     }
 
+    if let GlyphSizeIr::Area { column } = &glyph.size {
+        let invalid = host_row_list
+            .iter()
+            .filter_map(|&r| cell_f64(host_table, &column.name, r))
+            .filter(|v| !v.is_finite() || *v < 0.)
+            .count();
+        if invalid > 0 {
+            diagnostics.push(Diagnostic::warning(
+                codes::R0008,
+                format!("skipped {invalid} invalid glyph areas"),
+                column.span,
+            ));
+        }
+    }
     let size = train_glyph_size(glyph, &ir.scales, host_table, &host_row_list);
     let mut instances = Vec::new();
     for (instance_index, host_row) in host_row_list.iter().copied().enumerate() {
@@ -263,7 +277,11 @@ pub(super) fn plan_glyph<'t>(
             width,
             height,
         };
-        let plot = glyph_plot(viewport, glyph.padding);
+        let mut plot = glyph_plot(viewport, glyph.padding);
+        if matches!(glyph.size, GlyphSizeIr::Area { .. }) {
+            plot.width = viewport.width - 2. * glyph.padding;
+            plot.height = viewport.height - 2. * glyph.padding;
+        }
         let mut contexts = Vec::with_capacity(ancestors.len() + 1);
         contexts.push(RowContext {
             table: host_table,
@@ -477,6 +495,7 @@ fn empty_glyph(glyph: &GlyphCallIr) -> PlannedGlyph<'_> {
 }
 
 struct GlyphMapping {
+    area_radius: Option<f64>,
     diameter: NumberSpec,
     title: String,
 }
@@ -485,7 +504,10 @@ impl GlyphMapping {
     fn legend(&self) -> Option<Legend> {
         let mut legend = self.diameter.legend(&self.title, LegendKind::Radius)?;
         for size in &mut legend.sizes {
-            *size *= 0.5;
+            *size = match self.area_radius {
+                Some(radius) => radius * size.clamp(0., 1.).sqrt(),
+                None => *size * 0.5,
+            };
         }
         Some(legend)
     }
@@ -496,10 +518,12 @@ fn size_scale<'a>(
     body: &'a [ScaleIr],
     chart: &'a [ScaleIr],
 ) -> Option<&'a ScaleIr> {
-    let GlyphSizeIr::Mapped { column, .. } = &glyph.size else {
-        return None;
+    let (column, target) = match &glyph.size {
+        GlyphSizeIr::Mapped { column, .. } => (column, "size"),
+        GlyphSizeIr::Area { column } => (column, "area"),
+        _ => return None,
     };
-    body.iter().chain(chart).find(|s|matches!(&s.target,ScaleTargetIr::Aesthetic{aesthetic,column:Some(c)} if aesthetic=="size" && column.name==c.name))
+    body.iter().chain(chart).find(|s|matches!(&s.target,ScaleTargetIr::Aesthetic{aesthetic,column:Some(c)} if aesthetic==target && column.name==c.name))
 }
 
 fn train_glyph_size(
@@ -508,18 +532,39 @@ fn train_glyph_size(
     host: &dyn Table,
     rows: &[usize],
 ) -> Option<GlyphMapping> {
-    let GlyphSizeIr::Mapped { column, min, max } = &glyph.size else {
-        return None;
+    let (column, defaults, area) = match &glyph.size {
+        GlyphSizeIr::Mapped { column, min, max } => (column, (*min, *max), false),
+        GlyphSizeIr::Area { column } => (column, (0., 24.), true),
+        _ => return None,
     };
     let scale = size_scale(glyph, &glyph.body_scales, chart);
-    let observed = numeric_domain(&RowSubsetTable::new(host, rows), &column.name)?;
     let [lo, hi] = scale.and_then(|s| s.domain).unwrap_or_default();
     let [small, large] = scale.and_then(|s| s.range).unwrap_or_default();
+    let (domain, range, area_radius) = if area {
+        let maximum = hi.unwrap_or_else(|| {
+            rows.iter()
+                .filter_map(|&r| cell_f64(host, &column.name, r))
+                .filter(|v| v.is_finite())
+                .fold(0., f64::max)
+        });
+        if maximum <= 0. {
+            return None;
+        }
+        ((0., maximum), (0., 1.), Some(large.unwrap_or(defaults.1)))
+    } else {
+        let observed = numeric_domain(&RowSubsetTable::new(host, rows), &column.name)?;
+        (
+            (lo.unwrap_or(observed.0), hi.unwrap_or(observed.1)),
+            (small.unwrap_or(defaults.0), large.unwrap_or(defaults.1)),
+            None,
+        )
+    };
     Some(GlyphMapping {
+        area_radius,
         diameter: NumberSpec::Scaled {
             col: column.name.clone(),
-            domain: (lo.unwrap_or(observed.0), hi.unwrap_or(observed.1)),
-            range: (small.unwrap_or(*min), large.unwrap_or(*max)),
+            domain,
+            range,
             breaks: scale.and_then(|s| s.breaks.clone()),
             labels: scale.and_then(|s| s.break_labels.clone()),
         },
@@ -609,8 +654,21 @@ fn glyph_size(
     row: usize,
     mapping: Option<&GlyphMapping>,
 ) -> (f64, f64) {
-    match glyph.size {
-        GlyphSizeIr::Fixed { width, height } => (width, height),
+    match &glyph.size {
+        GlyphSizeIr::Fixed { width, height } => (*width, *height),
+        GlyphSizeIr::Area { column } => {
+            if !cell_f64(table, &column.name, row).is_some_and(|v| v.is_finite() && v > 0.) {
+                return (0., 0.);
+            }
+            let d = mapping.map_or(0., |m| {
+                2. * m.area_radius.unwrap_or_default() * m.diameter.at(table, row, 0.).sqrt()
+            });
+            if d <= 0. {
+                return (0., 0.);
+            }
+            let side = d + 2. * glyph.padding;
+            (side, side)
+        }
         GlyphSizeIr::Mapped { .. } => {
             let d = mapping.map_or(0., |m| m.diameter.at(table, row, 0.));
             (d, d)

@@ -446,7 +446,12 @@ fn render_polar_pie(
         .filter_map(|&row| cell_f64(table, &value_col, row))
         .filter(|v| *v > 0.0)
         .sum();
-    if total <= f64::EPSILON {
+    if !total.is_finite() || total <= 0. {
+        diagnostics.push(Diagnostic::warning(
+            codes::R0008,
+            "a polar stack needs a positive finite total",
+            geo.span,
+        ));
         return;
     }
     let span = polar.theta_end - polar.theta_start;

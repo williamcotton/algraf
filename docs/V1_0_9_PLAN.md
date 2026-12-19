@@ -1,6 +1,6 @@
 # Algraf 1.0 work plan 9 — Glyph area and keyed placement
 
-Status: Planned. Sequencing guidance for the 1.0 target.
+Status: Implemented in v1.0.9.
 
 [Roadmap](V1_0_0_PLAN.md) · [Previous](V1_0_8_PLAN.md) · [Next](V1_0_10_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-v1-design-targets)
 
@@ -16,7 +16,7 @@ from existing linear viewport diameter.
 
 ## Must
 
-Status: Planned.
+Status: Implemented. Mapped area uses one zero-origin square-root size mapping for placement and quantitative swatches. City map and grid fixtures share the same population scale.
 
 - Model placement on a parent-child edge. Keep glyph calls. Provide a
   direct area mapping with an explicit domain, unit and legend contract.
@@ -34,7 +34,7 @@ Status: Planned.
 
 ## Should
 
-Status: Proposed.
+Status: Deferred. A Place alias would duplicate the keyed glyph call without adding placement capabilities. The @ symbol remains mathematical notation.
 
 Evaluate `Place` as a readable layer form over the existing keyed glyph
 call. Require identical matching, sizing, clipping, order and diagnostics

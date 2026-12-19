@@ -423,3 +423,138 @@ fn intervals_connections_and_endpoint_validation() {
         )));
     }
 }
+
+#[test]
+fn area_sizing_is_proportional_and_padding_cannot_change_the_disk() {
+    let source = r#"Algraf(version: "1.0")
+    Chart(data: "h.csv") {
+        Table counts = "c.csv"
+        Scale(area: v, domain: [0, 40], range: [0, 20], breaks: [10, 40])
+        Glyph pie(data: counts, key: city) {
+            Space(n, coords: "polar", theta: "y") { Bar(fill: part, layout: "fill") }
+        }
+        Space(x * y) { pie(area: v, padding: 3, clip: "circle") }
+    }"#;
+    let hosts = "city,x,y,v\nA,1,1,10\nB,2,2,40\nA,3,1,0\nB,4,2,-2\nB,5,2,\n";
+    let tables = [("counts", "city,n,part\nA,5,L\nA,5,R\nB,5,L\nB,35,R\n")];
+    for src in [
+        source.to_owned(),
+        source.replace("padding: 3", "padding: 0"),
+        source.replace("x * y", "x * y, projection: \"equirectangular\""),
+    ] {
+        let draw = draw_list_with_tables(&src, hosts, &tables);
+        let diameters = draw
+            .interactions
+            .plots
+            .iter()
+            .filter(|p| p.id.contains(":i"))
+            .map(|p| p.plot_rect.width)
+            .collect::<Vec<_>>();
+        assert_eq!(diameters, vec![20., 40.]);
+        let radii = draw
+            .ops
+            .iter()
+            .filter_map(|op| {
+                if let DrawOp::Circle {
+                    role: DrawRole::Legend,
+                    r,
+                    ..
+                } = op
+                {
+                    Some(*r)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(radii, vec![10., 20.]);
+        let wedges = draw
+            .ops
+            .iter()
+            .filter_map(|op| {
+                if let DrawOp::Path {
+                    role: DrawRole::Mark,
+                    d,
+                    ..
+                } = op
+                {
+                    Some(d)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(wedges.len(), 4);
+        assert_eq!(radii[0].powi(2) * 5. / 10., radii[1].powi(2) * 5. / 40.);
+        let result = render_result_with_tables(&src, hosts, &tables);
+        assert!(result.diagnostics.iter().any(|d| d.code == "R0008"));
+    }
+}
+
+#[test]
+fn moving_city_pies_preserves_angles_and_count_areas() {
+    let grid = include_str!("../../../examples/city_area_grid.ag");
+    let projected = grid
+        .replace(
+            "Space(x * y)",
+            "Space(long * lat, projection: \"albers_usa\")",
+        )
+        .replace("Scale(axis: x, domain: [0.5, 4.5])", "")
+        .replace("Scale(axis: y, domain: [0.4, 2.6])", "");
+    let mix = include_str!("../../../examples/city_population_mix.csv");
+    for (source, hosts) in [
+        (grid, include_str!("../../../examples/city_grid.csv")),
+        (
+            projected.as_str(),
+            include_str!("../../../examples/inset_cities.csv"),
+        ),
+    ] {
+        let draw = draw_list_with_tables(source, hosts, &[("city_mix", mix)]);
+        let mut sectors = draw.ops.iter().filter_map(|op| {
+            let DrawOp::Path {
+                role: DrawRole::Mark,
+                d,
+                ..
+            } = op
+            else {
+                return None;
+            };
+            // M start A rx ry rotation large sweep end L center Z
+            let numbers = d
+                .split_whitespace()
+                .filter_map(|s| s.parse::<f64>().ok())
+                .collect::<Vec<_>>();
+            let [x, y, radius, _, _, _, _, x2, y2, cx, cy] = numbers[..] else {
+                panic!("{d}")
+            };
+            let angle = ((y2 - cy).atan2(x2 - cx) - (y - cy).atan2(x - cx))
+                .to_degrees()
+                .rem_euclid(360.);
+            Some((angle, radius * radius * angle / 360.))
+        });
+        assert_eq!(hosts.lines().skip(1).count(), 8);
+        for host in hosts.lines().skip(1) {
+            let city = host.split(',').next().unwrap();
+            let mut degrees = 0.;
+            let mut slices = 0;
+            for row in mix
+                .lines()
+                .skip(1)
+                .filter(|s| s.split(',').next() == Some(city))
+            {
+                let count = row.rsplit(',').next().unwrap().parse::<f64>().unwrap();
+                let (angle, area_over_pi) = sectors.next().unwrap();
+                // Child counts are thousands. Both Seattle and Miami have 90 in the last slice.
+                assert!((area_over_pi - 625. * count / 8400.).abs() < 0.05, "{row}");
+                if row == "Chicago,25-64,1500" {
+                    assert!((angle - 200.).abs() < 0.02);
+                }
+                degrees += angle;
+                slices += 1;
+            }
+            assert_eq!(slices, 3);
+            assert!((degrees - 360.).abs() < 0.02);
+        }
+        assert!(sectors.next().is_none());
+    }
+}

@@ -1009,6 +1009,7 @@ impl Analyzer<'_> {
         let mut width = None;
         let mut height = None;
         let mut size_column = None;
+        let mut area = false;
         let mut clip = GlyphClipIr::Rect;
         let mut padding = 2.0;
         let mut placement = GlyphPlacementIr::Position;
@@ -1021,15 +1022,36 @@ impl Analyzer<'_> {
             match key.as_str() {
                 "width" => width = self.glyph_number_arg(arg, "`width`"),
                 "height" => height = self.glyph_number_arg(arg, "`height`"),
-                "size" => match arg.value() {
+                "area" | "size" => match arg.value() {
                     Some(ValueExpr::Algebra(AlgebraExpr::Name(name)))
                         if name.qualifier().is_none() =>
                     {
-                        size_column = Some(self.resolve_column(&name, _host_table));
+                        if size_column.is_some() {
+                            self.diag(Diagnostic::error(
+                                codes::E2206,
+                                "choose one glyph size or area mapping",
+                                key_span,
+                            ));
+                        }
+                        area = key == "area";
+                        let c = self.resolve_column(&name, _host_table);
+                        if area
+                            && !matches!(
+                                c.dtype,
+                                DataType::Integer | DataType::Float | DataType::Unknown
+                            )
+                        {
+                            self.diag(Diagnostic::error(
+                                codes::E2206,
+                                "area requires a numeric host column",
+                                key_span,
+                            ));
+                        }
+                        size_column = Some(c);
                     }
                     Some(value) => self.diag(Diagnostic::error(
                         codes::E2206,
-                        "`size` expects a host-table column mapped through `Scale(size:)`",
+                        format!("`{key}` expects a host-table column"),
                         node_span(value.syntax()),
                     )),
                     None => {}
@@ -1111,11 +1133,12 @@ impl Analyzer<'_> {
         if (width.is_some() || height.is_some()) && size_column.is_some() {
             self.diag(Diagnostic::error(
                 codes::E2206,
-                "a glyph mark cannot combine `size` with `width` or `height`",
+                "a glyph mark cannot combine mapped size or area with fixed dimensions",
                 span,
             ));
         }
         let size = match size_column {
+            Some(column) if area => GlyphSizeIr::Area { column },
             Some(column) => GlyphSizeIr::Mapped {
                 column,
                 min: 12.0,
@@ -1151,7 +1174,18 @@ impl Analyzer<'_> {
                     }
                 }
                 GlyphItem::Scale(decl) => {
-                    if let Some(scale) = self.scale_decl(&decl, &child_table) {
+                    if let Some(scale) = self.scale_decl(
+                        &decl,
+                        if decl
+                            .args()
+                            .iter()
+                            .any(|a| a.key().as_deref() == Some("area"))
+                        {
+                            _host_table
+                        } else {
+                            &child_table
+                        },
+                    ) {
                         glyph_scales.push(scale);
                     }
                 }

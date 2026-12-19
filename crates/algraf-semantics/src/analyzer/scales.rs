@@ -395,7 +395,7 @@ impl Analyzer<'_> {
         let Some(target) = target else {
             self.diag(Diagnostic::error(
                 codes::E1204,
-                "`Scale` requires `axis`, `fill`, `stroke`, `size`, or `strokeWidth`",
+                "`Scale` requires `axis`, `fill`, `stroke`, `size`, `area`, or `strokeWidth`",
                 span,
             ));
             return None;
@@ -775,6 +775,17 @@ impl Analyzer<'_> {
             }
         }
 
+        if matches!(&target,ScaleTargetIr::Aesthetic{aesthetic,..} if aesthetic=="area") {
+            for [lo, hi] in [domain, range_numeric].into_iter().flatten() {
+                if lo.is_some_and(|v| v != 0.) || hi.is_some_and(|v| !v.is_finite() || v <= 0.) {
+                    self.diag(Diagnostic::error(
+                        codes::E2206,
+                        "area domain and radius range require zero origin and positive maximum",
+                        span,
+                    ));
+                }
+            }
+        }
         Some(ScaleIr {
             target,
             scale_type,

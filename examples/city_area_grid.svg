@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="340" viewBox="0 0 860 340" role="img" aria-label="Comparing the same cities in a grid">
+<title>Comparing the same cities in a grid</title>
+<desc>Disk area represents population. Each slice shows an age group.</desc>
+<rect class="algraf-background" x="0" y="0" width="860" height="340" fill="#ffffff" />
+<text class="algraf-title" x="10" y="24" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#222222">Comparing the same cities in a grid</text>
+<text class="algraf-subtitle" x="10" y="50" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Disk area represents population. Each slice shows an age group.</text>
+<rect class="algraf-plot-area" x="10" y="52" width="720" height="278" fill="#ffffff" />
+<defs>
+<clipPath id="algraf-clip-0"><rect x="0" y="27" width="746" height="313" /></clipPath>
+</defs>
+<g clip-path="url(#algraf-clip-0)">
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-1"><circle cx="100" cy="127.818" r="25" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-1)">
+      <g class="algraf-layer algraf-geom-bar">
+        <path d="M 100 102.818 A 25 25 0 0 1 123.272 136.952 L 100 127.818 Z" fill="#4E79A7" opacity="1" />
+        <path d="M 123.272 136.952 A 25 25 0 1 1 81.674 110.814 L 100 127.818 Z" fill="#F28E2B" opacity="1" />
+        <path d="M 81.674 110.814 A 25 25 0 0 1 100 102.818 L 100 127.818 Z" fill="#59A14F" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-2"><circle cx="280" cy="127.818" r="17.035" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-2)">
+      <g class="algraf-layer algraf-geom-bar">
+        <path d="M 280 110.784 A 17.035 17.035 0 0 1 294.752 136.335 L 280 127.818 Z" fill="#4E79A7" opacity="1" />
+        <path d="M 294.752 136.335 A 17.035 17.035 0 1 1 267.715 116.018 L 280 127.818 Z" fill="#F28E2B" opacity="1" />
+        <path d="M 267.715 116.018 A 17.035 17.035 0 0 1 280 110.784 L 280 127.818 Z" fill="#59A14F" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-3"><circle cx="460" cy="127.818" r="14.174" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-3)">
+      <g class="algraf-layer algraf-geom-bar">
+        <path d="M 460 113.645 A 14.174 14.174 0 0 1 473.014 133.432 L 460 127.818 Z" fill="#4E79A7" opacity="1" />
+        <path d="M 473.014 133.432 A 14.174 14.174 0 1 1 449.69 118.092 L 460 127.818 Z" fill="#F28E2B" opacity="1" />
+        <path d="M 449.69 118.092 A 14.174 14.174 0 0 1 460 113.645 L 460 127.818 Z" fill="#59A14F" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-4"><circle cx="640" cy="127.818" r="13.082" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-4)">
+      <g class="algraf-layer algraf-geom-bar">
+        <path d="M 640 114.736 A 13.082 13.082 0 0 1 651.446 134.152 L 640 127.818 Z" fill="#4E79A7" opacity="1" />
+        <path d="M 651.446 134.152 A 13.082 13.082 0 1 1 630.439 118.889 L 640 127.818 Z" fill="#F28E2B" opacity="1" />
+        <path d="M 630.439 118.889 A 13.082 13.082 0 0 1 640 114.736 L 640 127.818 Z" fill="#59A14F" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-5"><circle cx="100" cy="254.182" r="10.911" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-5)">
+      <g class="algraf-layer algraf-geom-bar">
+        <path d="M 100 243.271 A 10.911 10.911 0 0 1 110.501 257.143 L 100 254.182 Z" fill="#4E79A7" opacity="1" />
+        <path d="M 110.501 257.143 A 10.911 10.911 0 1 1 91.431 247.427 L 100 254.182 Z" fill="#F28E2B" opacity="1" />
+        <path d="M 91.431 247.427 A 10.911 10.911 0 0 1 100 243.271 L 100 254.182 Z" fill="#59A14F" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-6"><circle cx="280" cy="254.182" r="7.47" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-6)">
+      <g class="algraf-layer algraf-geom-bar">
+        <path d="M 280 246.712 A 7.47 7.47 0 0 1 287.469 254.338 L 280 254.182 Z" fill="#4E79A7" opacity="1" />
+        <path d="M 287.469 254.338 A 7.47 7.47 0 1 1 274.886 248.736 L 280 254.182 Z" fill="#F28E2B" opacity="1" />
+        <path d="M 274.886 248.736 A 7.47 7.47 0 0 1 280 246.712 L 280 254.182 Z" fill="#59A14F" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-7"><circle cx="460" cy="254.182" r="7.294" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-7)">
+      <g class="algraf-layer algraf-geom-bar">
+        <path d="M 460 246.888 A 7.294 7.294 0 0 1 467.293 254.262 L 460 254.182 Z" fill="#4E79A7" opacity="1" />
+        <path d="M 467.293 254.262 A 7.294 7.294 0 1 1 454.185 249.779 L 460 254.182 Z" fill="#F28E2B" opacity="1" />
+        <path d="M 454.185 249.779 A 7.294 7.294 0 0 1 460 246.888 L 460 254.182 Z" fill="#59A14F" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-8"><circle cx="640" cy="254.182" r="5.914" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-8)">
+      <g class="algraf-layer algraf-geom-bar">
+        <path d="M 640 248.268 A 5.914 5.914 0 0 1 645.91 254.379 L 640 254.182 Z" fill="#4E79A7" opacity="1" />
+        <path d="M 645.91 254.379 A 5.914 5.914 0 1 1 634.482 252.056 L 640 254.182 Z" fill="#F28E2B" opacity="1" />
+        <path d="M 634.482 252.056 A 5.914 5.914 0 0 1 640 248.268 L 640 254.182 Z" fill="#59A14F" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-layer algraf-geom-text">
+    <text x="100" y="170.818" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2937" opacity="1">New York</text>
+    <text x="280" y="170.818" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2937" opacity="1">Los Angeles</text>
+    <text x="460" y="170.818" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2937" opacity="1">Chicago</text>
+    <text x="640" y="170.818" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2937" opacity="1">Houston</text>
+    <text x="100" y="297.182" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2937" opacity="1">Phoenix</text>
+    <text x="280" y="297.182" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2937" opacity="1">Seattle</text>
+    <text x="460" y="297.182" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2937" opacity="1">Denver</text>
+    <text x="640" y="297.182" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" fill="#1f2937" opacity="1">Miami</text>
+  </g>
+</g>
+<g class="algraf-legends">
+  <text x="746" y="56" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Age group</text>
+  <rect x="746" y="64" width="12" height="12" fill="#4E79A7" />
+  <text x="764" y="74" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">under 25</text>
+  <rect x="746" y="82" width="12" height="12" fill="#F28E2B" />
+  <text x="764" y="92" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">25-64</text>
+  <rect x="746" y="100" width="12" height="12" fill="#59A14F" />
+  <text x="764" y="110" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">65+</text>
+  <text x="746" y="148" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Population</text>
+  <circle cx="771" cy="163.099" r="6.099" fill="#222222" />
+  <text x="804" y="167.099" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">0.5M</text>
+  <circle cx="771" cy="189.372" r="14.174" fill="#222222" />
+  <text x="804" y="193.372" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">2.7M</text>
+  <circle cx="771" cy="234.546" r="25" fill="#222222" />
+  <text x="804" y="238.546" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">8.4M</text>
+</g>
+</svg>

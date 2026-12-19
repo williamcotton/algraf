@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.8 (1.0 series in progress)
+Status: 1.0.9 (1.0 series in progress)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -6136,6 +6136,18 @@ pie(size: footfall, clip: "circle", padding: 1, at: "position")
   range once for the selected host rows. Explicit bounds override the
   corresponding inferred bounds. Missing sizes are skipped. A singleton
   domain maps to the midpoint. The key uses half the viewport diameter.
+- **`area`** accepts a numeric host column and excludes `size`, `width`
+  and `height` (E2206). An optional `Scale(area: population, domain: [0, M],
+  range: [0, R])` specifies a maximum input M and a maximum **radius** R
+  in screen pixels. Lower bounds MUST be zero or inferred, and upper
+  bounds MUST be positive (E2206). The inferred M is the largest finite
+  positive host value. R defaults to 24 px. Radius and legend swatches
+  MUST use R × sqrt(min(value / M, 1)). Values above M saturate.
+  Padding is outside the encoded disk. Zero and null emit no disk.
+  Negative or non-finite values are omitted with R0008. Without a positive
+  maximum no disk is painted. A full polar pie shares equal wedge areas
+  for equal counts when totals match host values in consistent units
+  and every host uses the same unsaturated mapping.
 - **`width`/`height`** give a fixed rectangular footprint and MUST NOT be
   combined with `size` (`E2206`). If only `width` is present, `height` defaults
   to the same value.
@@ -10707,7 +10719,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11457,6 +11469,8 @@ For temporal-position bars without an active interval, this help SHOULD point to
 
 `R0004 scale declaration could not be applied during rendering`
 
+`R0008 invalid area value or polar total`
+
 `R0007 incomplete endpoint or reversed interval omitted`
 
 `R0006 missing named or derived table dependency`
@@ -12143,6 +12157,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.6 | [V1_0_6_PLAN.md](V1_0_6_PLAN.md) | Partitions, traversal and missing data | Implemented |
 | 1.0.7 | [V1_0_7_PLAN.md](V1_0_7_PLAN.md) | Source mode, grouping and tagged blends | Implemented |
 | 1.0.8 | [V1_0_8_PLAN.md](V1_0_8_PLAN.md) | Intervals and directed connections | Implemented |
+| 1.0.9 | [V1_0_9_PLAN.md](V1_0_9_PLAN.md) | Glyph area and keyed placement | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

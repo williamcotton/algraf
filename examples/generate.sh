@@ -33,6 +33,8 @@ charts=(
     temperature_histograms
     city_histograms
     city_ranges
+    city_area_map
+    city_area_grid
     weekly_band
     weekly_facets
     tagged_temperatures

@@ -29,7 +29,7 @@ pub const THEME_NAMES: &[&str] = &[
 ];
 
 /// Scale aesthetic targets accepted in `Scale(...)` declarations.
-pub const SCALE_AESTHETIC_TARGETS: &[&str] = &["fill", "stroke", "size", "strokeWidth"];
+pub const SCALE_AESTHETIC_TARGETS: &[&str] = &["fill", "stroke", "size", "area", "strokeWidth"];
 
 /// Named scale types accepted by `Scale(type: ...)`.
 pub const SCALE_TYPE_NAMES: &[&str] = &["linear", "log10", "sqrt", "categorical", "temporal"];
@@ -554,6 +554,7 @@ const SCALE_DOC_ARGS: &[ArgDoc] = &[
         default: None,
         doc: "Stroke aesthetic target.",
     },
+    ArgDoc { name:"area",value:"column",default:None,doc:"Nonnegative glyph area. Scale range gives screen radii in pixels." },
     ArgDoc {
         name: "size",
         value: "column",
@@ -755,6 +756,12 @@ const GLYPH_DOC_ARGS: &[ArgDoc] = &[
 ];
 
 const GLYPH_CALL_DOC_ARGS: &[ArgDoc] = &[
+    ArgDoc {
+        name: "area",
+        value: "column",
+        default: None,
+        doc: "Nonnegative glyph area. Scale range gives screen radii in pixels.",
+    },
     ArgDoc {
         name: "size",
         value: "column",
