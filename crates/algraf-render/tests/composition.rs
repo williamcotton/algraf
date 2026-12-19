@@ -171,3 +171,69 @@ fn facets_are_placed_inside_each_host_before_coordinate_transforms() {
     let draw = draw_list(polar, HOST);
     assert_eq!(draw.interactions.plots.len(), 2);
 }
+
+#[test]
+fn glyph_diameters_and_legend_radii_use_the_same_scale() {
+    for domain in ["[0, 40]", "[0, null]"] {
+        let source=HIST.replace("Space(x * y)",&format!("Scale(size: v, domain: {domain}, range: [0, 40], breaks: [10, 40]) Space(x * y)"))
+            .replace("width: 60","size: v, padding: 0");
+        let draw = draw_list_with_tables(&source, HOST, &[("samples", SAMPLES)]);
+        let widths = draw
+            .interactions
+            .plots
+            .iter()
+            .filter(|p| p.id.contains(":i"))
+            .map(|p| p.plot_rect.width)
+            .collect::<Vec<_>>();
+        assert_eq!(widths, vec![10., 40.]);
+        let radii = draw
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                DrawOp::Circle {
+                    role: DrawRole::Legend,
+                    r,
+                    ..
+                } => Some(*r),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(radii, vec![5., 20.]);
+    }
+}
+
+#[test]
+fn ribbon_trains_both_limits_and_numeric_lines_use_the_gradient() {
+    let src = r#"Chart(data: "d.csv") { Space(x * lo) {
+        Ribbon(ymin: lo, ymax: hi)
+        Line(stroke: hi)
+    }}"#;
+    let draw = draw_list(src, "x,lo,hi\n1,1,100\n2,2,250\n3,1,190\n");
+    let colors = draw
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            DrawOp::Line {
+                role: DrawRole::Mark,
+                stroke,
+                ..
+            } => Some(stroke),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(colors.len(), 2);
+    assert_ne!(colors[0], colors[1]);
+    let band = draw
+        .ops
+        .iter()
+        .find_map(|op| match op {
+            DrawOp::Path {
+                role: DrawRole::Mark,
+                d,
+                ..
+            } => Some(d),
+            _ => None,
+        })
+        .unwrap();
+    assert!(!band.contains('-'), "{band}");
+}

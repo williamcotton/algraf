@@ -1,0 +1,11 @@
+Chart(data: "temperature_readings.csv", width: 820, height: 320,
+      title: "Daily lows and highs", subtitle: "The line follows the daily low. Color shows the high at the start of each segment.") {
+    Theme(name: "minimal")
+    Layout(facetColumns: 3)
+    Guide(axis: y, label: "Temperature (°F)")
+    Scale(stroke: high, label: "High (°F)")
+    Space((day * low) / city) {
+        Ribbon(ymin: low, ymax: high, fill: "#38888d", alpha: 0.18)
+        Line(stroke: high, strokeWidth: 3)
+    }
+}

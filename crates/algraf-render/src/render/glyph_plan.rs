@@ -231,8 +231,7 @@ pub(super) fn plan_glyph<'t>(
         ));
     }
 
-    let size_domain = mapped_size_domain(glyph, host_table, &host_row_list);
-    let size_range = mapped_size_pixel_range(glyph, &glyph.body_scales, &ir.scales);
+    let size = train_glyph_size(glyph, &ir.scales, host_table, &host_row_list);
     let mut instances = Vec::new();
     for (instance_index, host_row) in host_row_list.iter().copied().enumerate() {
         let child_rows = &matches[instance_index];
@@ -254,7 +253,7 @@ pub(super) fn plan_glyph<'t>(
             ));
             continue;
         };
-        let (width, height) = glyph_size(glyph, host_table, host_row, size_domain, size_range);
+        let (width, height) = glyph_size(glyph, host_table, host_row, size.as_ref());
         if width <= 0.0 || height <= 0.0 {
             continue;
         }
@@ -307,7 +306,7 @@ pub(super) fn plan_glyph<'t>(
         });
     }
 
-    let size_legend = build_size_legend(glyph, &ir.scales, host_table, child_table);
+    let size_legend = size.and_then(|s| s.legend());
 
     PlannedGlyph {
         clip: glyph.clip,
@@ -475,68 +474,57 @@ fn empty_glyph(glyph: &GlyphCallIr) -> PlannedGlyph<'_> {
     }
 }
 
-/// Build the size-legend swatch for a glyph call's `size:` aesthetic
-/// (spec §16.13). A glyph-body `Scale(size: col, range:, label:)` takes
-/// precedence over a same-column chart-scope `Scale(size:)` (spec §14.27).
-/// Returns `None` when the size is fixed. When no matching `Scale` exists the
-/// legend still fires using the glyph's default diameter range (matching the
-/// `Point(size:)` behavior with no chart-scope size scale).
-fn build_size_legend(
+struct GlyphMapping {
+    diameter: NumberSpec,
+    title: String,
+}
+
+impl GlyphMapping {
+    fn legend(&self) -> Option<Legend> {
+        let mut legend = self.diameter.legend(&self.title, LegendKind::Radius)?;
+        for size in &mut legend.sizes {
+            *size *= 0.5;
+        }
+        Some(legend)
+    }
+}
+
+fn size_scale<'a>(
     glyph: &GlyphCallIr,
-    chart_scales: &[ScaleIr],
-    host_table: &dyn Table,
-    child_table: &dyn Table,
-) -> Option<Legend> {
-    let GlyphSizeIr::Mapped {
-        column,
-        min: default_min,
-        max: default_max,
-    } = &glyph.size
-    else {
+    body: &'a [ScaleIr],
+    chart: &'a [ScaleIr],
+) -> Option<&'a ScaleIr> {
+    let GlyphSizeIr::Mapped { column, .. } = &glyph.size else {
         return None;
     };
-    let scale = glyph
-        .body_scales
-        .iter()
-        .chain(chart_scales.iter())
-        .find(|scale| match &scale.target {
-            ScaleTargetIr::Aesthetic {
-                aesthetic,
-                column: Some(scale_col),
-            } => aesthetic == "size" && scale_col.name == column.name,
-            _ => false,
-        });
-    // The glyph's `range:` (and the GlyphSizeIr defaults) declare viewport
-    // diameter (spec §14.27); `LegendKind::Radius` treats swatch magnitude as
-    // a radius (`guide/emit.rs` legend layout). Halve so swatches match the
-    // rendered pie radii.
-    let (range_lo, range_hi) = match scale.and_then(|s| s.range) {
-        Some([Some(lo), Some(hi)]) => (lo, hi),
-        _ => (*default_min, *default_max),
+    body.iter().chain(chart).find(|s|matches!(&s.target,ScaleTargetIr::Aesthetic{aesthetic,column:Some(c)} if aesthetic=="size" && column.name==c.name))
+}
+
+fn train_glyph_size(
+    glyph: &GlyphCallIr,
+    chart: &[ScaleIr],
+    host: &dyn Table,
+    rows: &[usize],
+) -> Option<GlyphMapping> {
+    let GlyphSizeIr::Mapped { column, min, max } = &glyph.size else {
+        return None;
     };
-    let range = (range_lo / 2.0, range_hi / 2.0);
-    // Data values for the size column live in either the host's table
-    // (chart-scope case where the column duplicates into the chart primary)
-    // or the glyph's `data:` child table (glyph-body case). Try both so the
-    // legend domain reflects the actual values either way.
-    let data_domain = numeric_domain(host_table, &column.name)
-        .or_else(|| numeric_domain(child_table, &column.name))
-        .unwrap_or((0.0, 1.0));
-    let domain = match scale.and_then(|s| s.domain) {
-        Some([lo, hi]) => (lo.unwrap_or(data_domain.0), hi.unwrap_or(data_domain.1)),
-        None => data_domain,
-    };
-    let title = scale
-        .and_then(|s| s.label.clone())
-        .unwrap_or_else(|| display_label(&column.name));
-    let spec = NumberSpec::Scaled {
-        col: column.name.clone(),
-        domain,
-        range,
-        breaks: scale.and_then(|s| s.breaks.clone()),
-        labels: scale.and_then(|s| s.break_labels.clone()),
-    };
-    spec.legend(&title, LegendKind::Radius)
+    let scale = size_scale(glyph, &glyph.body_scales, chart);
+    let observed = numeric_domain(&RowSubsetTable::new(host, rows), &column.name)?;
+    let [lo, hi] = scale.and_then(|s| s.domain).unwrap_or_default();
+    let [small, large] = scale.and_then(|s| s.range).unwrap_or_default();
+    Some(GlyphMapping {
+        diameter: NumberSpec::Scaled {
+            col: column.name.clone(),
+            domain: (lo.unwrap_or(observed.0), hi.unwrap_or(observed.1)),
+            range: (small.unwrap_or(*min), large.unwrap_or(*max)),
+            breaks: scale.and_then(|s| s.breaks.clone()),
+            labels: scale.and_then(|s| s.break_labels.clone()),
+        },
+        title: scale
+            .and_then(|s| s.label.clone())
+            .unwrap_or_else(|| display_label(&column.name)),
+    })
 }
 
 pub(super) fn glyph_anchor(
@@ -613,84 +601,19 @@ fn mark_center_anchor(
     Some(polar.point(theta, (r0 + r1) / 2.0))
 }
 
-pub(super) fn glyph_size(
+fn glyph_size(
     glyph: &GlyphCallIr,
     table: &dyn Table,
     row: usize,
-    mapped_domain: Option<(f64, f64)>,
-    pixel_range: Option<(f64, f64)>,
+    mapping: Option<&GlyphMapping>,
 ) -> (f64, f64) {
-    match &glyph.size {
-        GlyphSizeIr::Fixed { width, height } => (*width, *height),
-        GlyphSizeIr::Mapped { column, min, max } => {
-            let value = cell_f64(table, &column.name, row).unwrap_or(0.0);
-            let (lo, hi) = mapped_domain.unwrap_or((value, value));
-            let t = if (hi - lo).abs() <= f64::EPSILON {
-                0.5
-            } else {
-                ((value - lo) / (hi - lo)).clamp(0.0, 1.0)
-            };
-            let (out_min, out_max) = pixel_range.unwrap_or((*min, *max));
-            let size = out_min + (out_max - out_min) * t;
-            (size, size)
+    match glyph.size {
+        GlyphSizeIr::Fixed { width, height } => (width, height),
+        GlyphSizeIr::Mapped { .. } => {
+            let d = mapping.map_or(0., |m| m.diameter.at(table, row, 0.));
+            (d, d)
         }
     }
-}
-
-/// If a `Scale(size: column, range: [min, max])` matches the glyph's mapped
-/// column, use its `range:` as the glyph's pixel min/max. Glyph-body scales
-/// (spec §14.27) take precedence over chart-scope scales for the same
-/// aesthetic-column pair.
-pub(super) fn mapped_size_pixel_range(
-    glyph: &GlyphCallIr,
-    body_scales: &[ScaleIr],
-    chart_scales: &[ScaleIr],
-) -> Option<(f64, f64)> {
-    let GlyphSizeIr::Mapped { column, .. } = &glyph.size else {
-        return None;
-    };
-    body_scales
-        .iter()
-        .chain(chart_scales.iter())
-        .find_map(|scale| {
-            let ScaleTargetIr::Aesthetic {
-                aesthetic,
-                column: scale_col,
-            } = &scale.target
-            else {
-                return None;
-            };
-            if aesthetic != "size" {
-                return None;
-            }
-            match scale_col.as_ref() {
-                Some(c) if c.name == column.name => {}
-                _ => return None,
-            }
-            match scale.range {
-                Some([Some(lo), Some(hi)]) => Some((lo, hi)),
-                _ => None,
-            }
-        })
-}
-
-pub(super) fn mapped_size_domain(
-    glyph: &GlyphCallIr,
-    table: &dyn Table,
-    rows: &[usize],
-) -> Option<(f64, f64)> {
-    let GlyphSizeIr::Mapped { column, .. } = &glyph.size else {
-        return None;
-    };
-    let mut min = f64::INFINITY;
-    let mut max = f64::NEG_INFINITY;
-    for &row in rows {
-        if let Some(value) = cell_f64(table, &column.name, row) {
-            min = min.min(value);
-            max = max.max(value);
-        }
-    }
-    min.is_finite().then_some((min, max))
 }
 
 pub(super) fn glyph_plot(viewport: Rect, padding: f64) -> Rect {
@@ -872,6 +795,12 @@ mod tests {
     fn body_scale_takes_precedence_over_chart_scale_in_pixel_range() {
         let column = col_ref("weight", DataType::Float);
         let glyph = glyph_with_mapped_size(column.clone());
+        let mapped_size_pixel_range = |g: &GlyphCallIr, b: &[ScaleIr], c: &[ScaleIr]| {
+            let [Some(lo), Some(hi)] = size_scale(g, b, c)?.range? else {
+                return None;
+            };
+            Some((lo, hi))
+        };
         let body = vec![size_scale_for(&column, 10.0, 20.0)];
         let chart = vec![size_scale_for(&column, 100.0, 200.0)];
 

@@ -73,6 +73,23 @@ pub(super) fn render_polyline(
                     .resolve(table, points[0].row)
                     .unwrap_or_else(|| DEFAULT_STROKE.to_string())
             };
+            if matches!(&stroke, ColorSpec::Gradient { .. }) {
+                for (a, b) in points.iter().zip(points.iter().cycle().skip(1)).take(
+                    if sort && points.len() > 1 {
+                        points.len()
+                    } else {
+                        points.len() - 1
+                    },
+                ) {
+                    if let Some(color) = stroke.resolve(table, a.row) {
+                        let w = (width.at(table, a.row, theme.line_width)
+                            + width.at(table, b.row, theme.line_width))
+                            / 2.;
+                        sink.line(a.x, a.y, b.x, b.y, &color, w, true, Some(alpha), dash);
+                    }
+                }
+                continue;
+            }
             // A closed radar polygon for `Line`; `Path` stays open.
             sink.path_with_dash(
                 &point_path(&points, sort),
@@ -121,7 +138,7 @@ pub(super) fn render_polyline(
 
             match &width {
                 // Constant width: a single polyline path (compact output).
-                NumberSpec::Constant(width) => {
+                NumberSpec::Constant(width) if !matches!(&stroke, ColorSpec::Gradient { .. }) => {
                     let mut d = String::new();
                     for (i, (x, y, _)) in points.iter().enumerate() {
                         let cmd = if i == 0 { 'M' } else { 'L' };
@@ -142,7 +159,11 @@ pub(super) fn render_polyline(
                 }
                 // Mapped width + taper: a single filled polygon whose half-width
                 // at each vertex is the scaled strokeWidth (spec §14.x).
-                NumberSpec::Scaled { .. } if taper && points.len() >= 2 => {
+                NumberSpec::Scaled { .. }
+                    if taper
+                        && points.len() >= 2
+                        && !matches!(&stroke, ColorSpec::Gradient { .. }) =>
+                {
                     let pts: Vec<(f64, f64)> = points.iter().map(|(x, y, _)| (*x, *y)).collect();
                     let halves: Vec<f64> = points
                         .iter()
@@ -159,16 +180,18 @@ pub(super) fn render_polyline(
                 }
                 // Mapped width: one segment per adjacent pair, each with a width
                 // averaged from its endpoints' scaled values (spec §13.8).
-                NumberSpec::Scaled { .. } => {
+                _ => {
                     for pair in points.windows(2) {
                         let (x0, y0, r0) = pair[0];
                         let (x1, y1, r1) = pair[1];
                         let seg_width = (width.at(table, r0, theme.line_width)
                             + width.at(table, r1, theme.line_width))
                             / 2.0;
-                        let color = stroke
-                            .resolve(table, r0)
-                            .unwrap_or_else(|| group_color.clone());
+                        let color = match stroke.resolve(table, r0) {
+                            Some(color) => color,
+                            None if matches!(&stroke, ColorSpec::Gradient { .. }) => continue,
+                            None => group_color.clone(),
+                        };
                         sink.line(x0, y0, x1, y1, &color, seg_width, true, Some(alpha), dash);
                     }
                 }

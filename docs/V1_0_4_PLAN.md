@@ -1,6 +1,6 @@
 # Algraf 1.0 work plan 4 — Shared training and faithful legends
 
-Status: Planned. Sequencing guidance for the 1.0 target.
+Status: Implemented in v1.0.4.
 
 [Roadmap](V1_0_0_PLAN.md) · [Previous](V1_0_3_PLAN.md) · [Next](V1_0_5_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-v1-design-targets)
 
@@ -16,7 +16,7 @@ color for the same input.
 
 ## Must
 
-Status: Planned.
+Status: Implemented. Host size mappings supply both viewport and legend. Ribbon bounds train position domains and continuous strokes are drawn per segment.
 
 - Gather all relevant positions, including explicit legacy bounds, both
   endpoints, stack totals, bins and baselines, before fitting automatic
@@ -34,7 +34,7 @@ Status: Planned.
 
 ## Should
 
-Status: Proposed.
+Status: Deferred. Profiling repeat training across passes remains separate from correctness checks.
 
 Count repeated training work across layout passes. Preserve the shared
 domain while allowing the final viewport to change pixel ranges and ticks.

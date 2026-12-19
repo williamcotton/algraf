@@ -247,7 +247,7 @@ pub fn train_space_domains(
     for geometry in geometries {
         match geometry.kind {
             GeometryKind::Bar => train_bar(frame, table, geometry, scales, &mut hints),
-            GeometryKind::Rect => train_rect(table, geometry, &mut hints),
+            GeometryKind::Rect | GeometryKind::Ribbon => train_rect(table, geometry, &mut hints),
             GeometryKind::Violin => train_violin(frame, table, geometry, scales, &mut hints),
             // Area's baseline is a y-domain value: the polygon closes back to
             // it, so the trained y domain must reach the baseline or the
@@ -527,7 +527,9 @@ fn train_temporal_bar_position_domain(
 }
 
 fn train_rect(table: &dyn Table, geometry: &GeometryIr, hints: &mut SpaceDomainHints) {
-    hints.x.lock_bounds();
+    if geometry.kind == GeometryKind::Rect {
+        hints.x.lock_bounds();
+    }
     let use_interval_center_ticks = rect_uses_bin_boundaries(geometry);
     for row in 0..table.row_count() {
         if use_interval_center_ticks {

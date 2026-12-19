@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.3 (1.0 series in progress)
+Status: 1.0.4 (1.0 series in progress)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -4657,9 +4657,10 @@ dash string option
 
 An explicit `group` mapping selects the series. Otherwise a categorical
 or binned `stroke` mapping partitions rows. A constant or continuous stroke
-without `group` leaves one group. For a series whose continuous stroke
-varies, the baseline may draw one color while showing a gradient legend.
-This limitation is tracked in [plan 4](V1_0_4_PLAN.md).
+without `group` leaves one group. A continuous stroke MUST color each
+segment by its starting observation using the same scale as the legend.
+A segment with no valid starting color is omitted. A mapped width is
+averaged across the segment in this mode, including when taper is requested.
 
 Cartesian Line MUST sort valid runs by x within each group. Use `Path`
 for source-order traversal. Polar order is specified separately in §16.16.
@@ -4687,7 +4688,7 @@ Path(stroke: direction, strokeWidth: survivors, group: group)
 
 `Path` is identical to `Line` except it connects rows in **source order** and
 never sorts by x in Cartesian coordinates. It shares the grouping and
-continuous-stroke limitation of Line. It accepts `group:` (separate
+continuous-stroke behavior of Line. It accepts `group:` (separate
 sub-paths), `stroke:` and `strokeWidth:` (a numeric literal
 or a column mapping). `Path` reuses `Line`'s registry shape and group-splitting;
 the only difference is row ordering. `Line`'s automatic x-sort remains a
@@ -5467,10 +5468,8 @@ Ribbon MUST render closed SVG paths.
 
 Ribbon MUST skip rows with missing x, ymin, or ymax.
 
-**Known limitation.** The baseline trains the position domain from the
-frame without automatically extending it for both Ribbon properties.
-Include both endpoint columns in the y union (§8.5) to avoid drawing
-out of bounds. See [case C9](V1_0_0_PLAN.md#regression-matrix).
+Both Ribbon bounds MUST participate in automatic domain training.
+An explicit domain or view can still clip a band.
 
 ### 14.14 Area
 
@@ -6105,9 +6104,10 @@ pie(size: footfall, clip: "circle", padding: 1, at: "position")
 - **`size`** on a glyph maps a host column to a square viewport diameter
   in pixels. Use `width` for a fixed square. The default mapped diameter
   range is 12–48 pixels. A matching `Scale(size:)` can supply the range.
-  There is no `minSize` or `maxSize`. In the baseline, an explicit domain
-  can affect the legend while the viewport still uses observed host
-  extrema. See [case C6](V1_0_0_PLAN.md#regression-matrix).
+  There is no `minSize` or `maxSize`. The renderer MUST resolve the domain and
+  range once for the selected host rows. Explicit bounds override the
+  corresponding inferred bounds. Missing sizes are skipped. A singleton
+  domain maps to the midpoint. The key uses half the viewport diameter.
 - **`width`/`height`** give a fixed rectangular footprint and MUST NOT be
   combined with `size` (`E2206`). If only `width` is present, `height` defaults
   to the same value.
@@ -10680,7 +10680,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -12103,6 +12103,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.1 | [V1_0_1_PLAN.md](V1_0_1_PLAN.md) | Scoped statistics and source identity | Implemented |
 | 1.0.2 | [V1_0_2_PLAN.md](V1_0_2_PLAN.md) | Ordered layer expansion | Implemented |
 | 1.0.3 | [V1_0_3_PLAN.md](V1_0_3_PLAN.md) | Recursive panels and placement | Implemented |
+| 1.0.4 | [V1_0_4_PLAN.md](V1_0_4_PLAN.md) | Shared training and faithful legends | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

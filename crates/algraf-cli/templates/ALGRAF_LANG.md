@@ -769,6 +769,10 @@ A Space may interleave glyphs with high-level marks such as LineRange or PointRa
 
 A complete plane such as `(day * value) / team` can be faceted inside a glyph. Each panel keeps the matched rows for its key. Polar coordinates apply within each facet. Fixed and free scale policies apply before the transform.
 
+### Position and size scales
+
+Ribbon trains on both endpoints. A numeric stroke on Line or Path colors each segment by the start value. A glyph size scale maps the selected host values into diameters, including explicit domain bounds. Its legend uses the corresponding radii.
+
 ## Complete Geometry Property Reference
 
 Required properties are marked with `*`.

@@ -1103,6 +1103,26 @@ Chart(data: "city_ranges.csv", width: 700, height: 390,
 
 ![city_ranges](city_ranges.svg)
 
+## Daily ranges and numeric stroke
+
+Both limits of the band train the y axis. Each line segment takes its color from the starting day’s high.
+
+```algraf
+Chart(data: "temperature_readings.csv", width: 820, height: 320,
+      title: "Daily lows and highs", subtitle: "The line follows the daily low. Color shows the high at the start of each segment.") {
+    Theme(name: "minimal")
+    Layout(facetColumns: 3)
+    Guide(axis: y, label: "Temperature (°F)")
+    Scale(stroke: high, label: "High (°F)")
+    Space((day * low) / city) {
+        Ribbon(ymin: low, ymax: high, fill: "#38888d", alpha: 0.18)
+        Line(stroke: high, strokeWidth: 3)
+    }
+}
+```
+
+![weekly_band](weekly_band.svg)
+
 ## Polar facets
 
 The city key selects the observations in each panel before the polar transform maps weekdays to angles.
