@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::fmt::Write;
 
 use algraf_core::{codes, Diagnostic};
-use algraf_semantics::{GeometryIr, PropertyKey};
+use algraf_semantics::{ir::MissingIr, GeometryIr, PropertyKey};
 
 use crate::aes::{color_spec, number_setting, number_spec, ColorSpec, NumberSpec};
 use crate::helpers::{area_layout, bool_setting, number_setting_opt, string_setting, AreaLayout};
@@ -50,6 +50,17 @@ pub(super) fn render_polyline(
     let taper = bool_setting(geo, PropertyKey::Taper, false);
     let row_list = render_rows(table, rows);
 
+    let policy = geo.traversal.missing;
+    let mut grid = Vec::new();
+    if sort
+        && !space.is_polar()
+        && matches!(policy, MissingIr::Gap | MissingIr::Zero)
+        && geo.traversal.order.is_empty()
+    {
+        grid.extend(row_list.iter().filter_map(|&r| space.resolve_x(table, r)));
+        grid.sort_by(f64::total_cmp);
+        grid.dedup();
+    }
     // Group rows into series by `group` if present; otherwise preserve the
     // historical behavior of grouping by stroke category.
     let groups: Vec<(String, Vec<usize>)> = grouped_rows(geo, &stroke, table, row_list);
@@ -110,10 +121,43 @@ pub(super) fn render_polyline(
     for (cat, rows) in groups {
         let mut runs: Vec<Vec<(f64, f64, usize)>> = Vec::new();
         let mut current = Vec::new();
-        for &r in &rows {
-            if let (Some(x), Some(y)) = (space.resolve_x(table, r), space.resolve_y(table, r)) {
+        let mut cells = rows
+            .iter()
+            .map(|&r| {
+                (
+                    space.resolve_x(table, r).unwrap_or(f64::NAN),
+                    space.resolve_y(table, r),
+                    r,
+                )
+            })
+            .collect::<Vec<_>>();
+        if !grid.is_empty() {
+            cells.retain(|cell| cell.0.is_finite());
+            cells.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut aligned = Vec::with_capacity(grid.len());
+            let mut source = cells.into_iter().peekable();
+            for &x in &grid {
+                if source.peek().is_some_and(|c| c.0 == x) {
+                    while let Some(cell) = source.next_if(|c| c.0 == x) {
+                        aligned.push(cell);
+                    }
+                } else if let Some(&r) = rows.first() {
+                    aligned.push((x, None, r));
+                }
+            }
+            cells = aligned;
+        }
+        for (x, y, r) in cells {
+            let y = y.or_else(|| {
+                if policy == MissingIr::Zero {
+                    space.map_y(0.)
+                } else {
+                    None
+                }
+            });
+            if let Some(y) = y.filter(|_| x.is_finite()) {
                 current.push((x, y, r));
-            } else if !current.is_empty() {
+            } else if policy != MissingIr::Omit && !current.is_empty() {
                 runs.push(std::mem::take(&mut current));
             }
         }
@@ -122,7 +166,7 @@ pub(super) fn render_polyline(
         }
 
         for mut points in runs {
-            if sort {
+            if sort && geo.traversal.order.is_empty() {
                 points.sort_by(|a, b| a.0.total_cmp(&b.0));
             }
             if points.is_empty() {
@@ -399,14 +443,21 @@ pub(super) fn render_ribbon(
     let stroke_width = number_setting(geo, PropertyKey::StrokeWidth, 1.0);
     let alpha = number_setting(geo, PropertyKey::Alpha, 0.25);
     let row_list = render_rows(table, rows);
-    let groups = match (&fill, &stroke) {
-        (ColorSpec::Categorical { .. } | ColorSpec::Binned { .. }, _) => {
-            grouped_rows_by_color(&fill, table, row_list)
+    let groups = if geo.traversal.missing != MissingIr::Legacy {
+        grouped_rows(geo, &stroke, table, row_list)
+            .into_iter()
+            .map(|(_, r)| r)
+            .collect()
+    } else {
+        match (&fill, &stroke) {
+            (ColorSpec::Categorical { .. } | ColorSpec::Binned { .. }, _) => {
+                grouped_rows_by_color(&fill, table, row_list)
+            }
+            (_, ColorSpec::Categorical { .. } | ColorSpec::Binned { .. }) => {
+                grouped_rows_by_color(&stroke, table, row_list)
+            }
+            _ => vec![row_list],
         }
-        (_, ColorSpec::Categorical { .. } | ColorSpec::Binned { .. }) => {
-            grouped_rows_by_color(&stroke, table, row_list)
-        }
-        _ => vec![row_list],
     };
 
     for group_rows in groups {
@@ -500,7 +551,26 @@ pub(super) fn render_area(
         let Some(value_col) = space.y_axis().and_then(|axis| axis.data_column()) else {
             return;
         };
-        let x_positions = area_x_positions(space, table, &row_list, value_col);
+        let x_positions =
+            area_x_positions(space, table, &row_list, value_col, geo.traversal.missing);
+        let mut incomplete = std::collections::HashSet::new();
+        if geo.traversal.missing == MissingIr::Gap {
+            for group in &groups {
+                let present = area_group_values_by_x(space, table, group, value_col);
+                for (k, _) in &x_positions {
+                    if !present.contains_key(k) {
+                        incomplete.insert(k.clone());
+                    }
+                }
+                for &r in group {
+                    if cell_f64(table, value_col, r).is_none() {
+                        if let Some(x) = space.resolve_x(table, r) {
+                            incomplete.insert(area_x_key(x));
+                        }
+                    }
+                }
+            }
+        }
         if x_positions.len() < 2 {
             return;
         }
@@ -521,6 +591,11 @@ pub(super) fn render_area(
             }
             let mut points: Vec<(f64, f64, f64, usize)> = Vec::with_capacity(x_positions.len());
             for (key, x) in &x_positions {
+                if incomplete.contains(key) {
+                    emit_area_polygon(sink, table, &points, &fill, &stroke, stroke_width, alpha);
+                    points.clear();
+                    continue;
+                }
                 let mut value = group_values.get(key).copied().unwrap_or(0.0);
                 if layout == AreaLayout::Fill {
                     let total = if value >= 0.0 {
@@ -599,10 +674,11 @@ fn area_groups(
     table: &dyn algraf_data::Table,
     rows: Vec<usize>,
 ) -> Vec<Vec<usize>> {
-    if geo
-        .mappings
-        .iter()
-        .any(|mapping| mapping.aesthetic == PropertyKey::Group)
+    if geo.traversal.missing != MissingIr::Legacy
+        || geo
+            .mappings
+            .iter()
+            .any(|mapping| mapping.aesthetic == PropertyKey::Group)
     {
         return grouped_rows(geo, stroke, table, rows)
             .into_iter()
@@ -711,13 +787,14 @@ fn area_x_positions(
     table: &dyn algraf_data::Table,
     rows: &[usize],
     value_col: &str,
+    policy: MissingIr,
 ) -> Vec<(String, f64)> {
     let mut positions = Vec::new();
     for &row in rows {
         let Some(x) = space.resolve_x(table, row) else {
             continue;
         };
-        if cell_f64(table, value_col, row).is_some() {
+        if policy != MissingIr::Legacy || cell_f64(table, value_col, row).is_some() {
             positions.push((area_x_key(x), x));
         }
     }

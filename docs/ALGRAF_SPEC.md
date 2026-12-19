@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.5 (1.0 series in progress)
+Status: 1.0.6 (1.0 series in progress)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -5487,6 +5487,18 @@ Ribbon MUST skip rows with missing x, ymin, or ymax.
 Both Ribbon bounds MUST participate in automatic domain training.
 An explicit domain or view can still clip a band.
 
+#### Series traversal
+
+Legacy charts retain inferred color groups and existing missing-cell
+behavior. A structural traversal in the semantic IR MUST refine inherited
+keys with any explicit layer group, retain one null class per tuple, and
+preserve encounter order for ties. Glyph keys still exclude nulls.
+An observed x in another group of the same selected panel establishes a
+known cell for sorted Line and stacked Area. Numeric distance alone does
+not establish a missing observation. A gap breaks the whole stack at
+incomplete positions. Zero contributes zero and omission joins valid
+neighbors. A present zero is always data.
+
 ### 14.14 Area
 
 Syntax:
@@ -7983,11 +7995,10 @@ order, and panels are assigned row-major. Empty row/column combinations MUST
 still reserve plot rectangles and strips. When either `facetRows` or `facetCols`
 is omitted, that dimension has one implicit level.
 
-**Known limitation.** When a chart grid and a plane facet both select
-columns, the current grid path can replace the space facet without a
-diagnostic. Avoid competing membership declarations. A physical wrap count
-uses `facetColumns`, while `facetCols` names a field. See
-[case C8](V1_0_0_PLAN.md#regression-matrix).
+A plane facet and a grid MUST select the same membership when both
+are given. A conflicting key emits `E1307` at the grid key with the
+space key as a related span. Use `facetColumns` to change wrap count
+without selecting another key. Matching declarations use the grid once.
 
 `Layout(facetScales: mode)` controls per-facet position-scale training. The
 accepted string modes are `"fixed"` (default), `"free-x"`/`"free_x"`,
@@ -10696,7 +10707,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11261,6 +11272,8 @@ targeted algebra, space, and scale diagnostics)
 `E1305 blend operator must be parenthesized`
 
 `E1306 3D Cartesian spaces are unsupported; use nesting for facets`
+
+`E1307 grid and space select conflicting facet keys`
 
 `E1401 statistic failed` (reserved for execution-time stat failures)
 
@@ -12121,6 +12134,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.3 | [V1_0_3_PLAN.md](V1_0_3_PLAN.md) | Recursive panels and placement | Implemented |
 | 1.0.4 | [V1_0_4_PLAN.md](V1_0_4_PLAN.md) | Shared training and faithful legends | Implemented |
 | 1.0.5 | [V1_0_5_PLAN.md](V1_0_5_PLAN.md) | Typed spatial expressions and frames | Implemented |
+| 1.0.6 | [V1_0_6_PLAN.md](V1_0_6_PLAN.md) | Partitions, traversal and missing data | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

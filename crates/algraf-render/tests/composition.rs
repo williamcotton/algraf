@@ -237,3 +237,57 @@ fn ribbon_trains_both_limits_and_numeric_lines_use_the_gradient() {
         .unwrap();
     assert!(!band.contains('-'), "{band}");
 }
+
+#[test]
+fn missing_cells_are_distinct_from_observed_zeros() {
+    use algraf_data::Table;
+    use algraf_semantics::ir::{MissingIr, SpaceLayerIr};
+    let count = |mark: &str, extra: &str, policy: MissingIr| {
+        let frame = algraf_data::read_csv_str(&format!(
+            "day,y,g\n1,4,A\n2,4,A\n3,4,A\n1,3,B\n3,3,B\n{extra}"
+        ))
+        .unwrap()
+        .frame;
+        let mut ir = algraf_semantics::analyze_source(
+            &format!("Chart(data: \"d.csv\") {{ Space(day * y) {{ {mark} }} }}"),
+            frame.schema(),
+        )
+        .ir
+        .unwrap();
+        let space = &mut ir.spaces[0];
+        space.geometries[0].traversal.missing = policy;
+        space.layers[0] = SpaceLayerIr::Geometry(space.geometries[0].clone());
+        algraf_render::render_draw_list(&ir, &frame, &algraf_render::Theme::minimal(), None)
+            .unwrap()
+            .draw_list
+            .ops
+            .iter()
+            .filter(|op| {
+                matches!(
+                    op,
+                    DrawOp::Path {
+                        role: DrawRole::Mark,
+                        ..
+                    }
+                )
+            })
+            .count()
+    };
+    for missing in ["", "2,,B\n"] {
+        assert_eq!(count("Line(group: g)", missing, MissingIr::Gap), 3);
+        assert_eq!(count("Line(group: g)", missing, MissingIr::Omit), 2);
+        assert_eq!(
+            count("Area(group: g, layout: \"stack\")", missing, MissingIr::Gap),
+            0
+        );
+        assert_eq!(
+            count(
+                "Area(group: g, layout: \"stack\")",
+                missing,
+                MissingIr::Zero
+            ),
+            2
+        );
+    }
+    assert_eq!(count("Line(group: g)", "2,0,B\n", MissingIr::Gap), 2);
+}

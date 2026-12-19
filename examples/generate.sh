@@ -34,6 +34,7 @@ charts=(
     city_histograms
     city_ranges
     weekly_band
+    weekly_facets
     polar_week
     facet
     connected_scatter

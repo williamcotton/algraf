@@ -131,6 +131,7 @@ impl Analyzer<'_> {
         self.check_text_time_format(def, &mappings, &mut settings);
 
         Some(GeometryIr {
+            traversal: TraversalIr::default(),
             kind: def.kind,
             mappings,
             settings,

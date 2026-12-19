@@ -1,6 +1,6 @@
 # Algraf 1.0 work plan 6 — Partitions, traversal and missing data
 
-Status: Planned. Sequencing guidance for the 1.0 target.
+Status: Implemented in v1.0.6.
 
 [Roadmap](V1_0_0_PLAN.md) · [Previous](V1_0_5_PLAN.md) · [Next](V1_0_7_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-v1-design-targets)
 
@@ -16,7 +16,7 @@ the analytical claim, independent of how the result is styled.
 
 ## Must
 
-Status: Planned.
+Status: Implemented. TraversalIr differentiates compatibility behavior from typed grouping, stable ordering and gap, omit or zero policies. Grid conflicts carry both spans.
 
 - Preserve explicit groups and distinguish shared-frame grouping from
   separate panels. Translate legacy grid declarations exactly once. Reject
@@ -37,7 +37,7 @@ Status: Planned.
 
 ## Should
 
-Status: Proposed.
+Status: Implemented. E1307 points to both declarations and suggests facetColumns for wrap count.
 
 Add an explanation to diagnostics for competing grid and space keys,
 including the physical wrap count option. Keep first-appearance category

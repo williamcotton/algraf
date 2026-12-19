@@ -1479,6 +1479,7 @@ pub struct ColumnRef {
 /// A geometry layer (spec §13.6).
 #[derive(Debug, Clone, PartialEq)]
 pub struct GeometryIr {
+    pub traversal: TraversalIr,
     pub kind: GeometryKind,
     pub mappings: Vec<AestheticMapping>,
     pub settings: Vec<GeometrySetting>,
@@ -1925,4 +1926,20 @@ pub enum SettingValue {
     Bool(bool),
     Null,
     NumberArray(Vec<f64>),
+}
+
+/// Source selection, series identity and traversal are independent of paint.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TraversalIr {
+    pub groups: Vec<ColumnRef>,
+    pub order: Vec<ColumnRef>,
+    pub missing: MissingIr,
+}
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum MissingIr {
+    #[default]
+    Legacy,
+    Gap,
+    Omit,
+    Zero,
 }

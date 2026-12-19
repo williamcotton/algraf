@@ -1123,6 +1123,25 @@ Chart(data: "temperature_readings.csv", width: 820, height: 320,
 
 ![weekly_band](weekly_band.svg)
 
+## Matching facet keys
+
+The grid arranges the existing city panels in one row. To wrap the same panels onto two rows, use `Layout(facetColumns: 2)`.
+
+```algraf
+Chart(data: "temperature_readings.csv", width: 760, height: 300,
+      title: "Noon temperatures, Monday to Friday") {
+    Theme(name: "minimal")
+    Layout(facetCols: city)
+    Guide(axis: y, label: "Temperature (°F)")
+    Space((day * noon) / city) {
+        Line(stroke: "#356997", strokeWidth: 2)
+        Point(fill: "#356997", size: 4)
+    }
+}
+```
+
+![weekly_facets](weekly_facets.svg)
+
 ## Polar facets
 
 The city key selects the observations in each panel before the polar transform maps weekdays to angles.

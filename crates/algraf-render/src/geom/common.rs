@@ -75,6 +75,9 @@ pub(super) fn grouped_rows(
     table: &dyn Table,
     rows: Vec<usize>,
 ) -> Vec<(String, Vec<usize>)> {
+    if geo.traversal.missing != algraf_semantics::ir::MissingIr::Legacy {
+        return partitions(geo, table, rows);
+    }
     if let Some(mapping) = geo
         .mappings
         .iter()
@@ -515,4 +518,79 @@ pub(super) fn render_rows(table: &dyn Table, rows: Option<&[usize]>) -> Vec<usiz
 /// backend's conditional `opacity` attribute).
 pub(super) fn opacity_when_translucent(alpha: f64) -> Option<f64> {
     (alpha < 1.0).then_some(alpha)
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum Key<'a> {
+    Missing,
+    Bool(bool),
+    Integer(i64),
+    Number(u64),
+    Time(i64),
+    Text(&'a str),
+}
+
+fn key<'a>(table: &'a dyn Table, col: &str, row: usize) -> Key<'a> {
+    use algraf_data::DataValueRef as V;
+    match table.value(col, row) {
+        Some(V::Bool(v)) => Key::Bool(v),
+        Some(V::Int(v)) => Key::Integer(v),
+        Some(V::Float(v)) if v.is_finite() => {
+            // The sign bit partitions positive and negative values. Flip
+            // negative bit patterns to sort them in numeric order.
+            let bits = if v == 0. { 0 } else { v.to_bits() };
+            Key::Number(if bits >> 63 == 1 {
+                !bits
+            } else {
+                bits ^ (1 << 63)
+            })
+        }
+        Some(V::Temporal(v)) => Key::Time(v.instant.and_utc().timestamp_micros()),
+        Some(V::String(v)) => Key::Text(v),
+        _ => Key::Missing,
+    }
+}
+
+pub(crate) fn partitions(
+    geo: &GeometryIr,
+    table: &dyn Table,
+    rows: Vec<usize>,
+) -> Vec<(String, Vec<usize>)> {
+    let keys = geo
+        .traversal
+        .groups
+        .iter()
+        .chain(
+            geo.mappings
+                .iter()
+                .filter(|m| m.aesthetic == PropertyKey::Group)
+                .map(|m| &m.column),
+        )
+        .collect::<Vec<_>>();
+    let mut lookup = std::collections::HashMap::new();
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    for row in rows {
+        let tuple = keys
+            .iter()
+            .map(|c| key(table, &c.name, row))
+            .collect::<Vec<_>>();
+        let slot = *lookup.entry(tuple).or_insert_with(|| {
+            let index = groups.len();
+            groups.push((index.to_string(), Vec::new()));
+            index
+        });
+        groups[slot].1.push(row);
+    }
+    for (_, rows) in &mut groups {
+        if !geo.traversal.order.is_empty() {
+            rows.sort_by_cached_key(|r| {
+                geo.traversal
+                    .order
+                    .iter()
+                    .map(|c| key(table, &c.name, *r))
+                    .collect::<Vec<_>>()
+            });
+        }
+    }
+    groups
 }

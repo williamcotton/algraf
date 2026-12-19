@@ -1,0 +1,10 @@
+Chart(data: "temperature_readings.csv", width: 760, height: 300,
+      title: "Noon temperatures, Monday to Friday") {
+    Theme(name: "minimal")
+    Layout(facetCols: city)
+    Guide(axis: y, label: "Temperature (°F)")
+    Space((day * noon) / city) {
+        Line(stroke: "#356997", strokeWidth: 2)
+        Point(fill: "#356997", size: 4)
+    }
+}

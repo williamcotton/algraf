@@ -245,6 +245,9 @@ pub fn train_space_domains(
 ) -> SpaceDomainHints {
     let mut hints = SpaceDomainHints::default();
     for geometry in geometries {
+        if geometry.traversal.missing == algraf_semantics::ir::MissingIr::Zero {
+            hints.y.include_zero();
+        }
         match geometry.kind {
             GeometryKind::Bar => train_bar(frame, table, geometry, scales, &mut hints),
             GeometryKind::Rect | GeometryKind::Ribbon => train_rect(table, geometry, &mut hints),

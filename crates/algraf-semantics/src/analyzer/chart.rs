@@ -131,6 +131,22 @@ impl Analyzer<'_> {
             }
         }
 
+        if let Some(grid) = &layout.facet_grid {
+            for space in &spaces {
+                let Some((_, key)) = space.frame.facet() else {
+                    continue;
+                };
+                for other in grid.rows.iter().chain(grid.columns.iter()) {
+                    if key.name != other.name {
+                        self.diag(Diagnostic::error(codes::E1307,
+                            format!("grid key `{}` conflicts with space facet `{}`",other.name,key.name),other.span)
+                            .with_related(key.span,"space membership selected here")
+                            .with_help("use Layout(facetColumns: 3) to change wrapping without changing the facet key"));
+                    }
+                }
+            }
+        }
+
         Some(ChartIr {
             data_source,
             tables,

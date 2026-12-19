@@ -4313,3 +4313,22 @@ fn every_association_keeps_order_duplicates_spans_and_target_checks() {
         "E1101"
     ));
 }
+
+#[test]
+fn conflicting_facets_show_both_declarations() {
+    let src = r#"Chart(data: "d.csv") {
+        Layout(facetCols: species)
+        Space((x * y) / quarter) { Point() }
+    }"#;
+    let result = analyze_source(src, &schema());
+    let error = result
+        .diagnostics
+        .iter()
+        .find(|d| d.code == "E1307")
+        .unwrap();
+    assert_eq!(&src[error.span.start..error.span.end], "species");
+    assert_eq!(error.related.len(), 1);
+    for layout in ["facetCols: quarter", "facetColumns: 1", "facetColumns: 3"] {
+        assert!(!has(&src.replace("facetCols: species", layout), "E1307"));
+    }
+}

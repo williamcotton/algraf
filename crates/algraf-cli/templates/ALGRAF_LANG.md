@@ -773,6 +773,10 @@ A complete plane such as `(day * value) / team` can be faceted inside a glyph. E
 
 Ribbon trains on both endpoints. A numeric stroke on Line or Path colors each segment by the start value. A glyph size scale maps the selected host values into diameters, including explicit domain bounds. Its legend uses the corresponding radii.
 
+### Facet membership
+
+Use `Layout(facetColumns: 3)` to wrap an existing facet. A grid key that conflicts with the space facet reports E1307 at both declarations.
+
 ## Complete Geometry Property Reference
 
 Required properties are marked with `*`.

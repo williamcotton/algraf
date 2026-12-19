@@ -166,6 +166,7 @@ impl Analyzer<'_> {
             histogram,
         );
         let rect = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Rect,
             mappings,
             settings,
@@ -284,6 +285,7 @@ impl Analyzer<'_> {
             scales.clone(),
         );
         let point = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Point,
             mappings: passthrough_mappings(geometry, POINT_RANGE_POINT_MAPPINGS),
             settings: passthrough_settings(geometry, POINT_RANGE_POINT_SETTINGS),
@@ -369,6 +371,7 @@ impl Analyzer<'_> {
         let ymin = synthetic_column("ymin", ymin_dtype, geometry.span);
         let ymax = synthetic_column("ymax", ymax_dtype, geometry.span);
         let rect = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Rect,
             mappings: vec![
                 mapping(PropertyKey::Xmin, "xmin", xmin_dtype, geometry.span),
@@ -397,6 +400,7 @@ impl Analyzer<'_> {
         );
 
         let segment = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Segment,
             mappings: segment_endpoint_mappings(geometry.span, middle_x_dtype, middle_y_dtype)
                 .into_iter()
@@ -460,6 +464,7 @@ impl Analyzer<'_> {
             geometry.span,
         );
         let segment = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Segment,
             mappings: segment_endpoint_mappings(geometry.span, x_dtype, y_dtype)
                 .into_iter()
@@ -655,6 +660,7 @@ impl Analyzer<'_> {
         });
         settings.extend(passthrough_settings(histogram, GROUPED_RECT_SETTINGS));
         let rect = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Rect,
             mappings,
             settings,
@@ -731,6 +737,7 @@ impl Analyzer<'_> {
         // Pass through stroke/strokeWidth/alpha; `fill` is a mapping here.
         settings.extend(passthrough_settings(histogram, GROUPED_RECT_SETTINGS));
         let rect = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Rect,
             mappings,
             settings,
@@ -789,6 +796,7 @@ impl Analyzer<'_> {
         let bin_center = synthetic_column("bin_center", boundary_dtype, freq_poly.span);
         let count = synthetic_column("count", DataType::Integer, freq_poly.span);
         let line = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Line,
             mappings: Vec::new(),
             settings: line_settings_from(freq_poly),
@@ -897,6 +905,7 @@ impl Analyzer<'_> {
             });
         }
         let rect = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Rect,
             mappings,
             settings: bin2d_rect_settings(bin2d),
@@ -975,6 +984,7 @@ impl Analyzer<'_> {
         let density_x = synthetic_column("density_x", DataType::Float, density.span);
         let density_y = synthetic_column("density", DataType::Float, density.span);
         let area = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Area,
             mappings: Vec::new(),
             settings: density_area_settings(density),
@@ -1034,6 +1044,7 @@ impl Analyzer<'_> {
             span,
         }];
         let area = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Area,
             mappings,
             settings: density_area_settings(density),
@@ -1233,6 +1244,7 @@ impl Analyzer<'_> {
             .collect();
 
         let bar_ir = GeometryIr {
+            traversal: TraversalIr::default(),
             kind: GeometryKind::Bar,
             mappings,
             settings,
