@@ -1,6 +1,6 @@
 # Algraf 1.0 work plan 5 — Typed spatial expressions and frames
 
-Status: Planned. Sequencing guidance for the 1.0 target.
+Status: Implemented in v1.0.5.
 
 [Roadmap](V1_0_0_PLAN.md) · [Previous](V1_0_4_PLAN.md) · [Next](V1_0_6_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-v1-design-targets)
 
@@ -16,7 +16,7 @@ or faceting. Establish the types before extending the grammar.
 
 ## Must
 
-Status: Planned.
+Status: Implemented. The semantic frame exposes ordered axes, panel membership and domain roles. PositionIr retains typed choices, extents and connections. GeometryKind::consumer is exhaustive.
 
 - Lower the existing AST into typed positions, domains, ordered axes,
   observations, partitions, placement edges and coordinate transforms.
@@ -37,7 +37,7 @@ Status: Planned.
 
 ## Should
 
-Status: Proposed.
+Status: Implemented. Legacy FrameIr stays public as the adapter for existing kernels. Choice enumeration is bounded and tested independently of rendering.
 
 Keep both paths available in tests long enough to compare canonical
 observations and ordering. Prefer compact choice trees over eager

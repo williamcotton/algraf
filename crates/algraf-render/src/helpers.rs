@@ -81,11 +81,7 @@ pub(crate) fn frame_axis(frame: &FrameIr, axis: AxisSelectorIr) -> Option<&Frame
 }
 
 pub(crate) fn frame_axis_index(frame: &FrameIr, index: usize) -> Option<&FrameIr> {
-    match frame {
-        FrameIr::Cartesian(axes) => axes.get(index),
-        _ if index == 0 => Some(frame),
-        _ => None,
-    }
+    frame.physical_axes().get(index)
 }
 
 pub(crate) fn vector_column(frame: &FrameIr) -> Option<&ColumnRef> {

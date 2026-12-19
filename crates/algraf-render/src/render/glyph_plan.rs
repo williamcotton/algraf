@@ -361,9 +361,11 @@ fn plan_child_panels<'t>(
     let space_guides = ir.guides.with_overrides(&space.guides);
     let space_scales = merged_scales(&ir.scales, &space.scales);
     use super::panel_space::PanelRequest;
-    use super::panels::{facet_categories, facet_frame, facet_rows, facet_training};
-    let (frame, facet) =
-        facet_frame(&space.frame).map_or((&space.frame, None), |(plane, col)| (plane, Some(col)));
+    use super::panels::{facet_categories, facet_rows, facet_training};
+    let (frame, facet) = space
+        .frame
+        .facet()
+        .map_or((&space.frame, None), |(plane, col)| (plane, Some(col)));
     let fixed = train_space_domains(frame, &training, &space.geometries, &space_scales);
     validate_scale_configs(frame, &training, &space_scales, space.span, diagnostics);
     let categories = facet.map_or_else(

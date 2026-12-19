@@ -1,9 +1,8 @@
 use algraf_core::{codes, Diagnostic};
 use algraf_data::Table;
 use algraf_semantics::{
-    AxisSelectorIr, ChartIr, ColumnRef, CoordsIr, FacetGridIr, FacetLabelModeIr, FacetScaleModeIr,
-    FrameIr, GeometryIr, GeometryKind, GuideIr, PropertyKey, ScaleIr, ScaleTargetIr, SpaceIr,
-    SpaceLayerIr,
+    AxisSelectorIr, ChartIr, CoordsIr, FacetGridIr, FacetLabelModeIr, FacetScaleModeIr, FrameIr,
+    GeometryIr, GeometryKind, GuideIr, PropertyKey, ScaleIr, ScaleTargetIr, SpaceIr, SpaceLayerIr,
 };
 
 use crate::aes::{color_spec, number_setting, number_spec, ColorSpec, NumberSpec};
@@ -321,7 +320,7 @@ pub(super) fn build_render_plan<'t>(
                 }
                 continue;
             }
-            if let Some((plane, facet_col)) = facet_frame(&space.frame) {
+            if let Some((plane, facet_col)) = space.frame.facet() {
                 let domain_hints =
                     train_space_domains(plane, table, &space.geometries, &space_scales);
                 for (index, category) in facet_categories(table, &facet_col.name).iter().enumerate()
@@ -1036,10 +1035,10 @@ pub(super) fn facet_training<'a>(
 }
 
 fn facet_grid_plane(frame: &FrameIr) -> Option<&FrameIr> {
-    if let Some((plane, _)) = facet_frame(frame) {
+    if let Some((plane, _)) = frame.facet() {
         return Some(plane);
     }
-    matches!(frame, FrameIr::Cartesian(axes) if axes.len() == 2).then_some(frame)
+    (frame.physical_axes().len() == 2).then_some(frame)
 }
 
 fn facet_grid_categories(table: &dyn Table, grid: &FacetGridIr) -> (Vec<String>, Vec<String>) {
@@ -1164,7 +1163,7 @@ fn x_label_bottom_extra(
     for space in &ir.spaces {
         let table = active_table(&space.data, primary, derived);
         let space_scales = merged_scales(&ir.scales, &space.scales);
-        let frame = match facet_frame(&space.frame) {
+        let frame = match space.frame.facet() {
             Some((plane, _)) => plane,
             None => &space.frame,
         };
@@ -1227,7 +1226,7 @@ fn y_label_left_extra(
     for space in &ir.spaces {
         let table = active_table(&space.data, primary, derived);
         let space_scales = merged_scales(&ir.scales, &space.scales);
-        let frame = match facet_frame(&space.frame) {
+        let frame = match space.frame.facet() {
             Some((plane, _)) => plane,
             None => &space.frame,
         };
@@ -1312,24 +1311,11 @@ fn facet_panel_count(
     ir.spaces
         .iter()
         .filter_map(|space| {
-            let (_, facet_col) = facet_frame(&space.frame)?;
+            let (_, facet_col) = space.frame.facet()?;
             let table = active_table(&space.data, primary, derived);
             Some(facet_categories(table, &facet_col.name).len())
         })
         .max()
-}
-
-pub(super) fn facet_frame(frame: &FrameIr) -> Option<(&FrameIr, &ColumnRef)> {
-    let FrameIr::Nested { outer, inner } = frame else {
-        return None;
-    };
-    if !matches!(outer.as_ref(), FrameIr::Cartesian(axes) if axes.len() == 2) {
-        return None;
-    }
-    match inner.as_ref() {
-        FrameIr::Vector(column) => Some((outer.as_ref(), column)),
-        _ => None,
-    }
 }
 
 /// The unioned numeric/temporal extent of one axis across all non-faceted
@@ -1391,7 +1377,7 @@ fn shared_axis_extent(
     for space in &ir.spaces {
         // Faceted spaces lay out in their own panels, so they do not share an
         // axis with the main overlaid spaces.
-        if facet_frame(&space.frame).is_some()
+        if space.frame.facet().is_some()
             || matches!(space.coords, CoordsIr::Polar { .. })
             || is_spatial_space(space)
         {

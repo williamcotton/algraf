@@ -1653,7 +1653,7 @@ impl Analyzer<'_> {
     }
 
     fn check_facet_variable(&mut self, frame: &FrameIr) {
-        if let Some(panel) = facet_panel_column(frame) {
+        if let Some((_, panel)) = frame.facet() {
             if panel.dtype != DataType::Unknown && !panel.dtype.is_categorical() {
                 self.diag(
                     Diagnostic::error(
@@ -1837,19 +1837,6 @@ pub(super) fn contains_nested(frame: &FrameIr) -> bool {
             members.iter().any(contains_nested)
         }
         FrameIr::Vector(_) | FrameIr::Invalid => false,
-    }
-}
-
-fn facet_panel_column(frame: &FrameIr) -> Option<&ColumnRef> {
-    let FrameIr::Nested { outer, inner } = frame else {
-        return None;
-    };
-    if !matches!(outer.as_ref(), FrameIr::Cartesian(axes) if axes.len() == 2) {
-        return None;
-    }
-    match inner.as_ref() {
-        FrameIr::Vector(column) => Some(column),
-        _ => None,
     }
 }
 

@@ -8,6 +8,7 @@
 pub mod analyzer;
 pub mod ir;
 pub mod planning;
+pub mod position;
 pub mod registry;
 
 pub use analyzer::{

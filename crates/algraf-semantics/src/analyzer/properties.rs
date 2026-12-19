@@ -985,11 +985,7 @@ impl Analyzer<'_> {
 }
 
 fn frame_axis_index(frame: &FrameIr, index: usize) -> Option<&FrameIr> {
-    match frame {
-        FrameIr::Cartesian(axes) => axes.get(index),
-        _ if index == 0 => Some(frame),
-        _ => None,
-    }
+    frame.physical_axes().get(index)
 }
 
 fn vector_column(frame: &FrameIr) -> Option<&ColumnRef> {

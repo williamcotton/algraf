@@ -1003,65 +1003,54 @@ fn build_axis(
     config: &AxisScaleConfig,
 ) -> Option<AxisScale> {
     let range = config.apply_range(range);
-    match frame {
-        FrameIr::Vector(col) => Some(build_vector_axis(col, table, range, hints, config)),
-        FrameIr::Nested { outer, inner } => {
-            if let (FrameIr::Vector(o), FrameIr::Vector(i)) = (outer.as_ref(), inner.as_ref()) {
-                if config.scale_type != Some(ScaleTypeIr::Categorical)
-                    && (o.dtype == DataType::Temporal
-                        || config.scale_type == Some(ScaleTypeIr::Temporal))
-                {
-                    let scale = temporal_axis_scale(o, table, range, hints, config);
-                    return Some(AxisScale::TemporalNestedBand {
-                        outer_col: o.name.clone(),
-                        inner_col: i.name.clone(),
-                        scale,
-                        inner_categories: categorical_domain(table, &i.name),
-                        pad_inner: hints
-                            .and_then(AxisDomainHints::band_pad_inner)
-                            .unwrap_or(DEFAULT_NESTED_BAND_PAD_INNER),
-                    });
-                }
-                let outer_cats = ordered_categorical_domain(table, &o.name, config);
-                let inner_cats = categorical_domain(table, &i.name);
-                let mut outer_band = BandScale::new(outer_cats, range);
-                outer_band.temporal_values =
-                    temporal_category_values(table, &o.name, &outer_band.categories);
-                if let Some(hints) = hints {
-                    if let Some(pad) = hints.band_pad_inner() {
-                        outer_band.pad_inner = pad;
-                    }
-                    if let Some(pad) = hints.band_pad_outer() {
-                        outer_band.pad_outer = pad;
-                    }
-                }
-                let mut nested = NestedBandScale::new(outer_band, inner_cats);
-                if let Some(hints) = hints {
-                    if let Some(pad) = hints.band_pad_inner() {
-                        nested.pad_inner = pad;
-                    }
-                }
-                if let Some(expansion) = config.expansion {
-                    nested.outer.pad_outer = expansion.mult;
-                }
-                Some(AxisScale::NestedBand {
+    use algraf_semantics::position::AxisIr;
+    match frame.axis_role() {
+        AxisIr::Column(col) => Some(build_vector_axis(col, table, range, hints, config)),
+        AxisIr::Band(o, i) => {
+            if config.scale_type != Some(ScaleTypeIr::Categorical)
+                && (o.dtype == DataType::Temporal
+                    || config.scale_type == Some(ScaleTypeIr::Temporal))
+            {
+                let scale = temporal_axis_scale(o, table, range, hints, config);
+                return Some(AxisScale::TemporalNestedBand {
                     outer_col: o.name.clone(),
                     inner_col: i.name.clone(),
-                    scale: nested,
-                })
-            } else {
-                // Faceting (nested Cartesian plane) is not yet laid out.
-                None
+                    scale,
+                    inner_categories: categorical_domain(table, &i.name),
+                    pad_inner: hints
+                        .and_then(AxisDomainHints::band_pad_inner)
+                        .unwrap_or(DEFAULT_NESTED_BAND_PAD_INNER),
+                });
             }
+            let outer_cats = ordered_categorical_domain(table, &o.name, config);
+            let inner_cats = categorical_domain(table, &i.name);
+            let mut outer_band = BandScale::new(outer_cats, range);
+            outer_band.temporal_values =
+                temporal_category_values(table, &o.name, &outer_band.categories);
+            if let Some(hints) = hints {
+                if let Some(pad) = hints.band_pad_inner() {
+                    outer_band.pad_inner = pad;
+                }
+                if let Some(pad) = hints.band_pad_outer() {
+                    outer_band.pad_outer = pad;
+                }
+            }
+            let mut nested = NestedBandScale::new(outer_band, inner_cats);
+            if let Some(hints) = hints {
+                if let Some(pad) = hints.band_pad_inner() {
+                    nested.pad_inner = pad;
+                }
+            }
+            if let Some(expansion) = config.expansion {
+                nested.outer.pad_outer = expansion.mult;
+            }
+            Some(AxisScale::NestedBand {
+                outer_col: o.name.clone(),
+                inner_col: i.name.clone(),
+                scale: nested,
+            })
         }
-        FrameIr::Union(members) => {
-            let cols: Vec<&ColumnRef> = members
-                .iter()
-                .filter_map(|m| match m {
-                    FrameIr::Vector(c) => Some(c),
-                    _ => None,
-                })
-                .collect();
+        AxisIr::Union(cols) => {
             let label = cols
                 .iter()
                 .map(|c| c.name.clone())
@@ -1111,7 +1100,7 @@ fn build_axis(
                 scale: continuous_scale(min, max, range, config),
             })
         }
-        _ => None,
+        AxisIr::Unavailable => None,
     }
 }
 

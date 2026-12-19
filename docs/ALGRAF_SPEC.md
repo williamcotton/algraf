@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.4 (1.0 series in progress)
+Status: 1.0.5 (1.0 series in progress)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -3999,6 +3999,22 @@ before rendering. Glyphs and generated primitives MUST paint in source order.
 An expanded mark occupies its original slot. Each group of primitives
 retains its own table and inherited display settings. The debug IR includes
 an ordered `layers` list with source spans in addition to `geometries`.
+
+#### Semantic frame and position views
+
+`FrameIr` remains the public physical frame for existing callers. Consumers
+MUST use the semantic panel, physical axes and axis roles to distinguish
+whole-plane facets, nested bands and domain unions. Stat inputs retain
+their own roles, including legacy histogram dodge. The coordinate transform
+and placement of a glyph remain independent of axis count.
+
+`PositionIr` represents typed row positions. A choice retains each occurrence
+in traversal order. An extent has two bounds and a connection has two
+positions. They each have the dimension of one operand. Compatibility is
+checked by corresponding domain, with integer and float sharing a numeric
+domain. Unknown schema can postpone this check. The debug JSON retains
+`frame` and adds `dimensions`, `facet` and per-layer `consumer`. These are
+additive inspection fields. The legacy axis union alone MUST NOT multiply rows.
 
 ### 13.4 Derived Table IR
 
@@ -10680,7 +10696,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -12104,6 +12120,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.2 | [V1_0_2_PLAN.md](V1_0_2_PLAN.md) | Ordered layer expansion | Implemented |
 | 1.0.3 | [V1_0_3_PLAN.md](V1_0_3_PLAN.md) | Recursive panels and placement | Implemented |
 | 1.0.4 | [V1_0_4_PLAN.md](V1_0_4_PLAN.md) | Shared training and faithful legends | Implemented |
+| 1.0.5 | [V1_0_5_PLAN.md](V1_0_5_PLAN.md) | Typed spatial expressions and frames | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
