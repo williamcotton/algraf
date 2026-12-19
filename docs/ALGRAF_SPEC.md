@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.0 (1.0 series in progress)
+Status: 1.0.1 (1.0 series in progress)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -6450,6 +6450,15 @@ The y label defaults to `count`.
 
 ### 15.6 Bin Stat
 
+A generated statistic MUST read its enclosing space's source, including a
+named or derived source. Inside a glyph it MUST reduce the matched source
+rows independently for each distinct match. Shared histogram and Bin2D
+grids use the union of matched rows for edges only. Membership MUST survive
+when the output omits its key. Local scales train on one result, shared
+scales on the union of those results. An explicit chart Derive still runs
+once on its declared input. An explicitly different child source uses its
+own rows.
+
 Bin stat groups continuous values into bins.
 
 Histogram uses bin stat.
@@ -10671,7 +10680,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11416,6 +11425,10 @@ For temporal-position bars without an active interval, this help SHOULD point to
 
 `R0004 scale declaration could not be applied during rendering`
 
+`R0006 missing named or derived table dependency`
+
+A missing dependency MUST produce an error and MUST NOT fall back to the primary table. An empty table is valid.
+
 `R0005 scene element could not be represented by the selected backend`
 
 `R0005` is reserved for a non-SVG backend (e.g. the draw-list or raster
@@ -12088,6 +12101,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 0.99.0 | [`V0_99_PLAN.md`](V0_99_PLAN.md) | Maintenance consolidation for small clones and shared test helpers | Implemented |
 | 0.100.0 | [`V0_100_PLAN.md`](V0_100_PLAN.md) | Review closeout and panic hardening after v0.97-v0.99 consolidation | Implemented |
 | 1.0.0 | [V1_0_0_PLAN.md](V1_0_0_PLAN.md) | Canonical algebra frames and target checks | Implemented |
+| 1.0.1 | [V1_0_1_PLAN.md](V1_0_1_PLAN.md) | Scoped statistics and source identity | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

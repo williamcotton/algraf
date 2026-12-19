@@ -1,6 +1,6 @@
 # Algraf 1.0 work plan 1 — Scoped statistics and source identity
 
-Status: Planned. Sequencing guidance for the 1.0 target.
+Status: Implemented in v1.0.1.
 
 [Roadmap](V1_0_0_PLAN.md) · [Next](V1_0_2_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-v1-design-targets)
 
@@ -17,7 +17,7 @@ to drive this change.
 
 ## Must
 
-Status: Planned.
+Status: Implemented. Generated sources and glyph partitions are resolved during planning. See render tests in composition.rs.
 
 - Pass source, inherited partition, row context, order and scale policy
   through ordinary, grouped and blended histograms, FreqPoly, Bin2D, Density,
@@ -38,7 +38,7 @@ Status: Planned.
 
 ## Should
 
-Status: Proposed.
+Status: Deferred. Performance comparison remains separate from the membership checks. Identical match sets reuse one result.
 
 Measure an indexed row selection and a single grouped evaluation on the
 same repeated-key fixture. Compare occupied bins before considering reuse.

@@ -17,7 +17,11 @@ use algraf_semantics::{
     SmoothMethodIr, SpaceDataRef, StatOptionsIr, StepDirectionIr, SummaryReducerIr,
 };
 
+use super::glyph_plan::{render_rows, GlyphMatchIndex, RowContext};
+use super::row_table::RowSubsetTable;
 use crate::stats;
+use algraf_core::{codes, Diagnostic};
+use algraf_semantics::{DeriveIr, GlyphScalePolicyIr, SpaceIr, SpaceLayerIr, StatScopeIr};
 
 /// Translate IR smooth options into renderer [`stats::SmoothOptions`], applying
 /// the loess-span default (spec §15.x).
@@ -38,19 +42,120 @@ pub(super) fn smooth_options(
     }
 }
 
+/// Results retain an address in the input partition without exposing extra
+/// columns to a mark (a child key may itself be called `count`).
+#[derive(Default)]
+struct Partitioned {
+    frames: Vec<DataFrame>,
+    addresses: Vec<(usize, usize)>,
+    outputs: HashMap<usize, std::ops::Range<usize>>,
+}
+
+impl Table for Partitioned {
+    fn schema(&self) -> &[algraf_data::ColumnDef] {
+        self.frames.first().map_or(&[], |f| f.schema())
+    }
+    fn row_count(&self) -> usize {
+        self.addresses.len()
+    }
+    fn value(&self, name: &str, row: usize) -> Option<algraf_data::DataValueRef<'_>> {
+        let &(partition, offset) = self.addresses.get(row)?;
+        self.frames[partition].value(name, offset)
+    }
+    fn column(&self, _: &str) -> Option<algraf_data::ColumnView<'_>> {
+        None
+    }
+}
+
+pub(super) struct Tables {
+    frames: HashMap<String, DataFrame>,
+    scoped: HashMap<String, Partitioned>,
+    empty: DataFrame,
+}
+
+impl Tables {
+    pub(super) fn selection(&self, data: &SpaceDataRef, input: &[usize]) -> Option<Vec<usize>> {
+        let SpaceDataRef::Derived(name) = data else {
+            return None;
+        };
+        let table = self.scoped.get(name)?;
+        // Each disjoint match set stores its range against its first source
+        // row. Both an individual match and the sorted union contain it.
+        Some(
+            input
+                .iter()
+                .filter_map(|r| table.outputs.get(r).cloned())
+                .flatten()
+                .collect(),
+        )
+    }
+}
+
 pub(super) fn active_table<'t>(
     data: &SpaceDataRef,
     primary: &'t dyn Table,
-    derived: &'t HashMap<String, DataFrame>,
+    derived: &'t Tables,
 ) -> &'t dyn Table {
     match data {
         SpaceDataRef::Primary => primary,
-        // Named tables are seeded into the same map as derived tables, so both
-        // resolve the same way (spec §10.x).
-        SpaceDataRef::Derived(name) | SpaceDataRef::Table(name) => derived
-            .get(name)
-            .map(|d| d as &dyn Table)
-            .unwrap_or(primary),
+        SpaceDataRef::Derived(name) | SpaceDataRef::Table(name) => {
+            if let Some(table) = derived.scoped.get(name) {
+                table
+            } else {
+                derived.frames.get(name).unwrap_or(&derived.empty)
+            }
+        }
+    }
+}
+
+type Partitions = HashMap<String, std::collections::BTreeMap<usize, Vec<usize>>>;
+
+/// Resolve exactly the same matches as layout, including outer references.
+/// A repeated host does not weight a sample twice in a shared grid.
+fn discover<'a>(
+    space: &'a SpaceIr,
+    primary: &'a dyn Table,
+    tables: &'a Tables,
+    rows: Option<&[usize]>,
+    ancestors: &[RowContext<'a>],
+    work: &mut Partitions,
+) {
+    let host = active_table(&space.data, primary, tables);
+    for layer in &space.layers {
+        let SpaceLayerIr::Glyph(glyph) = layer else {
+            continue;
+        };
+        let child = active_table(&glyph.data, primary, tables);
+        let index = GlyphMatchIndex::build(glyph, child);
+        for row in render_rows(host, rows) {
+            let matched = index.matched_rows(glyph, child, host, row, ancestors);
+            let Some(&first) = matched.first() else {
+                continue;
+            };
+            let mut context = vec![RowContext { table: host, row }];
+            context.extend_from_slice(ancestors);
+            for sub in &glyph.child_spaces {
+                if let SpaceDataRef::Derived(name) = &sub.data {
+                    if let Some(groups) = work.get_mut(name) {
+                        groups.entry(first).or_insert_with(|| matched.clone());
+                    }
+                }
+                if sub
+                    .layers
+                    .iter()
+                    .any(|l| matches!(l, SpaceLayerIr::Glyph(_)))
+                {
+                    discover(
+                        sub,
+                        primary,
+                        tables,
+                        (sub.data == glyph.data).then_some(&matched),
+                        &context,
+                        work,
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -58,644 +163,713 @@ pub(super) fn compute_derived(
     ir: &ChartIr,
     primary: &dyn Table,
     named_tables: &HashMap<String, DataFrame>,
-) -> HashMap<String, DataFrame> {
-    // Seed with the chart's named CSV tables; derived stats may read from them
-    // and `SpaceDataRef::Table` resolves through this same map.
-    let mut derived: HashMap<String, DataFrame> = named_tables.clone();
-    for d in &ir.derived_tables {
-        let frame = {
-            let source = active_table(&d.data, primary, &derived);
-            match &d.stat.options {
-                StatOptionsIr::Bin {
-                    bins,
-                    bin_width,
-                    boundary,
-                    closed,
-                    interval,
-                } => {
-                    let options = stats::BinOptions {
-                        bins: bins_or_default(*bins),
-                        bin_width: bin_width.filter(|n| *n > 0.0),
-                        boundary: *boundary,
-                        closed: match closed {
-                            BinClosedIr::Left => stats::BinClosed::Left,
-                            BinClosedIr::Right => stats::BinClosed::Right,
-                        },
-                        interval: interval.map(render_bin_interval),
-                    };
-                    match &d.stat.input {
-                        FrameIr::Vector(col) => {
-                            Some(stats::bin_with_options(source, &col.name, options))
-                        }
-                        // A grouped histogram desugars to a two-column Bin input
-                        // `(value, group)`, producing pre-stacked per-group bins
-                        // (spec §15.6).
-                        FrameIr::Cartesian(cols) => {
-                            if let (Some(FrameIr::Vector(value)), Some(FrameIr::Vector(group))) =
-                                (cols.first(), cols.get(1))
-                            {
-                                Some(stats::bin_grouped(
-                                    source,
-                                    &value.name,
-                                    &group.name,
-                                    options,
-                                ))
-                            } else {
-                                None
-                            }
-                        }
-                        // A blended histogram desugars to a union of numeric
-                        // columns, producing one overlaid series per member.
-                        FrameIr::Union(members) => {
-                            let columns: Option<Vec<&str>> = members
-                                .iter()
-                                .map(|member| match member {
-                                    FrameIr::Vector(column) => Some(column.name.as_str()),
-                                    _ => None,
-                                })
-                                .collect();
-                            columns.map(|columns| stats::bin_blended(source, &columns, options))
-                        }
-                        _ => None,
-                    }
-                }
-                StatOptionsIr::Bin2D { bins } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
-                            (cols.first(), cols.get(1))
-                        {
-                            Some(stats::bin2d(
-                                source,
-                                &x.name,
-                                &y.name,
-                                stats::Bin2DOptions {
-                                    bins: bins_or_default(*bins),
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::HexBin { bins } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
-                            (cols.first(), cols.get(1))
-                        {
-                            Some(stats::hexbin_frame(
-                                source,
-                                &x.name,
-                                &y.name,
-                                stats::Bin2DOptions {
-                                    bins: bins_or_default(*bins),
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Summary2D { bins, reducer } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (
-                            Some(FrameIr::Vector(x)),
-                            Some(FrameIr::Vector(y)),
-                            Some(FrameIr::Vector(z)),
-                        ) = (cols.first(), cols.get(1), cols.get(2))
-                        {
-                            Some(stats::summary2d(
-                                source,
-                                &x.name,
-                                &y.name,
-                                &z.name,
-                                stats::Summary2DOptions {
-                                    bins: render_grid_size(*bins, 30),
-                                    reducer: render_summary_reducer(*reducer),
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::SummaryHex { bins, reducer } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (
-                            Some(FrameIr::Vector(x)),
-                            Some(FrameIr::Vector(y)),
-                            Some(FrameIr::Vector(z)),
-                        ) = (cols.first(), cols.get(1), cols.get(2))
-                        {
-                            Some(stats::summaryhex(
-                                source,
-                                &x.name,
-                                &y.name,
-                                &z.name,
-                                stats::Summary2DOptions {
-                                    bins: stats::GridSize::square(bins_or_default(*bins)),
-                                    reducer: render_summary_reducer(*reducer),
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::ContourLines { levels } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (
-                            Some(FrameIr::Vector(x)),
-                            Some(FrameIr::Vector(y)),
-                            Some(FrameIr::Vector(z)),
-                        ) = (cols.first(), cols.get(1), cols.get(2))
-                        {
-                            Some(stats::contour_lines(
-                                source,
-                                &x.name,
-                                &y.name,
-                                &z.name,
-                                stats::ContourOptions {
-                                    levels: render_level_spec(levels),
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::ContourBands { levels } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (
-                            Some(FrameIr::Vector(x)),
-                            Some(FrameIr::Vector(y)),
-                            Some(FrameIr::Vector(z)),
-                        ) = (cols.first(), cols.get(1), cols.get(2))
-                        {
-                            Some(stats::contour_bands(
-                                source,
-                                &x.name,
-                                &y.name,
-                                &z.name,
-                                stats::ContourOptions {
-                                    levels: render_level_spec(levels),
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Density2D { bandwidth, grid } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
-                            (cols.first(), cols.get(1))
-                        {
-                            Some(stats::density2d(
-                                source,
-                                &x.name,
-                                &y.name,
-                                stats::Density2DOptions {
-                                    bandwidth: *bandwidth,
-                                    grid: render_grid_size(*grid, 64),
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Density2DContours {
-                    bandwidth,
-                    grid,
-                    levels,
-                } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
-                            (cols.first(), cols.get(1))
-                        {
-                            Some(stats::density2d_contours(
-                                source,
-                                &x.name,
-                                &y.name,
-                                stats::Density2DOptions {
-                                    bandwidth: *bandwidth,
-                                    grid: render_grid_size(*grid, 64),
-                                },
-                                stats::ContourOptions {
-                                    levels: render_level_spec(levels),
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Density2DBands {
-                    bandwidth,
-                    grid,
-                    levels,
-                } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
-                            (cols.first(), cols.get(1))
-                        {
-                            Some(stats::density2d_bands(
-                                source,
-                                &x.name,
-                                &y.name,
-                                stats::Density2DOptions {
-                                    bandwidth: *bandwidth,
-                                    grid: render_grid_size(*grid, 64),
-                                },
-                                stats::ContourOptions {
-                                    levels: render_level_spec(levels),
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Distinct => {
-                    let columns = frame_columns(&d.stat.input);
-                    if columns.is_empty() {
-                        None
-                    } else {
-                        Some(stats::distinct(source, &columns))
-                    }
-                }
-                StatOptionsIr::Ecdf => {
-                    if let FrameIr::Vector(col) = &d.stat.input {
-                        Some(stats::ecdf(source, &col.name))
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Qq { reference, .. } => {
-                    if let FrameIr::Vector(col) = &d.stat.input {
-                        Some(stats::qq(
-                            source,
-                            &col.name,
-                            stats::QqOptions {
-                                reference: *reference,
-                            },
-                        ))
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Summary { by, reducer } => {
-                    if let FrameIr::Vector(value) = &d.stat.input {
-                        let by: Vec<&str> = by.iter().map(|column| column.name.as_str()).collect();
-                        Some(stats::summary(
-                            source,
-                            &value.name,
-                            &by,
-                            render_summary_reducer(*reducer),
-                        ))
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::SummaryBin {
-                    by,
-                    bins,
-                    bin_width,
-                    boundary,
-                    closed,
-                    reducer,
-                } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(value))) =
-                            (cols.first(), cols.get(1))
-                        {
-                            let by: Vec<&str> =
-                                by.iter().map(|column| column.name.as_str()).collect();
-                            Some(stats::summary_bin(
-                                source,
-                                &x.name,
-                                &value.name,
-                                &by,
-                                stats::BinOptions {
-                                    bins: bins_or_default(*bins),
-                                    bin_width: bin_width.filter(|n| *n > 0.0),
-                                    boundary: *boundary,
-                                    closed: match closed {
-                                        BinClosedIr::Left => stats::BinClosed::Left,
-                                        BinClosedIr::Right => stats::BinClosed::Right,
-                                    },
-                                    interval: None,
-                                },
-                                render_summary_reducer(*reducer),
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Cut {
-                    breaks,
-                    labels,
-                    output,
-                } => {
-                    if let FrameIr::Vector(col) = &d.stat.input {
-                        Some(stats::cut(
-                            source,
-                            &col.name,
-                            breaks,
-                            labels.as_deref(),
-                            output,
-                        ))
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Count => {
-                    let mut group_cols: Vec<&str> = Vec::new();
-                    match &d.stat.input {
-                        FrameIr::Vector(col) => group_cols.push(&col.name),
-                        FrameIr::Nested { outer, inner } => {
-                            if let (FrameIr::Vector(o), FrameIr::Vector(i)) =
-                                (outer.as_ref(), inner.as_ref())
-                            {
-                                group_cols.push(&o.name);
-                                group_cols.push(&i.name);
-                            }
-                        }
-                        _ => {}
-                    }
-                    if group_cols.is_empty() {
-                        None
-                    } else {
-                        Some(stats::count_by(source, &group_cols))
-                    }
-                }
-                StatOptionsIr::Density {
-                    bandwidth,
-                    grid_points,
-                } => {
-                    let options = stats::DensityOptions {
-                        bandwidth: bandwidth.filter(|n| *n > 0.0),
-                        grid_points: grid_points
-                            .filter(|n| *n >= 2.0)
-                            .map(|n| n.round() as usize)
-                            .unwrap_or(256),
-                    };
-                    match &d.stat.input {
-                        FrameIr::Vector(col) => Some(stats::density(source, &col.name, options)),
-                        FrameIr::Union(members) => {
-                            let columns: Option<Vec<&str>> = members
-                                .iter()
-                                .map(|member| match member {
-                                    FrameIr::Vector(column) => Some(column.name.as_str()),
-                                    _ => None,
-                                })
-                                .collect();
-                            columns.map(|columns| stats::density_blended(source, &columns, options))
-                        }
-                        _ => None,
-                    }
-                }
-                StatOptionsIr::Smooth { method, span, se } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
-                            (cols.first(), cols.get(1))
-                        {
-                            let options = smooth_options(*method, *span, *se);
-                            Some(stats::smooth(source, &x.name, &y.name, options))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::StepVertices { direction } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
-                            (cols.first(), cols.get(1))
-                        {
-                            Some(stats::step_vertices(
-                                source,
-                                &x.name,
-                                &y.name,
-                                stats::StepVerticesOptions {
-                                    direction: match direction {
-                                        StepDirectionIr::Hv => stats::StepDirection::Hv,
-                                        StepDirectionIr::Vh => stats::StepDirection::Vh,
-                                    },
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::VectorEndpoints { length_scale } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (
-                            Some(FrameIr::Vector(x)),
-                            Some(FrameIr::Vector(y)),
-                            Some(FrameIr::Vector(angle)),
-                            Some(FrameIr::Vector(length)),
-                        ) = (cols.first(), cols.get(1), cols.get(2), cols.get(3))
-                        {
-                            Some(stats::vector_endpoints(
-                                source,
-                                &x.name,
-                                &y.name,
-                                &angle.name,
-                                &length.name,
-                                stats::VectorEndpointsOptions {
-                                    length_scale: length_scale.unwrap_or(1.0),
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::JitterPoints { width, height } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
-                            (cols.first(), cols.get(1))
-                        {
-                            Some(stats::jitter_points(
-                                source,
-                                &x.name,
-                                &y.name,
-                                stats::JitterPointsOptions {
-                                    width: *width,
-                                    height: *height,
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::CurveSample { curvature, points } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (
-                            Some(FrameIr::Vector(x0)),
-                            Some(FrameIr::Vector(y0)),
-                            Some(FrameIr::Vector(x1)),
-                            Some(FrameIr::Vector(y1)),
-                        ) = (cols.first(), cols.get(1), cols.get(2), cols.get(3))
-                        {
-                            Some(stats::curve_sample(
-                                source,
-                                &x0.name,
-                                &y0.name,
-                                &x1.name,
-                                &y1.name,
-                                stats::CurveSampleOptions {
-                                    curvature: *curvature,
-                                    points: *points,
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::IntervalSegments {
-                    orientation,
-                    cap_width,
-                } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (
-                            Some(FrameIr::Vector(position)),
-                            Some(FrameIr::Vector(lower)),
-                            Some(FrameIr::Vector(upper)),
-                        ) = (cols.first(), cols.get(1), cols.get(2))
-                        {
-                            Some(stats::interval_segments(
-                                source,
-                                &position.name,
-                                &lower.name,
-                                &upper.name,
-                                stats::IntervalSegmentsOptions {
-                                    orientation: render_interval_orientation(*orientation),
-                                    cap_width: *cap_width,
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::IntervalRects { orientation, width } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (
-                            Some(FrameIr::Vector(position)),
-                            Some(FrameIr::Vector(lower)),
-                            Some(FrameIr::Vector(upper)),
-                        ) = (cols.first(), cols.get(1), cols.get(2))
-                        {
-                            Some(stats::interval_rects(
-                                source,
-                                &position.name,
-                                &lower.name,
-                                &upper.name,
-                                stats::IntervalWidthOptions {
-                                    orientation: render_interval_orientation(*orientation),
-                                    width: *width,
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::IntervalMiddles { orientation, width } => {
-                    if let FrameIr::Cartesian(cols) = &d.stat.input {
-                        if let (Some(FrameIr::Vector(position)), Some(FrameIr::Vector(middle))) =
-                            (cols.first(), cols.get(1))
-                        {
-                            Some(stats::interval_middles(
-                                source,
-                                &position.name,
-                                &middle.name,
-                                stats::IntervalWidthOptions {
-                                    orientation: render_interval_orientation(*orientation),
-                                    width: *width,
-                                },
-                            ))
-                        } else {
-                            None
-                        }
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Centroid => {
-                    if let FrameIr::Vector(col) = &d.stat.input {
-                        Some(crate::geo_stats::centroid(source, &col.name))
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::Simplify { tolerance } => {
-                    if let FrameIr::Vector(col) = &d.stat.input {
-                        // Default tolerance: a small fraction of a degree, fine
-                        // enough to keep shapes recognizable (spec §15.13).
-                        let tol = tolerance.filter(|t| *t >= 0.0).unwrap_or(0.01);
-                        Some(crate::geo_stats::simplify(source, &col.name, tol))
-                    } else {
-                        None
-                    }
-                }
-                StatOptionsIr::SpatialJoin { table, .. } => {
-                    if let FrameIr::Vector(col) = &d.stat.input {
-                        // The polygon table is a chart-scoped named table, so it
-                        // is already materialized in `derived` (spec §15.14).
-                        derived.get(table).map(|polygon| {
-                            crate::geo_stats::spatial_join_within(source, &col.name, polygon)
-                        })
-                    } else {
-                        None
-                    }
-                }
-            }
-        };
-        if let Some(frame) = frame {
-            derived.insert(d.name.clone(), frame);
+    diagnostics: &mut Vec<Diagnostic>,
+) -> Tables {
+    let mut tables = Tables {
+        frames: named_tables.clone(),
+        scoped: HashMap::new(),
+        empty: DataFrame::new(vec![], vec![]),
+    };
+    for decl in &ir.tables {
+        if !named_tables.contains_key(&decl.name) {
+            diagnostics.push(Diagnostic::error(
+                codes::R0006,
+                format!("missing table `{}`", decl.name),
+                decl.span,
+            ));
         }
     }
-    derived
+    let mut work = Partitions::new();
+    for d in &ir.derived_tables {
+        if matches!(d.scope, StatScopeIr::Glyph { .. }) {
+            work.entry(d.name.clone()).or_default();
+            continue;
+        }
+        let source = active_table(&d.data, primary, &tables);
+        if let Some(frame) = evaluate(d, source, source, &tables.frames) {
+            tables.frames.insert(d.name.clone(), frame);
+        } else {
+            diagnostics.push(Diagnostic::error(
+                codes::R0006,
+                format!("missing result for `{}`", d.name),
+                d.span,
+            ));
+        }
+    }
+    if !work.is_empty() {
+        for space in &ir.spaces {
+            discover(space, primary, &tables, None, &[], &mut work);
+        }
+    }
+    for d in &ir.derived_tables {
+        let StatScopeIr::Glyph { scales, .. } = &d.scope else {
+            continue;
+        };
+        let source = active_table(&d.data, primary, &tables);
+        let groups = &work[&d.name];
+        let pooled = groups.values().flatten().copied().collect::<Vec<_>>();
+        let shared = RowSubsetTable::new(source, &pooled);
+        let mut result = Partitioned::default();
+        for (&first, rows) in groups {
+            let local = RowSubsetTable::new(source, rows);
+            let grid = if *scales == GlyphScalePolicyIr::Shared {
+                &shared
+            } else {
+                &local
+            };
+            if let Some(frame) = evaluate(d, &local, grid, &tables.frames) {
+                let start = result.row_count();
+                result
+                    .addresses
+                    .extend((0..frame.row_count()).map(|i| (result.frames.len(), i)));
+                result.outputs.insert(first, start..result.row_count());
+                result.frames.push(frame);
+            } else {
+                diagnostics.push(Diagnostic::error(
+                    codes::R0006,
+                    format!("missing result for `{}`", d.name),
+                    d.span,
+                ));
+            }
+        }
+        tables.scoped.insert(d.name.clone(), result);
+    }
+    tables
+}
+
+fn evaluate(
+    d: &DeriveIr,
+    source: &dyn Table,
+    grid: &dyn Table,
+    derived: &HashMap<String, DataFrame>,
+) -> Option<DataFrame> {
+    match &d.stat.options {
+        StatOptionsIr::Bin {
+            bins,
+            bin_width,
+            boundary,
+            closed,
+            interval,
+        } => {
+            let options = stats::BinOptions {
+                bins: bins_or_default(*bins),
+                bin_width: bin_width.filter(|n| *n > 0.0),
+                boundary: *boundary,
+                closed: match closed {
+                    BinClosedIr::Left => stats::BinClosed::Left,
+                    BinClosedIr::Right => stats::BinClosed::Right,
+                },
+                interval: interval.map(render_bin_interval),
+            };
+            match &d.stat.input {
+                FrameIr::Vector(col) => Some(stats::bin::bin_with_options_on(
+                    grid, source, &col.name, options,
+                )),
+                // A grouped histogram desugars to a two-column Bin input
+                // `(value, group)`, producing pre-stacked per-group bins
+                // (spec §15.6).
+                FrameIr::Cartesian(cols) => {
+                    if let (Some(FrameIr::Vector(value)), Some(FrameIr::Vector(group))) =
+                        (cols.first(), cols.get(1))
+                    {
+                        Some(stats::bin::bin_grouped_on(
+                            grid,
+                            source,
+                            &value.name,
+                            &group.name,
+                            options,
+                        ))
+                    } else {
+                        None
+                    }
+                }
+                // A blended histogram desugars to a union of numeric
+                // columns, producing one overlaid series per member.
+                FrameIr::Union(members) => {
+                    let columns: Option<Vec<&str>> = members
+                        .iter()
+                        .map(|member| match member {
+                            FrameIr::Vector(column) => Some(column.name.as_str()),
+                            _ => None,
+                        })
+                        .collect();
+                    columns
+                        .map(|columns| stats::bin::bin_blended_on(grid, source, &columns, options))
+                }
+                _ => None,
+            }
+        }
+        StatOptionsIr::Bin2D { bins } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
+                    (cols.first(), cols.get(1))
+                {
+                    Some(stats::bin::bin2d_on(
+                        grid,
+                        source,
+                        &x.name,
+                        &y.name,
+                        stats::Bin2DOptions {
+                            bins: bins_or_default(*bins),
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::HexBin { bins } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
+                    (cols.first(), cols.get(1))
+                {
+                    Some(stats::hexbin_frame(
+                        source,
+                        &x.name,
+                        &y.name,
+                        stats::Bin2DOptions {
+                            bins: bins_or_default(*bins),
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Summary2D { bins, reducer } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (
+                    Some(FrameIr::Vector(x)),
+                    Some(FrameIr::Vector(y)),
+                    Some(FrameIr::Vector(z)),
+                ) = (cols.first(), cols.get(1), cols.get(2))
+                {
+                    Some(stats::summary2d(
+                        source,
+                        &x.name,
+                        &y.name,
+                        &z.name,
+                        stats::Summary2DOptions {
+                            bins: render_grid_size(*bins, 30),
+                            reducer: render_summary_reducer(*reducer),
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::SummaryHex { bins, reducer } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (
+                    Some(FrameIr::Vector(x)),
+                    Some(FrameIr::Vector(y)),
+                    Some(FrameIr::Vector(z)),
+                ) = (cols.first(), cols.get(1), cols.get(2))
+                {
+                    Some(stats::summaryhex(
+                        source,
+                        &x.name,
+                        &y.name,
+                        &z.name,
+                        stats::Summary2DOptions {
+                            bins: stats::GridSize::square(bins_or_default(*bins)),
+                            reducer: render_summary_reducer(*reducer),
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::ContourLines { levels } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (
+                    Some(FrameIr::Vector(x)),
+                    Some(FrameIr::Vector(y)),
+                    Some(FrameIr::Vector(z)),
+                ) = (cols.first(), cols.get(1), cols.get(2))
+                {
+                    Some(stats::contour_lines(
+                        source,
+                        &x.name,
+                        &y.name,
+                        &z.name,
+                        stats::ContourOptions {
+                            levels: render_level_spec(levels),
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::ContourBands { levels } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (
+                    Some(FrameIr::Vector(x)),
+                    Some(FrameIr::Vector(y)),
+                    Some(FrameIr::Vector(z)),
+                ) = (cols.first(), cols.get(1), cols.get(2))
+                {
+                    Some(stats::contour_bands(
+                        source,
+                        &x.name,
+                        &y.name,
+                        &z.name,
+                        stats::ContourOptions {
+                            levels: render_level_spec(levels),
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Density2D { bandwidth, grid } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
+                    (cols.first(), cols.get(1))
+                {
+                    Some(stats::density2d(
+                        source,
+                        &x.name,
+                        &y.name,
+                        stats::Density2DOptions {
+                            bandwidth: *bandwidth,
+                            grid: render_grid_size(*grid, 64),
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Density2DContours {
+            bandwidth,
+            grid,
+            levels,
+        } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
+                    (cols.first(), cols.get(1))
+                {
+                    Some(stats::density2d_contours(
+                        source,
+                        &x.name,
+                        &y.name,
+                        stats::Density2DOptions {
+                            bandwidth: *bandwidth,
+                            grid: render_grid_size(*grid, 64),
+                        },
+                        stats::ContourOptions {
+                            levels: render_level_spec(levels),
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Density2DBands {
+            bandwidth,
+            grid,
+            levels,
+        } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
+                    (cols.first(), cols.get(1))
+                {
+                    Some(stats::density2d_bands(
+                        source,
+                        &x.name,
+                        &y.name,
+                        stats::Density2DOptions {
+                            bandwidth: *bandwidth,
+                            grid: render_grid_size(*grid, 64),
+                        },
+                        stats::ContourOptions {
+                            levels: render_level_spec(levels),
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Distinct => {
+            let columns = frame_columns(&d.stat.input);
+            if columns.is_empty() {
+                None
+            } else {
+                Some(stats::distinct(source, &columns))
+            }
+        }
+        StatOptionsIr::Ecdf => {
+            if let FrameIr::Vector(col) = &d.stat.input {
+                Some(stats::ecdf(source, &col.name))
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Qq { reference, .. } => {
+            if let FrameIr::Vector(col) = &d.stat.input {
+                Some(stats::qq(
+                    source,
+                    &col.name,
+                    stats::QqOptions {
+                        reference: *reference,
+                    },
+                ))
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Summary { by, reducer } => {
+            if let FrameIr::Vector(value) = &d.stat.input {
+                let by: Vec<&str> = by.iter().map(|column| column.name.as_str()).collect();
+                Some(stats::summary(
+                    source,
+                    &value.name,
+                    &by,
+                    render_summary_reducer(*reducer),
+                ))
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::SummaryBin {
+            by,
+            bins,
+            bin_width,
+            boundary,
+            closed,
+            reducer,
+        } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(value))) =
+                    (cols.first(), cols.get(1))
+                {
+                    let by: Vec<&str> = by.iter().map(|column| column.name.as_str()).collect();
+                    Some(stats::summary_bin(
+                        source,
+                        &x.name,
+                        &value.name,
+                        &by,
+                        stats::BinOptions {
+                            bins: bins_or_default(*bins),
+                            bin_width: bin_width.filter(|n| *n > 0.0),
+                            boundary: *boundary,
+                            closed: match closed {
+                                BinClosedIr::Left => stats::BinClosed::Left,
+                                BinClosedIr::Right => stats::BinClosed::Right,
+                            },
+                            interval: None,
+                        },
+                        render_summary_reducer(*reducer),
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Cut {
+            breaks,
+            labels,
+            output,
+        } => {
+            if let FrameIr::Vector(col) = &d.stat.input {
+                Some(stats::cut(
+                    source,
+                    &col.name,
+                    breaks,
+                    labels.as_deref(),
+                    output,
+                ))
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Count => {
+            let mut group_cols: Vec<&str> = Vec::new();
+            match &d.stat.input {
+                FrameIr::Vector(col) => group_cols.push(&col.name),
+                FrameIr::Nested { outer, inner } => {
+                    if let (FrameIr::Vector(o), FrameIr::Vector(i)) =
+                        (outer.as_ref(), inner.as_ref())
+                    {
+                        group_cols.push(&o.name);
+                        group_cols.push(&i.name);
+                    }
+                }
+                _ => {}
+            }
+            if group_cols.is_empty() {
+                None
+            } else {
+                Some(stats::count_by(source, &group_cols))
+            }
+        }
+        StatOptionsIr::Density {
+            bandwidth,
+            grid_points,
+        } => {
+            let options = stats::DensityOptions {
+                bandwidth: bandwidth.filter(|n| *n > 0.0),
+                grid_points: grid_points
+                    .filter(|n| *n >= 2.0)
+                    .map(|n| n.round() as usize)
+                    .unwrap_or(256),
+            };
+            match &d.stat.input {
+                FrameIr::Vector(col) => Some(stats::density(source, &col.name, options)),
+                FrameIr::Union(members) => {
+                    let columns: Option<Vec<&str>> = members
+                        .iter()
+                        .map(|member| match member {
+                            FrameIr::Vector(column) => Some(column.name.as_str()),
+                            _ => None,
+                        })
+                        .collect();
+                    columns.map(|columns| stats::density_blended(source, &columns, options))
+                }
+                _ => None,
+            }
+        }
+        StatOptionsIr::Smooth { method, span, se } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
+                    (cols.first(), cols.get(1))
+                {
+                    let options = smooth_options(*method, *span, *se);
+                    Some(stats::smooth(source, &x.name, &y.name, options))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::StepVertices { direction } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
+                    (cols.first(), cols.get(1))
+                {
+                    Some(stats::step_vertices(
+                        source,
+                        &x.name,
+                        &y.name,
+                        stats::StepVerticesOptions {
+                            direction: match direction {
+                                StepDirectionIr::Hv => stats::StepDirection::Hv,
+                                StepDirectionIr::Vh => stats::StepDirection::Vh,
+                            },
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::VectorEndpoints { length_scale } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (
+                    Some(FrameIr::Vector(x)),
+                    Some(FrameIr::Vector(y)),
+                    Some(FrameIr::Vector(angle)),
+                    Some(FrameIr::Vector(length)),
+                ) = (cols.first(), cols.get(1), cols.get(2), cols.get(3))
+                {
+                    Some(stats::vector_endpoints(
+                        source,
+                        &x.name,
+                        &y.name,
+                        &angle.name,
+                        &length.name,
+                        stats::VectorEndpointsOptions {
+                            length_scale: length_scale.unwrap_or(1.0),
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::JitterPoints { width, height } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) =
+                    (cols.first(), cols.get(1))
+                {
+                    Some(stats::jitter_points(
+                        source,
+                        &x.name,
+                        &y.name,
+                        stats::JitterPointsOptions {
+                            width: *width,
+                            height: *height,
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::CurveSample { curvature, points } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (
+                    Some(FrameIr::Vector(x0)),
+                    Some(FrameIr::Vector(y0)),
+                    Some(FrameIr::Vector(x1)),
+                    Some(FrameIr::Vector(y1)),
+                ) = (cols.first(), cols.get(1), cols.get(2), cols.get(3))
+                {
+                    Some(stats::curve_sample(
+                        source,
+                        &x0.name,
+                        &y0.name,
+                        &x1.name,
+                        &y1.name,
+                        stats::CurveSampleOptions {
+                            curvature: *curvature,
+                            points: *points,
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::IntervalSegments {
+            orientation,
+            cap_width,
+        } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (
+                    Some(FrameIr::Vector(position)),
+                    Some(FrameIr::Vector(lower)),
+                    Some(FrameIr::Vector(upper)),
+                ) = (cols.first(), cols.get(1), cols.get(2))
+                {
+                    Some(stats::interval_segments(
+                        source,
+                        &position.name,
+                        &lower.name,
+                        &upper.name,
+                        stats::IntervalSegmentsOptions {
+                            orientation: render_interval_orientation(*orientation),
+                            cap_width: *cap_width,
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::IntervalRects { orientation, width } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (
+                    Some(FrameIr::Vector(position)),
+                    Some(FrameIr::Vector(lower)),
+                    Some(FrameIr::Vector(upper)),
+                ) = (cols.first(), cols.get(1), cols.get(2))
+                {
+                    Some(stats::interval_rects(
+                        source,
+                        &position.name,
+                        &lower.name,
+                        &upper.name,
+                        stats::IntervalWidthOptions {
+                            orientation: render_interval_orientation(*orientation),
+                            width: *width,
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::IntervalMiddles { orientation, width } => {
+            if let FrameIr::Cartesian(cols) = &d.stat.input {
+                if let (Some(FrameIr::Vector(position)), Some(FrameIr::Vector(middle))) =
+                    (cols.first(), cols.get(1))
+                {
+                    Some(stats::interval_middles(
+                        source,
+                        &position.name,
+                        &middle.name,
+                        stats::IntervalWidthOptions {
+                            orientation: render_interval_orientation(*orientation),
+                            width: *width,
+                        },
+                    ))
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Centroid => {
+            if let FrameIr::Vector(col) = &d.stat.input {
+                Some(crate::geo_stats::centroid(source, &col.name))
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::Simplify { tolerance } => {
+            if let FrameIr::Vector(col) = &d.stat.input {
+                // Default tolerance: a small fraction of a degree, fine
+                // enough to keep shapes recognizable (spec §15.13).
+                let tol = tolerance.filter(|t| *t >= 0.0).unwrap_or(0.01);
+                Some(crate::geo_stats::simplify(source, &col.name, tol))
+            } else {
+                None
+            }
+        }
+        StatOptionsIr::SpatialJoin { table, .. } => {
+            if let FrameIr::Vector(col) = &d.stat.input {
+                // The polygon table is a chart-scoped named table, so it
+                // is already materialized in `derived` (spec §15.14).
+                derived.get(table).map(|polygon| {
+                    crate::geo_stats::spatial_join_within(source, &col.name, polygon)
+                })
+            } else {
+                None
+            }
+        }
+    }
 }
 
 fn render_interval_orientation(orientation: IntervalOrientationIr) -> stats::IntervalOrientation {

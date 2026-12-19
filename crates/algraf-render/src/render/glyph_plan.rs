@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use algraf_core::{codes, Diagnostic};
-use algraf_data::{DataFrame, DataValueRef, DateTimeValue, Table};
+use algraf_data::{DataValueRef, DateTimeValue, Table};
 use algraf_semantics::{
     ChartIr, CoordsIr, GlyphCallIr, GlyphClipIr, GlyphHostRefIr, GlyphPlacementIr,
     GlyphScalePolicyIr, GlyphSizeIr, ScaleIr, ScaleTargetIr, SpaceIr,
@@ -176,7 +176,7 @@ fn data_values_match(left: DataValueRef<'_>, right: DataValueRef<'_>) -> bool {
 pub(super) fn plan_glyph<'t>(
     ir: &'t ChartIr,
     primary: &'t dyn Table,
-    derived: &'t HashMap<String, DataFrame>,
+    derived: &'t super::derived::Tables,
     theme: &Theme,
     cli_theme_override: Option<&str>,
     limits: &RenderLimits,
@@ -322,7 +322,7 @@ pub(super) fn plan_glyph<'t>(
 fn plan_child_panel<'t>(
     ir: &'t ChartIr,
     primary: &'t dyn Table,
-    derived: &'t HashMap<String, DataFrame>,
+    derived: &'t super::derived::Tables,
     theme: &Theme,
     cli_theme_override: Option<&str>,
     limits: &RenderLimits,
@@ -337,13 +337,17 @@ fn plan_child_panel<'t>(
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Option<Panel<'t>> {
     let table = active_table(&space.data, primary, derived);
-    let rows = if space.data == glyph.data {
+    let scoped_shared = derived.selection(&space.data, shared_rows);
+    let rows = if let Some(selected) = derived.selection(&space.data, child_rows) {
+        selected
+    } else if space.data == glyph.data {
         child_rows.to_vec()
     } else {
         render_rows(table, None)
     };
     let training_rows = match glyph.scale_policy {
         GlyphScalePolicyIr::Shared if space.data == glyph.data => shared_rows,
+        GlyphScalePolicyIr::Shared => scoped_shared.as_deref().unwrap_or(&rows),
         _ => &rows,
     };
     let legend_rows =

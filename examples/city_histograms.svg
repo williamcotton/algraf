@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="260" viewBox="0 0 680 260" role="img" aria-label="Noon temperatures by city">
+<title>Noon temperatures by city</title>
+<desc>Five days per city · 5 °F bins on a shared scale</desc>
+<rect class="algraf-background" x="0" y="0" width="680" height="260" fill="#ffffff" />
+<text class="algraf-title" x="10" y="24" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#222222">Noon temperatures by city</text>
+<text class="algraf-subtitle" x="10" y="50" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Five days per city · 5 °F bins on a shared scale</text>
+<rect class="algraf-plot-area" x="10" y="52" width="660" height="198" fill="#ffffff" />
+<defs>
+<clipPath id="algraf-clip-0"><rect x="0" y="0" width="680" height="260" /></clipPath>
+</defs>
+<g clip-path="url(#algraf-clip-0)">
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-1"><rect x="43.75" y="101" width="180" height="100" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-1)">
+      <g class="algraf-layer algraf-geom-rect">
+        <rect x="177.75" y="154.556" width="22" height="44.444" fill="#197c80" opacity="1" />
+        <rect x="199.75" y="132.333" width="22" height="66.667" fill="#197c80" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-2"><rect x="250" y="101" width="180" height="100" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-2)">
+      <g class="algraf-layer algraf-geom-rect">
+        <rect x="252" y="176.778" width="22" height="22.222" fill="#197c80" opacity="1" />
+        <rect x="296" y="176.778" width="22" height="22.222" fill="#197c80" opacity="1" />
+        <rect x="318" y="176.778" width="22" height="22.222" fill="#197c80" opacity="1" />
+        <rect x="340" y="154.556" width="22" height="44.444" fill="#197c80" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-3"><rect x="456.25" y="101" width="180" height="100" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-3)">
+      <g class="algraf-layer algraf-geom-rect">
+        <rect x="480.25" y="176.778" width="22" height="22.222" fill="#197c80" opacity="1" />
+        <rect x="502.25" y="110.111" width="22" height="88.889" fill="#197c80" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-layer algraf-geom-text">
+    <text x="133.75" y="219" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222" opacity="1">Austin</text>
+    <text x="340" y="219" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222" opacity="1">Denver</text>
+    <text x="546.25" y="219" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222" opacity="1">Seattle</text>
+  </g>
+</g>
+</svg>

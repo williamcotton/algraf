@@ -62,7 +62,7 @@ pub fn load_image_assets_with_io(
     base_dir: Option<&Path>,
     io: &dyn DriverIo,
 ) -> ImageAssetLoadResult {
-    let derived = compute_derived(ir, primary, named_tables);
+    let derived = compute_derived(ir, primary, named_tables, &mut Vec::new());
     let mut sources: Vec<(String, Span)> = Vec::new();
     for space in &ir.spaces {
         collect_space_sources(space, primary, &derived, &mut sources);
@@ -89,7 +89,7 @@ pub fn load_image_assets_with_io(
 fn collect_space_sources(
     space: &SpaceIr,
     primary: &dyn Table,
-    derived: &HashMap<String, DataFrame>,
+    derived: &super::derived::Tables,
     sources: &mut Vec<(String, Span)>,
 ) {
     let table = active_table(&space.data, primary, derived);

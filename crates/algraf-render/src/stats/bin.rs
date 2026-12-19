@@ -82,14 +82,25 @@ pub enum BinInterval {
 /// y-bounds for a stacked bar), plus `dodge_start`/`dodge_end` (the per-group
 /// side-by-side sub-slot within the bin, for a dodged bar). Rows are emitted
 /// bin-major, group-minor, for deterministic order (spec §18.12).
-pub fn bin_grouped(
+#[cfg(test)]
+fn bin_grouped(
+    table: &dyn Table,
+    value_column: &str,
+    group_column: &str,
+    options: BinOptions,
+) -> DataFrame {
+    bin_grouped_on(table, table, value_column, group_column, options)
+}
+
+pub(crate) fn bin_grouped_on(
+    grid: &dyn Table,
     table: &dyn Table,
     value_column: &str,
     group_column: &str,
     options: BinOptions,
 ) -> DataFrame {
     let bins = options.bins.max(1);
-    let (min, max) = numeric_domain(table, value_column).unwrap_or((0.0, 1.0));
+    let (min, max) = numeric_domain(grid, value_column).unwrap_or((0.0, 1.0));
     let (start, width, bin_count) = bin_layout(min, max, bins, options);
     let groups = categorical_domain(table, group_column);
 
@@ -186,12 +197,22 @@ pub fn bin_grouped(
 /// (spec §15.6). All series share bin edges computed from the combined domain,
 /// and each output row carries a synthetic `series` value naming the source
 /// column. Rows are emitted bin-major, series-minor for deterministic output.
-pub fn bin_blended(table: &dyn Table, value_columns: &[&str], options: BinOptions) -> DataFrame {
+#[cfg(test)]
+fn bin_blended(table: &dyn Table, value_columns: &[&str], options: BinOptions) -> DataFrame {
+    bin_blended_on(table, table, value_columns, options)
+}
+
+pub(crate) fn bin_blended_on(
+    grid: &dyn Table,
+    table: &dyn Table,
+    value_columns: &[&str],
+    options: BinOptions,
+) -> DataFrame {
     let bins = options.bins.max(1);
     let mut min = f64::INFINITY;
     let mut max = f64::NEG_INFINITY;
     for column in value_columns {
-        if let Some((lo, hi)) = numeric_domain(table, column) {
+        if let Some((lo, hi)) = numeric_domain(grid, column) {
             min = min.min(lo);
             max = max.max(hi);
         }
@@ -267,20 +288,30 @@ pub fn bin_blended(table: &dyn Table, value_columns: &[&str], options: BinOption
 }
 
 /// Compute a histogram-bin derived table over a numeric input column.
-pub fn bin_with_options(table: &dyn Table, input_column: &str, options: BinOptions) -> DataFrame {
+#[cfg(test)]
+fn bin_with_options(table: &dyn Table, input_column: &str, options: BinOptions) -> DataFrame {
+    bin_with_options_on(table, table, input_column, options)
+}
+
+pub(crate) fn bin_with_options_on(
+    grid: &dyn Table,
+    table: &dyn Table,
+    input_column: &str,
+    options: BinOptions,
+) -> DataFrame {
     if table
         .schema()
         .iter()
         .any(|column| column.name == input_column && column.dtype == DataType::Temporal)
     {
         if let Some(interval) = options.interval {
-            return temporal_calendar_bin(table, input_column, options, interval);
+            return temporal_calendar_bin(grid, table, input_column, options, interval);
         }
-        return temporal_bin_with_options(table, input_column, options);
+        return temporal_bin_with_options(grid, table, input_column, options);
     }
 
     let bins = options.bins.max(1);
-    let (min, max) = numeric_domain(table, input_column).unwrap_or((0.0, 1.0));
+    let (min, max) = numeric_domain(grid, input_column).unwrap_or((0.0, 1.0));
     let (start, width, bin_count) = bin_layout(min, max, bins, options);
 
     let mut counts = vec![0i64; bin_count];
@@ -333,16 +364,14 @@ pub fn bin_with_options(table: &dyn Table, input_column: &str, options: BinOptio
 
 /// Compute a histogram-bin derived table over a temporal input column.
 pub fn temporal_bin_with_options(
+    grid: &dyn Table,
     table: &dyn Table,
     input_column: &str,
     options: BinOptions,
 ) -> DataFrame {
     let bins = options.bins.max(1);
-    let (min, max, precision) = temporal_domain(table, input_column).unwrap_or((
-        0,
-        1,
-        algraf_data::TemporalPrecision::Date,
-    ));
+    let (min, max, precision) =
+        temporal_domain(grid, input_column).unwrap_or((0, 1, algraf_data::TemporalPrecision::Date));
     let numeric_options = BinOptions {
         bins,
         bin_width: options.bin_width,
@@ -401,12 +430,13 @@ pub fn temporal_bin_with_options(
 }
 
 fn temporal_calendar_bin(
+    grid: &dyn Table,
     table: &dyn Table,
     input_column: &str,
     options: BinOptions,
     interval: BinInterval,
 ) -> DataFrame {
-    let Some((min, max, precision)) = temporal_domain(table, input_column) else {
+    let Some((min, max, precision)) = temporal_domain(grid, input_column) else {
         return empty_temporal_bin_frame();
     };
     let Some(min_dt) = DateTime::from_timestamp_micros(min).map(|dt| dt.naive_utc()) else {
@@ -600,8 +630,19 @@ pub struct HexBinCell {
 }
 
 /// Compute rectangular 2D bins for two numeric columns.
-pub fn bin2d(table: &dyn Table, x_col: &str, y_col: &str, options: Bin2DOptions) -> DataFrame {
-    let cells = bin2d_cells(table, x_col, y_col, options);
+#[cfg(test)]
+fn bin2d(table: &dyn Table, x_col: &str, y_col: &str, options: Bin2DOptions) -> DataFrame {
+    bin2d_on(table, table, x_col, y_col, options)
+}
+
+pub(crate) fn bin2d_on(
+    grid: &dyn Table,
+    table: &dyn Table,
+    x_col: &str,
+    y_col: &str,
+    options: Bin2DOptions,
+) -> DataFrame {
+    let cells = bin2d_cells(grid, table, x_col, y_col, options);
     let schema = vec![
         col_def("x_start", DataType::Float),
         col_def("x_end", DataType::Float),
@@ -628,14 +669,15 @@ pub fn bin2d(table: &dyn Table, x_col: &str, y_col: &str, options: Bin2DOptions)
 }
 
 fn bin2d_cells(
+    grid: &dyn Table,
     table: &dyn Table,
     x_col: &str,
     y_col: &str,
     options: Bin2DOptions,
 ) -> Vec<(f64, f64, f64, f64, i64, f64)> {
     let bins = options.bins.max(1);
-    let (x_min, x_max) = numeric_domain(table, x_col).unwrap_or((0.0, 1.0));
-    let (y_min, y_max) = numeric_domain(table, y_col).unwrap_or((0.0, 1.0));
+    let (x_min, x_max) = numeric_domain(grid, x_col).unwrap_or((0.0, 1.0));
+    let (y_min, y_max) = numeric_domain(grid, y_col).unwrap_or((0.0, 1.0));
     let (x_start, x_width, x_bins) = bin_layout(
         x_min,
         x_max,

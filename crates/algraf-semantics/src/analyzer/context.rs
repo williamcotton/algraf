@@ -214,7 +214,10 @@ impl<'a> Analyzer<'a> {
         loop {
             let name = format!("__{}_{}", prefix, self.synthetic_counter);
             self.synthetic_counter += 1;
-            if !self.derived.contains_key(&name) && !self.reserved_derived_names.contains(&name) {
+            if !self.table_names.contains(&name)
+                && !self.derived.contains_key(&name)
+                && !self.reserved_derived_names.contains(&name)
+            {
                 return name;
             }
         }

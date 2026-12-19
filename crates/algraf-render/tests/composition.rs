@@ -1,0 +1,87 @@
+mod common;
+use algraf_render::{DrawOp, DrawRole};
+use common::*;
+
+const HOST: &str = "city,x,y,v,n,team,zone,lo,hi\nA,1,2,10,1,U,E,1,10\nB,2,3,40,2,V,E,2,20\n";
+const SAMPLES: &str = "city,n,z,part\nA,1,1,P\nA,1,2,Q\nA,1,3,P\nB,2,4,P\nB,3,5,Q\nB,4,6,P\n";
+const HIST: &str = r#"Chart(data: "host.csv") {
+    Table samples = "samples.csv"
+    Glyph hist(data: samples, key: city) {
+        Space(n) { Histogram(binWidth: 1, boundary: 0) }
+    }
+    Space(x * y) { hist(width: 60) }
+}"#;
+
+fn occupied(source: &str, hosts: &str, samples: &str) -> Vec<f64> {
+    draw_list_with_tables(source, hosts, &[("samples", samples)])
+        .ops
+        .into_iter()
+        .filter_map(|op| match op {
+            DrawOp::Rect {
+                role: DrawRole::Mark,
+                height,
+                ..
+            } if height > 0. => Some(height),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn generated_bins_follow_the_child_selection_and_share_only_the_grid() {
+    let heights = occupied(HIST, HOST, SAMPLES);
+    assert_eq!(heights.len(), 4, "{heights:?}");
+    assert!((heights[0] - 3. * heights[1]).abs() < 1e-6);
+    assert_eq!(
+        heights,
+        occupied(HIST, &HOST.replace("10,1,", "10,5,"), SAMPLES)
+    );
+    assert_eq!(heights, occupied(HIST, "city,x,y\nA,1,2\nB,2,3\n", SAMPLES));
+    let edited = occupied(HIST, HOST, &SAMPLES.replace("A,1,1", "A,4,1"));
+    assert_eq!(edited.len(), 5);
+    assert!((edited[0] - 2. * edited[1]).abs() < 1e-6);
+    assert!(edited[1..].iter().all(|h| (h - edited[1]).abs() < 1e-6));
+    let repeated = "city,x,y\nA,1,2\nA,2,2\nB,3,3\nC,4,4\n";
+    assert_eq!(occupied(HIST, repeated, SAMPLES).len(), 5);
+    let twice = HIST.replace("hist(width: 60)", "hist(width: 60) hist(width: 60)");
+    assert_eq!(occupied(&twice, HOST, SAMPLES).len(), 8);
+}
+
+#[test]
+fn explicit_count_reference_and_nested_composite_keys() {
+    let reference = r#"Chart(data: "host.csv") {
+        Table samples = "samples.csv"
+        Derive bins from samples = SummaryBin(n, n, by: [city], reducer: "count", binWidth: 1, boundary: 0)
+        Glyph hist(data: bins, key: city) {
+            Space(bin_start * count) { Rect(xmin: bin_start, xmax: bin_end, ymin: 0, ymax: count) }
+        }
+        Space(x * y) { hist(width: 60) }
+    }"#;
+    for samples in [SAMPLES.to_owned(), SAMPLES.replace("A,1,1", "A,4,1")] {
+        assert_eq!(
+            occupied(reference, HOST, &samples),
+            occupied(HIST, HOST, &samples)
+        );
+    }
+    let nested = r#"Chart(data: "host.csv") {
+        Table samples = "samples.csv"
+        Table groups = "groups.csv"
+        Glyph hist(data: samples, key: [city => outer.city, part => part], scales: "local") {
+            Space(n) { Histogram(binWidth: 1, boundary: 0) }
+        }
+        Glyph panel(data: groups, key: city) {
+            Space(x * y) { hist(width: 30) }
+        }
+        Space(x * y) { panel(width: 90) }
+    }"#;
+    let groups = "city,part,x,y\nA,P,1,2\nB,P,2,3\nB,,3,2\n";
+    let samples = format!("{SAMPLES}B,5,7,\n");
+    let draw = draw_list_with_tables(nested, HOST, &[("groups", groups), ("samples", &samples)]);
+    assert_eq!(
+        draw.ops
+            .iter()
+            .filter(|op| matches!(op,DrawOp::Rect{role:DrawRole::Mark,height,..} if *height>0.))
+            .count(),
+        3
+    );
+}

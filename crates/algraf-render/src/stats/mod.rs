@@ -5,7 +5,7 @@
 //! helper in `util`, making stable output ordering an explicit module-boundary
 //! contract (spec §18.12).
 
-mod bin;
+pub(crate) mod bin;
 mod density;
 mod primitive;
 mod smooth;
@@ -13,10 +13,7 @@ mod summary;
 pub(crate) mod util;
 mod zfield;
 
-pub use bin::{
-    bin2d, bin_blended, bin_grouped, bin_with_options, hexbin, hexbin_frame, Bin2DOptions,
-    BinClosed, BinInterval, BinOptions,
-};
+pub use bin::{hexbin, hexbin_frame, Bin2DOptions, BinClosed, BinInterval, BinOptions};
 pub use density::{density, density_blended, density_values, DensityOptions, DensityPoint};
 pub use primitive::{
     curve_sample, interval_middles, interval_rects, interval_segments, jitter_points,

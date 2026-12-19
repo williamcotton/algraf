@@ -251,7 +251,10 @@ impl Analyzer<'_> {
                         scales.clone(),
                         histogram_annotations.clone(),
                     ) {
-                        analysis.derived.push(derive);
+                        analysis.derived.push(DeriveIr {
+                            data: data_ref.clone(),
+                            ..derive
+                        });
                         analysis.spaces.push(histogram_space);
                     }
                 }
@@ -275,7 +278,10 @@ impl Analyzer<'_> {
                         guides.clone(),
                         scales.clone(),
                     ) {
-                        analysis.derived.push(derive);
+                        analysis.derived.push(DeriveIr {
+                            data: data_ref.clone(),
+                            ..derive
+                        });
                         analysis.spaces.push(freq_space);
                     }
                 }
@@ -299,7 +305,10 @@ impl Analyzer<'_> {
                         guides.clone(),
                         scales.clone(),
                     ) {
-                        analysis.derived.push(derive);
+                        analysis.derived.push(DeriveIr {
+                            data: data_ref.clone(),
+                            ..derive
+                        });
                         analysis.spaces.push(bin2d_space);
                     }
                 }
@@ -323,7 +332,10 @@ impl Analyzer<'_> {
                         guides.clone(),
                         scales.clone(),
                     ) {
-                        analysis.derived.push(derive);
+                        analysis.derived.push(DeriveIr {
+                            data: data_ref.clone(),
+                            ..derive
+                        });
                         analysis.spaces.push(density_space);
                     }
                 }
@@ -348,7 +360,10 @@ impl Analyzer<'_> {
                         guides.clone(),
                         scales.clone(),
                     ) {
-                        analysis.derived.push(derive);
+                        analysis.derived.push(DeriveIr {
+                            data: data_ref.clone(),
+                            ..derive
+                        });
                         analysis.spaces.push(count_space);
                     }
                 }
@@ -1137,6 +1152,19 @@ impl Analyzer<'_> {
                     Some((data_ref.clone(), child_table.clone())),
                     &glyph_scales,
                 );
+                for derive in &mut analysis.derived {
+                    if derive.data == data_ref
+                        && derive.scope == StatScopeIr::Space
+                        && analysis.spaces.iter().any(
+                            |s| matches!(&s.data, SpaceDataRef::Derived(n) if n == &derive.name),
+                        )
+                    {
+                        derive.scope = StatScopeIr::Glyph {
+                            keys: key.iter().map(|k| k.child.clone()).collect(),
+                            scales: scale_policy,
+                        };
+                    }
+                }
                 derived_out.extend(analysis.derived);
                 for child in &mut analysis.spaces {
                     if child.theme.is_none() {

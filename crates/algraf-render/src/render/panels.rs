@@ -1,7 +1,5 @@
-use std::collections::HashMap;
-
 use algraf_core::{codes, Diagnostic};
-use algraf_data::{DataFrame, Table};
+use algraf_data::Table;
 use algraf_semantics::{
     AxisSelectorIr, ChartIr, ColumnRef, CoordsIr, FacetGridIr, FacetLabelModeIr, FacetScaleModeIr,
     FrameIr, GeometryIr, GeometryKind, GuideIr, PropertyKey, ScaleIr, ScaleTargetIr, SpaceIr,
@@ -114,7 +112,7 @@ pub(super) struct PanelSlot<'a> {
 pub(super) fn build_render_plan<'t>(
     ir: &'t ChartIr,
     primary: &'t dyn Table,
-    derived: &'t HashMap<String, DataFrame>,
+    derived: &'t super::derived::Tables,
     theme: &Theme,
     cli_theme_override: Option<&str>,
     assets: &ImageAssets,
@@ -862,7 +860,7 @@ fn render_row_indices(table: &dyn Table, rows: Option<&[usize]>) -> Vec<usize> {
 fn build_root_panel<'t>(
     ir: &'t ChartIr,
     primary: &'t dyn Table,
-    derived: &'t HashMap<String, DataFrame>,
+    derived: &'t super::derived::Tables,
     theme: &Theme,
     cli_theme_override: Option<&str>,
     limits: &RenderLimits,
@@ -908,7 +906,7 @@ fn build_root_panel<'t>(
 pub(super) fn planned_panel<'t>(
     ir: &'t ChartIr,
     primary: &'t dyn Table,
-    derived: &'t HashMap<String, DataFrame>,
+    derived: &'t super::derived::Tables,
     theme: &Theme,
     cli_theme_override: Option<&str>,
     limits: &RenderLimits,
@@ -967,7 +965,7 @@ pub(super) fn planned_panel<'t>(
 fn plan_layers<'t>(
     ir: &'t ChartIr,
     primary: &'t dyn Table,
-    derived: &'t HashMap<String, DataFrame>,
+    derived: &'t super::derived::Tables,
     theme: &Theme,
     cli_theme_override: Option<&str>,
     limits: &RenderLimits,
@@ -1150,7 +1148,7 @@ pub(super) fn panel_slots<'a>(layout: &'a Layout, panels: &'a [Panel<'a>]) -> Ve
 fn x_label_bottom_extra(
     ir: &ChartIr,
     primary: &dyn Table,
-    derived: &HashMap<String, DataFrame>,
+    derived: &super::derived::Tables,
     provisional: &Layout,
     theme: &Theme,
 ) -> f64 {
@@ -1213,7 +1211,7 @@ fn x_label_bottom_extra(
 fn y_label_left_extra(
     ir: &ChartIr,
     primary: &dyn Table,
-    derived: &HashMap<String, DataFrame>,
+    derived: &super::derived::Tables,
     provisional: &Layout,
     theme: &Theme,
 ) -> f64 {
@@ -1303,7 +1301,7 @@ pub(super) fn caption_line_count(text: &str) -> usize {
 fn facet_panel_count(
     ir: &ChartIr,
     primary: &dyn Table,
-    derived: &HashMap<String, DataFrame>,
+    derived: &super::derived::Tables,
 ) -> Option<usize> {
     ir.spaces
         .iter()
@@ -1380,7 +1378,7 @@ impl AxisExtent {
 fn shared_axis_extent(
     ir: &ChartIr,
     primary: &dyn Table,
-    derived: &HashMap<String, DataFrame>,
+    derived: &super::derived::Tables,
     axis: AxisSelectorIr,
 ) -> AxisExtent {
     let mut extent = AxisExtent::default();

@@ -31,6 +31,7 @@ charts=(
     dodged_histogram
     astronauts
     temperature_histograms
+    city_histograms
     facet
     connected_scatter
     barcode

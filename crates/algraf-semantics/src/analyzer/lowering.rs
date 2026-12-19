@@ -959,6 +959,7 @@ impl Analyzer<'_> {
         let options = self.density_options(density);
         let output_schema = density_output_schema();
         let derive = DeriveIr {
+            scope: StatScopeIr::Space,
             name: name.clone(),
             data: SpaceDataRef::Primary,
             stat: StatCallIr {
@@ -1011,6 +1012,7 @@ impl Analyzer<'_> {
         let name = self.next_synthetic("density");
         let options = self.density_options(density);
         let derive = DeriveIr {
+            scope: StatScopeIr::Space,
             name: name.clone(),
             data: SpaceDataRef::Primary,
             stat: StatCallIr {
@@ -1162,17 +1164,6 @@ impl Analyzer<'_> {
             }
         };
 
-        // Only desugar when reading the primary table; counts over derived
-        // tables are not meaningful in 0.1.
-        if !matches!(data_ref, SpaceDataRef::Primary) {
-            self.diag(Diagnostic::error(
-                codes::E1302,
-                "Bar(stat: \"count\") must read from the primary table",
-                bar.span,
-            ));
-            return None;
-        }
-
         let name = self.next_synthetic("count");
 
         let output_schema = count_output_schema(
@@ -1193,8 +1184,9 @@ impl Analyzer<'_> {
         };
 
         let derive = DeriveIr {
+            scope: StatScopeIr::Space,
             name: name.clone(),
-            data: SpaceDataRef::Primary,
+            data: data_ref.clone(),
             stat: StatCallIr {
                 kind: StatKind::Count,
                 input: stat_input,
@@ -1381,6 +1373,7 @@ fn stat_derive_for_data(
     span: Span,
 ) -> DeriveIr {
     DeriveIr {
+        scope: StatScopeIr::Space,
         name,
         data,
         stat: StatCallIr {

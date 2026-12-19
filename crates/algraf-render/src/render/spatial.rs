@@ -1,7 +1,5 @@
-use std::collections::HashMap;
-
 use algraf_core::{codes, Diagnostic};
-use algraf_data::{DataFrame, DataType, DataValueRef, Table};
+use algraf_data::{DataType, DataValueRef, Table};
 use algraf_semantics::{ChartIr, FrameIr, SpaceIr};
 
 use crate::layout::Rect;
@@ -100,7 +98,7 @@ impl SpatialPlan {
 pub(super) fn build_spatial_plan(
     ir: &ChartIr,
     primary: &dyn Table,
-    derived: &HashMap<String, DataFrame>,
+    derived: &super::derived::Tables,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Option<SpatialPlan> {
     let spatial: Vec<&SpaceIr> = ir.spaces.iter().filter(|s| is_spatial_space(s)).collect();

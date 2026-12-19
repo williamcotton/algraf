@@ -24,7 +24,7 @@ pub use ir::{
     PanelSpacingIr, PolarDirectionIr, PolarThetaIr, PropertyKey, QqDistributionIr,
     ScaleExpansionIr, ScaleIr, ScaleModeIr, ScaleTargetIr, ScaleTypeIr, SettingValue,
     SmoothMethodIr, SpaceDataRef, SpaceIr, SpaceLayerIr, SpatialPredicateIr, StatCallIr, StatKind,
-    StatOptionsIr, StepDirectionIr, SummaryReducerIr, TableDeclIr, TemporalFormatIr,
+    StatOptionsIr, StatScopeIr, StepDirectionIr, SummaryReducerIr, TableDeclIr, TemporalFormatIr,
     TemporalTickIntervalIr, TemporalTickUnitIr, TextAlignIr, ThemeIr, ThemeLineIr, ThemeOverrides,
     ThemeRectIr, ThemeTextIr, PROPERTY_KEYS,
 };

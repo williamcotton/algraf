@@ -1,0 +1,13 @@
+Chart(data: "temperature_cities.csv", width: 680, height: 260,
+      title: "Noon temperatures by city", subtitle: "Five days per city · 5 °F bins on a shared scale") {
+    Theme(name: "void")
+    Table readings = "temperature_readings.csv"
+    Glyph distribution(data: readings, key: city, scales: "shared") {
+        Space(noon) { Histogram(binWidth: 5, boundary: 0, fill: "#197c80") }
+    }
+    Space(x * y) {
+        Scale(axis: x, domain: [0.4, 3.6])
+        distribution(width: 180, height: 100)
+        Text(label: city, dy: 68, anchor: "middle")
+    }
+}

@@ -1053,6 +1053,28 @@ Chart(data: "temperature_readings.csv", width: 700, height: 380,
 
 ![temperature_histograms](temperature_histograms.svg)
 
+## Histograms inside glyphs
+
+Each glyph counts its own five noon readings. The common bin edges and count scale make the distributions comparable.
+
+```algraf
+Chart(data: "temperature_cities.csv", width: 680, height: 260,
+      title: "Noon temperatures by city", subtitle: "Five days per city · 5 °F bins on a shared scale") {
+    Theme(name: "void")
+    Table readings = "temperature_readings.csv"
+    Glyph distribution(data: readings, key: city, scales: "shared") {
+        Space(noon) { Histogram(binWidth: 5, boundary: 0, fill: "#197c80") }
+    }
+    Space(x * y) {
+        Scale(axis: x, domain: [0.4, 3.6])
+        distribution(width: 180, height: 100)
+        Text(label: city, dy: 68, anchor: "middle")
+    }
+}
+```
+
+![city_histograms](city_histograms.svg)
+
 ## Frequency polygon
 
 `FreqPoly` uses the same binning controls as `Histogram`, but connects bin

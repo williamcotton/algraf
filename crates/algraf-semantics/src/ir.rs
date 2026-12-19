@@ -841,11 +841,24 @@ pub struct ScaleExpansionIr {
 /// A derived table produced by a `Derive` declaration (spec §13.4).
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeriveIr {
+    /// Generated work is evaluated on the enclosing selection. Explicit
+    /// derives always run once on their declared table.
+    pub scope: StatScopeIr,
     pub name: String,
     pub data: SpaceDataRef,
     pub stat: StatCallIr,
     pub output_schema: Vec<ColumnDefIr>,
     pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum StatScopeIr {
+    Chart,
+    Space,
+    Glyph {
+        keys: Vec<ColumnRef>,
+        scales: GlyphScalePolicyIr,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]

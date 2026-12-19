@@ -575,7 +575,7 @@ fn render_with_backend<B: RenderBackend>(
     };
     let limits = options.limits;
     let mut diagnostics = Vec::new();
-    let derived = derived::compute_derived(ir, primary, named_tables);
+    let derived = derived::compute_derived(ir, primary, named_tables, &mut diagnostics);
     // Planning half: resolve everything to draw into a render scene.
     let plan = panels::build_render_plan(
         ir,

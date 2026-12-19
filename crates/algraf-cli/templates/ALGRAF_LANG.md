@@ -757,6 +757,10 @@ predicate:     "within"
 
 Use the implemented stat names exactly, including capitalization.
 
+### Statistics in a glyph
+
+Histogram, FreqPoly, Bin2D, Density, count Bar and interval marks inherit the active table. Each glyph reduces its matched rows independently. Shared scales pool domains and bin edges. An explicit chart Derive runs once on its declared source.
+
 ## Complete Geometry Property Reference
 
 Required properties are marked with `*`.
