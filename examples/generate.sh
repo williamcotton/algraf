@@ -35,6 +35,7 @@ charts=(
     city_ranges
     weekly_band
     weekly_facets
+    tagged_temperatures
     polar_week
     facet
     connected_scatter

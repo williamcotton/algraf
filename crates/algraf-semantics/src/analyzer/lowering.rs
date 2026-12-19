@@ -968,6 +968,7 @@ impl Analyzer<'_> {
         let options = self.density_options(density);
         let output_schema = density_output_schema();
         let derive = DeriveIr {
+            panel: None,
             scope: StatScopeIr::Space,
             name: name.clone(),
             data: SpaceDataRef::Primary,
@@ -1022,6 +1023,7 @@ impl Analyzer<'_> {
         let name = self.next_synthetic("density");
         let options = self.density_options(density);
         let derive = DeriveIr {
+            panel: None,
             scope: StatScopeIr::Space,
             name: name.clone(),
             data: SpaceDataRef::Primary,
@@ -1195,6 +1197,7 @@ impl Analyzer<'_> {
         };
 
         let derive = DeriveIr {
+            panel: None,
             scope: StatScopeIr::Space,
             name: name.clone(),
             data: data_ref.clone(),
@@ -1385,6 +1388,7 @@ fn stat_derive_for_data(
     span: Span,
 ) -> DeriveIr {
     DeriveIr {
+        panel: None,
         scope: StatScopeIr::Space,
         name,
         data,

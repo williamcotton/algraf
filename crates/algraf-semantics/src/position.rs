@@ -251,3 +251,17 @@ impl GeometryKind {
         }
     }
 }
+
+/// A projection retains the original row, each occurrence's label and a
+/// scalar recipe per generated column. All names are allocated in the
+/// source schema, so a generated value can never replace an authored one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ObservationIr {
+    pub source: crate::SpaceDataRef,
+    pub name: String,
+    pub arm_major: bool,
+    pub series: Option<ColumnRef>,
+    pub labels: Vec<String>,
+    pub columns: Vec<(ColumnRef, Vec<ScalarIr>)>,
+    pub family: Option<(ColumnRef, Vec<ColumnRef>)>,
+}

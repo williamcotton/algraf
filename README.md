@@ -379,6 +379,27 @@ Chart(data: "temperature_readings.csv", width: 760, height: 300,
 
 ![weekly_facets](examples/weekly_facets.svg)
 
+### Tagged measurements in 1.0
+
+Every row contributes two positions. The generated series key keeps the high and low lines separate inside each city panel.
+
+```algraf
+Algraf(version: "1.0")
+Chart(data: "temperature_readings.csv", width: 800, height: 330,
+      title: "Highs and lows by city") {
+    Theme(name: "minimal")
+    Layout(facetColumns: 3)
+    Guide(axis: y, label: "Temperature (°F)")
+    Space((day * (low + high)) / city) {
+        Scale(stroke: series, label: "Reading")
+        Line(stroke: series, strokeWidth: 2.5)
+        Point(fill: series, size: 3, legend: false)
+    }
+}
+```
+
+![tagged_temperatures](examples/tagged_temperatures.svg)
+
 ### Polar facets
 
 The city key selects the observations in each panel before the polar transform maps weekdays to angles.

@@ -137,6 +137,8 @@ pub(super) enum StyleFragmentLookup {
 }
 
 pub(super) struct Analyzer<'a> {
+    pub(super) structural: bool,
+    pub(super) observations: Vec<crate::position::ObservationIr>,
     pub(super) primary: &'a [ColumnDef],
     pub(super) allow_unknown_primary_columns: bool,
     /// Schemas of chart-scoped named tables, keyed by declaration name.
@@ -176,6 +178,8 @@ impl<'a> Analyzer<'a> {
         allow_unknown_primary_columns: bool,
     ) -> Self {
         Analyzer {
+            structural: false,
+            observations: Vec::new(),
             primary,
             allow_unknown_primary_columns,
             table_schemas,

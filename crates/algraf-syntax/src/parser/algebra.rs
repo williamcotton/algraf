@@ -30,9 +30,10 @@ impl Parser {
     /// then blend `+`. Right binding power exceeds left for left-associativity.
     pub(super) fn current_binding_power(&self) -> Option<(u8, u8)> {
         match self.current_kind() {
-            TokenKind::Plus => Some((1, 2)),
-            TokenKind::Star => Some((3, 4)),
-            TokenKind::Slash => Some((5, 6)),
+            TokenKind::Ident(name) if name == "by" => Some((1, 2)),
+            TokenKind::Plus => Some((5, 6)),
+            TokenKind::Star => Some((7, 8)),
+            TokenKind::Slash => Some((11, 12)),
             _ => None,
         }
     }

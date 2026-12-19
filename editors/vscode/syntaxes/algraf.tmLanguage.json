@@ -206,7 +206,7 @@
       "patterns": [
         {
           "name": "keyword.operator.algebra.algraf",
-          "match": "[*/+]"
+          "match": "[*/+]|\\bby\\b(?!\\s*:)"
         },
         {
           "name": "keyword.operator.map.algraf",

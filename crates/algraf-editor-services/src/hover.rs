@@ -133,7 +133,9 @@ fn hover_for_ident(
         return Some(declaration_hover(doc));
     }
     if let Some(meta) = source_constructor_meta(name) {
-        if meta.name != "Sqlite" || (state.text.contains("0.21") && state.text.contains("\"sql\""))
+        if meta.name != "Sqlite"
+            || ((state.text.contains("0.21") || state.text.contains("1.0"))
+                && state.text.contains("\"sql\""))
         {
             return Some(format!("**Source {}**\n\n{}", inline_code(name), meta.doc));
         }
@@ -141,7 +143,7 @@ fn hover_for_ident(
     match name {
         "Algraf" => {
             return Some(
-                "**Algraf source header**\n\nDeclares the source language version and optional feature gates."
+                "**Algraf source header**\n\nDeclares the source language version and optional feature gates. Version `1.0` enables tagged alternatives, right-key nesting and structural grouping with `by`."
                     .to_string(),
             );
         }

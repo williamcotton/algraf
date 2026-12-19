@@ -36,6 +36,7 @@ mod lowering;
 mod properties;
 mod scales;
 mod stats;
+mod structural;
 mod tables;
 mod themes;
 

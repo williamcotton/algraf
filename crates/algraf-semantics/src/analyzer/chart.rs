@@ -41,6 +41,7 @@ impl Analyzer<'_> {
     // --- Chart (spec §13.17 phases 2, 6–8) ---
 
     pub(super) fn chart(&mut self, chart: &ChartBlock) -> Option<ChartIr> {
+        self.structural=chart.syntax().ancestors().find_map(Root::cast).and_then(|root|root.source_header()).is_some_and(|header|header.args().iter().any(|a|a.key().as_deref()==Some("version")&& matches!(a.value(),Some(ValueExpr::Literal(lit)) if matches!(lit.text().as_deref(),Some("\"1.0\""|"\"1.0.0\"")))));
         self.reserved_derived_names = chart_derived_names(chart);
         self.collect_document_let_decls(&document_lets_for_chart(chart));
 
@@ -134,6 +135,16 @@ impl Analyzer<'_> {
         if let Some(grid) = &layout.facet_grid {
             for space in &spaces {
                 let Some((_, key)) = space.frame.facet() else {
+                    if self.structural {
+                        self.diag(
+                            Diagnostic::error(
+                                codes::E1307,
+                                "a 1.0 grid must arrange an existing space family",
+                                space.span,
+                            )
+                            .with_help("nest the complete plane under the grid key using /"),
+                        );
+                    }
                     continue;
                 };
                 for other in grid.rows.iter().chain(grid.columns.iter()) {
@@ -148,6 +159,8 @@ impl Analyzer<'_> {
         }
 
         Some(ChartIr {
+            structural: self.structural,
+            observations: std::mem::take(&mut self.observations),
             data_source,
             tables,
             derived_tables,

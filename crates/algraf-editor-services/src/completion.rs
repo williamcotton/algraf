@@ -537,7 +537,14 @@ fn declaration_value_items(
     active_key: &str,
 ) -> Vec<CompletionItem> {
     match (decl, active_key) {
-        ("Algraf", "version") => vec![value_item("\"0.21\"", "Algraf v0.21 source version")],
+        ("Space", "missing") => ["gap", "zero", "omit"]
+            .into_iter()
+            .map(|s| value_item(&format!("\"{s}\""), "Algraf 1.0 missing-cell policy"))
+            .collect(),
+        ("Algraf", "version") => vec![
+            value_item("\"1.0\"", "Structural algebra and explicit partitions"),
+            value_item("\"0.21\"", "Algraf v0.21 source version"),
+        ],
         ("Algraf", "features") => {
             vec![value_item(
                 "[\"sql\", \"network\", \"plugins\", \"experimental\"]",
@@ -761,7 +768,9 @@ fn sql_feature_enabled(text: &str) -> bool {
                         }
                         _ => None,
                     })
-                    .is_some_and(|version| version == "0.21" || version == "0.21.0");
+                    .is_some_and(|version| {
+                        matches!(version.as_str(), "0.21" | "0.21.0" | "1.0" | "1.0.0")
+                    });
             }
             Some("features") => {
                 feature_ok = arg

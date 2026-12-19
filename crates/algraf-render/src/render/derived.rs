@@ -47,6 +47,8 @@ pub(super) fn smooth_options(
 #[derive(Default)]
 struct Partitioned {
     frames: Vec<DataFrame>,
+    facet: Option<String>,
+    labels: Vec<String>,
     addresses: Vec<(usize, usize)>,
     outputs: HashMap<usize, std::ops::Range<usize>>,
 }
@@ -60,6 +62,9 @@ impl Table for Partitioned {
     }
     fn value(&self, name: &str, row: usize) -> Option<algraf_data::DataValueRef<'_>> {
         let &(partition, offset) = self.addresses.get(row)?;
+        if self.facet.as_deref() == Some(name) {
+            return Some(algraf_data::DataValueRef::String(&self.labels[partition]));
+        }
         self.frames[partition].value(name, offset)
     }
     fn column(&self, _: &str) -> Option<algraf_data::ColumnView<'_>> {
@@ -70,6 +75,7 @@ impl Table for Partitioned {
 pub(super) struct Tables {
     frames: HashMap<String, DataFrame>,
     scoped: HashMap<String, Partitioned>,
+    origins: HashMap<String, Vec<usize>>,
     empty: DataFrame,
 }
 
@@ -78,7 +84,23 @@ impl Tables {
         let SpaceDataRef::Derived(name) = data else {
             return None;
         };
+        if let Some(origins) = self.origins.get(name) {
+            let selected = input
+                .iter()
+                .copied()
+                .collect::<std::collections::HashSet<_>>();
+            return Some(
+                origins
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, row)| selected.contains(row).then_some(i))
+                    .collect(),
+            );
+        }
         let table = self.scoped.get(name)?;
+        if table.outputs.is_empty() {
+            return None;
+        }
         // Each disjoint match set stores its range against its first source
         // row. Both an individual match and the sorted union contain it.
         Some(
@@ -166,6 +188,7 @@ pub(super) fn compute_derived(
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Tables {
     let mut tables = Tables {
+        origins: HashMap::new(),
         frames: named_tables.clone(),
         scoped: HashMap::new(),
         empty: DataFrame::new(vec![], vec![]),
@@ -180,20 +203,37 @@ pub(super) fn compute_derived(
         }
     }
     let mut work = Partitions::new();
-    for d in &ir.derived_tables {
-        if matches!(d.scope, StatScopeIr::Glyph { .. }) {
-            work.entry(d.name.clone()).or_default();
-            continue;
+    for chart_phase in [true, false] {
+        if !chart_phase {
+            for plan in &ir.observations {
+                let source = active_table(&plan.source, primary, &tables);
+                let (frame, origins) = super::observations::expand(plan, source);
+                tables.origins.insert(plan.name.clone(), origins);
+                tables.frames.insert(plan.name.clone(), frame);
+            }
         }
-        let source = active_table(&d.data, primary, &tables);
-        if let Some(frame) = evaluate(d, source, source, &tables.frames) {
-            tables.frames.insert(d.name.clone(), frame);
-        } else {
-            diagnostics.push(Diagnostic::error(
-                codes::R0006,
-                format!("missing result for `{}`", d.name),
-                d.span,
-            ));
+        for d in ir
+            .derived_tables
+            .iter()
+            .filter(|d| (d.scope == StatScopeIr::Chart) == chart_phase)
+        {
+            if matches!(d.scope, StatScopeIr::Glyph { .. }) {
+                work.entry(d.name.clone()).or_default();
+                continue;
+            }
+            if d.panel.is_some() {
+                continue;
+            }
+            let source = active_table(&d.data, primary, &tables);
+            if let Some(frame) = evaluate(d, source, source, &tables.frames) {
+                tables.frames.insert(d.name.clone(), frame);
+            } else {
+                diagnostics.push(Diagnostic::error(
+                    codes::R0006,
+                    format!("missing result for `{}`", d.name),
+                    d.span,
+                ));
+            }
         }
     }
     if !work.is_empty() {
@@ -202,34 +242,70 @@ pub(super) fn compute_derived(
         }
     }
     for d in &ir.derived_tables {
-        let StatScopeIr::Glyph { scales, .. } = &d.scope else {
-            continue;
-        };
         let source = active_table(&d.data, primary, &tables);
-        let groups = &work[&d.name];
-        let pooled = groups.values().flatten().copied().collect::<Vec<_>>();
+        let (shared_scale, projected) = match &d.scope {
+            StatScopeIr::Glyph { scales, .. } => (
+                *scales == GlyphScalePolicyIr::Shared,
+                work[&d.name]
+                    .iter()
+                    .map(|(&key, rows)| {
+                        (
+                            Some(key),
+                            tables
+                                .selection(&d.data, rows)
+                                .unwrap_or_else(|| rows.clone()),
+                        )
+                    })
+                    .collect::<Vec<_>>(),
+            ),
+            _ if d.panel.is_some() => (true, vec![(None, (0..source.row_count()).collect())]),
+            _ => continue,
+        };
+        let groups = &projected;
+        let pooled = groups
+            .iter()
+            .flat_map(|(_, v)| v)
+            .copied()
+            .collect::<Vec<_>>();
         let shared = RowSubsetTable::new(source, &pooled);
         let mut result = Partitioned::default();
-        for (&first, rows) in groups {
-            let local = RowSubsetTable::new(source, rows);
-            let grid = if *scales == GlyphScalePolicyIr::Shared {
-                &shared
+        for (first, rows) in groups {
+            let start = result.row_count();
+            let mut parts = Vec::<(String, Vec<usize>)>::new();
+            if let Some(key) = &d.panel {
+                result.facet = Some(key.name.clone());
+                let mut lookup = HashMap::new();
+                for &r in rows {
+                    let label = crate::scale::cell_category(source, &key.name, r)
+                        .unwrap_or_else(|| "∅".into());
+                    let slot = *lookup.entry(label.clone()).or_insert_with(|| {
+                        parts.push((label, vec![]));
+                        parts.len() - 1
+                    });
+                    parts[slot].1.push(r);
+                }
             } else {
-                &local
-            };
-            if let Some(frame) = evaluate(d, &local, grid, &tables.frames) {
-                let start = result.row_count();
-                result
-                    .addresses
-                    .extend((0..frame.row_count()).map(|i| (result.frames.len(), i)));
-                result.outputs.insert(first, start..result.row_count());
-                result.frames.push(frame);
-            } else {
-                diagnostics.push(Diagnostic::error(
-                    codes::R0006,
-                    format!("missing result for `{}`", d.name),
-                    d.span,
-                ));
+                parts.push((String::new(), rows.clone()));
+            }
+            for (label, selection) in parts {
+                let local = RowSubsetTable::new(source, &selection);
+                let grid = if shared_scale { &shared } else { &local };
+                if let Some(frame) = evaluate(d, &local, grid, &tables.frames) {
+                    result
+                        .addresses
+                        .extend((0..frame.row_count()).map(|i| (result.frames.len(), i)));
+                    result.labels.push(label);
+                    result.frames.push(frame);
+                } else {
+                    diagnostics.push(Diagnostic::error(
+                        codes::R0006,
+                        format!("missing result for `{}`", d.name),
+                        d.span,
+                    ));
+                }
+            }
+            if let Some(first) = first {
+                result.outputs.insert(*first, start..result.row_count());
             }
         }
         tables.scoped.insert(d.name.clone(), result);

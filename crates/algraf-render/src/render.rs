@@ -27,6 +27,7 @@ mod glyph_paint;
 mod glyph_plan;
 mod legend;
 mod metadata;
+mod observations;
 mod panel_space;
 mod panels;
 mod raster;

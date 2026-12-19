@@ -208,6 +208,18 @@ const SPACE_DOC_ARGS: &[ArgDoc] = &[
         doc: "Spatial projection alias or PROJ string.",
     },
     ArgDoc {
+        name: "orderBy",
+        value: "[column, ...]",
+        default: None,
+        doc: "Stable structural traversal order in 1.0.",
+    },
+    ArgDoc {
+        name: "missing",
+        value: "gap | omit | zero",
+        default: Some("gap"),
+        doc: "Missing-cell policy in 1.0.",
+    },
+    ArgDoc {
         name: "zoomX",
         value: "[number | null, number | null]",
         default: None,

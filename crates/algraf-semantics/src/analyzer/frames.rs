@@ -39,7 +39,7 @@ impl Analyzer<'_> {
         inherited_scales: &[ScaleIr],
     ) -> SpaceAnalysis {
         let span = node_span(space.syntax());
-        let (data_ref, table) = self.space_data(space, default_data);
+        let (mut data_ref, mut table) = self.space_data(space, default_data);
 
         let previous_row_context = self.row_context_tables.clone();
         let previous_space_vars = self.space_vars.clone();
@@ -63,14 +63,35 @@ impl Analyzer<'_> {
         self.space_vars = scope_vars;
 
         let frame_expr = space.frame();
-        let frame = match frame_expr.as_ref() {
-            Some(expr) => {
-                let frame = self.build_frame(expr, &table);
-                self.check_cartesian_arity(&frame, node_span(expr.syntax()));
-                self.check_facet_variable(&frame);
-                frame
+        if !self.structural {
+            for arg in space.args() {
+                if matches!(arg.key().as_deref(), Some("missing" | "orderBy")) {
+                    self.diag(Diagnostic::error(
+                        codes::E1309,
+                        "structural traversal requires Algraf 1.0",
+                        node_span(arg.syntax()),
+                    ));
+                }
             }
-            None => FrameIr::Invalid,
+        }
+        let mut traversal = TraversalIr::default();
+        let mut family = None;
+        let frame = if self.structural {
+            let compiled = self.structural_frame(space, &mut table, &mut data_ref);
+            traversal = compiled.traversal;
+            family = compiled.family;
+            self.row_context_tables[0] = table.clone();
+            compiled.frame
+        } else {
+            match frame_expr.as_ref() {
+                Some(expr) => {
+                    let frame = self.build_frame(expr, &table);
+                    self.check_cartesian_arity(&frame, node_span(expr.syntax()));
+                    self.check_facet_variable(&frame);
+                    frame
+                }
+                None => FrameIr::Invalid,
+            }
         };
         let projection = self.space_projection(space);
         let coords = self.space_coords(space, &frame, projection.is_some());
@@ -121,7 +142,22 @@ impl Analyzer<'_> {
                         }
                         continue;
                     }
-                    if let Some(geo) = self.geometry(&call, &frame, &coords, &table) {
+                    if let Some(mut geo) = self.geometry(&call, &frame, &coords, &table) {
+                        geo.traversal = traversal.clone();
+                        if geo.kind == GeometryKind::Histogram
+                            && !geo
+                                .mappings
+                                .iter()
+                                .any(|m| m.aesthetic == PropertyKey::Group)
+                        {
+                            if let Some(key) = traversal.groups.last() {
+                                geo.mappings.push(AestheticMapping {
+                                    aesthetic: PropertyKey::Group,
+                                    column: key.clone(),
+                                    span: key.span,
+                                });
+                            }
+                        }
                         let source_index = source_layers.len();
                         let geometry_index = geometry_layers.len();
                         source_layers.push(SpaceLayerIr::Geometry(geo.clone()));
@@ -397,6 +433,17 @@ impl Analyzer<'_> {
         // circular histogram (spec §16.16).
         for produced in &mut analysis.spaces {
             produced.projection.clone_from(&projection);
+            if let Some(key) = &family {
+                if let SpaceDataRef::Derived(name) = &produced.data {
+                    if let Some(d) = analysis.derived.iter_mut().find(|d| d.name == *name) {
+                        d.panel = Some(key.clone());
+                    }
+                }
+                produced.frame = FrameIr::Nested {
+                    outer: Box::new(produced.frame.clone()),
+                    inner: Box::new(FrameIr::Vector(key.clone())),
+                };
+            }
             produced.coords = coords;
             produced.view = view;
         }
@@ -1124,7 +1171,11 @@ impl Analyzer<'_> {
                     &glyph_scales,
                 );
                 for derive in &mut analysis.derived {
-                    if derive.data == data_ref
+                    if (derive.data == data_ref
+                        || self.observations.iter().any(|o| {
+                            o.source == data_ref
+                                && derive.data == SpaceDataRef::Derived(o.name.clone())
+                        }))
                         && derive.scope == StatScopeIr::Space
                         && analysis.spaces.iter().any(
                             |s| matches!(&s.data, SpaceDataRef::Derived(n) if n == &derive.name),
@@ -1499,7 +1550,7 @@ impl Analyzer<'_> {
 
     // --- Algebra frame (spec §8, §13.5) ---
 
-    fn build_frame(&mut self, expr: &AlgebraExpr, table: &ActiveTable) -> FrameIr {
+    pub(super) fn build_frame(&mut self, expr: &AlgebraExpr, table: &ActiveTable) -> FrameIr {
         match expr {
             AlgebraExpr::Name(name) => FrameIr::Vector(self.resolve_column(name, table)),
             AlgebraExpr::Call(call) => self.build_frame_call(call),
@@ -1550,6 +1601,14 @@ impl Analyzer<'_> {
             .unwrap_or(FrameIr::Invalid);
 
         match binary.op() {
+            Some(AlgebraOp::By) => {
+                self.diag(Diagnostic::error(
+                    codes::E1309,
+                    "structural grouping requires Algraf 1.0",
+                    node_span(binary.syntax()),
+                ));
+                FrameIr::Invalid
+            }
             Some(AlgebraOp::Cross) => cartesian_push(lhs, rhs),
             Some(AlgebraOp::Nest) => FrameIr::Nested {
                 outer: Box::new(lhs),
@@ -1622,7 +1681,7 @@ impl Analyzer<'_> {
     }
 
     /// Reject 3D-or-higher Cartesian spaces (spec §8.3, §13.14).
-    fn check_cartesian_arity(&mut self, frame: &FrameIr, span: Span) {
+    pub(super) fn check_cartesian_arity(&mut self, frame: &FrameIr, span: Span) {
         match frame {
             FrameIr::Cartesian(axes) => {
                 if axes.len() > 2 {
@@ -1652,7 +1711,7 @@ impl Analyzer<'_> {
         }
     }
 
-    fn check_facet_variable(&mut self, frame: &FrameIr) {
+    pub(super) fn check_facet_variable(&mut self, frame: &FrameIr) {
         if let Some((_, panel)) = frame.facet() {
             if panel.dtype != DataType::Unknown && !panel.dtype.is_categorical() {
                 self.diag(

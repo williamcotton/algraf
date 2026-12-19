@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.6 (1.0 series in progress)
+Status: 1.0.7 (1.0 series in progress)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -10707,7 +10707,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11274,6 +11274,10 @@ targeted algebra, space, and scale diagnostics)
 `E1306 3D Cartesian spaces are unsupported; use nesting for facets`
 
 `E1307 grid and space select conflicting facet keys`
+
+`E1308 incompatible spatial operands or invalid structural key`
+
+`E1309 source feature requires an Algraf 1.0 header`
 
 `E1401 statistic failed` (reserved for execution-time stat failures)
 
@@ -11957,10 +11961,10 @@ The canonical v0.21 spelling is `"0.21"`; `"0.21.0"` is accepted. Older
 supported minor versions such as `"0.20"` remain accepted. Unsupported future
 versions MUST emit a diagnostic while preserving parser recovery.
 
-The current validator accepts major zero with minor up through 21 and an
-optional numeric patch component. The package stamp does not extend that
-range. A 1.0 source header is still unsupported (`E0023`). The opt-in mode
-in §39 is a design proposal.
+The validator accepts major zero through minor 21 with an optional
+numeric patch, plus `"1.0"` and `"1.0.0"`. Only those last two headers
+select structural algebra for every chart in the document. Other versions
+emit E0023. Feature gates remain explicit in both modes.
 
 ### 30.2 Stability
 
@@ -12135,6 +12139,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.4 | [V1_0_4_PLAN.md](V1_0_4_PLAN.md) | Shared training and faithful legends | Implemented |
 | 1.0.5 | [V1_0_5_PLAN.md](V1_0_5_PLAN.md) | Typed spatial expressions and frames | Implemented |
 | 1.0.6 | [V1_0_6_PLAN.md](V1_0_6_PLAN.md) | Partitions, traversal and missing data | Implemented |
+| 1.0.7 | [V1_0_7_PLAN.md](V1_0_7_PLAN.md) | Source mode, grouping and tagged blends | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
@@ -13017,6 +13022,34 @@ diagnostics and compatibility remain governed by §§6–8, 13–17, 26 and
 30.1. In particular, examples below are design notation. The implementation
 sequence begins with [existing programs](V1_0_0_PLAN.md) and a
 [checked spatial model](V1_ARCHITECTURE_CHANGES.md#7-algebraic-data-types).
+
+### Implemented 1.0 source rules
+
+The following rules take precedence over legacy algebra in opted-in files.
+A Space accepts `by key` after the blend. It binds more loosely than
+`+` and refines any previous tuple. A key is one column. A layer group
+further refines the tuple. A display aesthetic does not split Line, Path,
+Ribbon or Area. In a band factor `inner / outer` puts the right key on
+the outside. A whole plane under `/` is a family. Legacy histogram dodge
+should be migrated with explicit dodge bounds when side-by-side bars
+are intended. A grid may only arrange existing keys.
+
+The operands of `+` MUST have matching ordered domains. Top-level choices
+traverse arms before rows. Independent product choices traverse rows before
+arms, left factor first. Each source occurrence contributes independently.
+The generated label is `series`, or `__series` if that name is occupied,
+then a numbered suffix. Duplicate labels receive occurrence numbers.
+Expansion is bounded at 4096 alternatives per row. E1308 reports
+incompatible roles or excessive expansion. E1309 reports use of a
+structural operator without the header.
+
+Space accepts `orderBy: [col, ...]` (stable ascending order) and
+`missing: "gap"` (default), `"omit"` or `"zero"`. Keys are resolved
+against the selected source including generated series. An explicit order
+overrides x sorting. Path otherwise follows input order. A sorted Line
+uses observed x positions in the selected panel as its grid. §14 specifies
+stack behavior. Use `by` for shared axes and `/` for separate panels.
+Formatting MUST NOT migrate an unversioned document.
 
 ### 39.1 A space has a domain and observations
 

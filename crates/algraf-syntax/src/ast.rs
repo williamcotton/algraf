@@ -712,6 +712,7 @@ impl CallValue {
 /// An algebra operator (spec section 11.11).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AlgebraOp {
+    By,
     /// `*` Cartesian product.
     Cross,
     /// `/` nesting.
@@ -724,6 +725,7 @@ impl AlgebraOp {
     /// The source symbol for this operator.
     pub fn symbol(self) -> &'static str {
         match self {
+            AlgebraOp::By => "by",
             AlgebraOp::Cross => "*",
             AlgebraOp::Nest => "/",
             AlgebraOp::Blend => "+",
@@ -867,6 +869,7 @@ impl AlgebraBinary {
             .children_with_tokens()
             .filter_map(|e| e.into_token())
             .find_map(|t| match t.kind() {
+                SyntaxKind::IDENT if t.text() == "by" => Some(AlgebraOp::By),
                 SyntaxKind::STAR => Some(AlgebraOp::Cross),
                 SyntaxKind::SLASH => Some(AlgebraOp::Nest),
                 SyntaxKind::PLUS => Some(AlgebraOp::Blend),

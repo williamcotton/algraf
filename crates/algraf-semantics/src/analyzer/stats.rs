@@ -560,6 +560,7 @@ impl Analyzer<'_> {
         };
 
         Some(DeriveIr {
+            panel: None,
             scope: StatScopeIr::Chart,
             name,
             data,

@@ -1,0 +1,210 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="330" viewBox="0 0 800 330" role="img" aria-label="Highs and lows by city">
+<title>Highs and lows by city</title>
+<rect class="algraf-background" x="0" y="0" width="800" height="330" fill="#ffffff" />
+<text class="algraf-title" x="60" y="24" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#222222">Highs and lows by city</text>
+<rect class="algraf-plot-area algraf-facet-panel" x="60" y="90" width="148.667" height="190" fill="#ffffff" />
+<rect class="algraf-plot-area algraf-facet-panel" x="280.667" y="90" width="148.667" height="190" fill="#ffffff" />
+<rect class="algraf-plot-area algraf-facet-panel" x="501.333" y="90" width="148.667" height="190" fill="#ffffff" />
+<g class="algraf-facet-strip">
+  <rect x="60" y="66" width="148.667" height="18" fill="#ffffff" />
+  <text x="134.333" y="80" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Austin</text>
+</g>
+<g class="algraf-facet-strip">
+  <rect x="280.667" y="66" width="148.667" height="18" fill="#ffffff" />
+  <text x="355" y="80" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Denver</text>
+</g>
+<g class="algraf-facet-strip">
+  <rect x="501.333" y="66" width="148.667" height="18" fill="#ffffff" />
+  <text x="575.667" y="80" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Seattle</text>
+</g>
+<g class="algraf-grid">
+  <line x1="60" y1="255.402" x2="208.667" y2="255.402" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="226.667" x2="208.667" y2="226.667" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="197.931" x2="208.667" y2="197.931" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="169.195" x2="208.667" y2="169.195" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="140.46" x2="208.667" y2="140.46" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="111.724" x2="208.667" y2="111.724" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="269.77" x2="208.667" y2="269.77" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="241.034" x2="208.667" y2="241.034" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="212.299" x2="208.667" y2="212.299" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="183.563" x2="208.667" y2="183.563" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="154.828" x2="208.667" y2="154.828" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="126.092" x2="208.667" y2="126.092" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="97.356" x2="208.667" y2="97.356" stroke="#e6e6e6" stroke-width="1" />
+</g>
+<g class="algraf-grid">
+  <line x1="280.667" y1="255.402" x2="429.333" y2="255.402" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="280.667" y1="226.667" x2="429.333" y2="226.667" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="280.667" y1="197.931" x2="429.333" y2="197.931" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="280.667" y1="169.195" x2="429.333" y2="169.195" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="280.667" y1="140.46" x2="429.333" y2="140.46" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="280.667" y1="111.724" x2="429.333" y2="111.724" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="280.667" y1="269.77" x2="429.333" y2="269.77" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="280.667" y1="241.034" x2="429.333" y2="241.034" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="280.667" y1="212.299" x2="429.333" y2="212.299" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="280.667" y1="183.563" x2="429.333" y2="183.563" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="280.667" y1="154.828" x2="429.333" y2="154.828" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="280.667" y1="126.092" x2="429.333" y2="126.092" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="280.667" y1="97.356" x2="429.333" y2="97.356" stroke="#e6e6e6" stroke-width="1" />
+</g>
+<g class="algraf-grid">
+  <line x1="501.333" y1="255.402" x2="650" y2="255.402" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="501.333" y1="226.667" x2="650" y2="226.667" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="501.333" y1="197.931" x2="650" y2="197.931" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="501.333" y1="169.195" x2="650" y2="169.195" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="501.333" y1="140.46" x2="650" y2="140.46" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="501.333" y1="111.724" x2="650" y2="111.724" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="501.333" y1="269.77" x2="650" y2="269.77" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="501.333" y1="241.034" x2="650" y2="241.034" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="501.333" y1="212.299" x2="650" y2="212.299" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="501.333" y1="183.563" x2="650" y2="183.563" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="501.333" y1="154.828" x2="650" y2="154.828" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="501.333" y1="126.092" x2="650" y2="126.092" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="501.333" y1="97.356" x2="650" y2="97.356" stroke="#e6e6e6" stroke-width="1" />
+</g>
+<g class="algraf-layer algraf-geom-line">
+  <path d="M74.867 169.195 L104.6 160.575 L134.333 163.448 L164.067 174.943 L193.8 180.69" fill="none" stroke="#4E79A7" stroke-width="2.5" opacity="1" />
+  <path d="M74.867 111.724 L104.6 103.103 L134.333 105.977 L164.067 114.598 L193.8 128.966" fill="none" stroke="#F28E2B" stroke-width="2.5" opacity="1" />
+</g>
+<g class="algraf-layer algraf-geom-point">
+  <circle cx="74.867" cy="169.195" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="74.867" cy="111.724" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="104.6" cy="160.575" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="104.6" cy="103.103" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="134.333" cy="163.448" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="134.333" cy="105.977" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="164.067" cy="174.943" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="164.067" cy="114.598" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="193.8" cy="180.69" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="193.8" cy="128.966" r="3" fill="#F28E2B" opacity="1" />
+</g>
+<g class="algraf-layer algraf-geom-line">
+  <path d="M295.533 232.414 L325.267 238.161 L355 223.793 L384.733 243.908 L414.467 266.897" fill="none" stroke="#4E79A7" stroke-width="2.5" opacity="1" />
+  <path d="M295.533 151.954 L325.267 166.322 L355 137.586 L384.733 177.816 L414.467 209.425" fill="none" stroke="#F28E2B" stroke-width="2.5" opacity="1" />
+</g>
+<g class="algraf-layer algraf-geom-point">
+  <circle cx="295.533" cy="232.414" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="295.533" cy="151.954" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="325.267" cy="238.161" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="325.267" cy="166.322" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="355" cy="223.793" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="355" cy="137.586" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="384.733" cy="243.908" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="384.733" cy="177.816" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="414.467" cy="266.897" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="414.467" cy="209.425" r="3" fill="#F28E2B" opacity="1" />
+</g>
+<g class="algraf-layer algraf-geom-line">
+  <path d="M516.2 235.287 L545.933 226.667 L575.667 223.793 L605.4 220.92 L635.133 229.54" fill="none" stroke="#4E79A7" stroke-width="2.5" opacity="1" />
+  <path d="M516.2 195.057 L545.933 189.31 L575.667 200.805 L605.4 183.563 L635.133 186.437" fill="none" stroke="#F28E2B" stroke-width="2.5" opacity="1" />
+</g>
+<g class="algraf-layer algraf-geom-point">
+  <circle cx="516.2" cy="235.287" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="516.2" cy="195.057" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="545.933" cy="226.667" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="545.933" cy="189.31" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="575.667" cy="223.793" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="575.667" cy="200.805" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="605.4" cy="220.92" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="605.4" cy="183.563" r="3" fill="#F28E2B" opacity="1" />
+  <circle cx="635.133" cy="229.54" r="3" fill="#4E79A7" opacity="1" />
+  <circle cx="635.133" cy="186.437" r="3" fill="#F28E2B" opacity="1" />
+</g>
+<g class="algraf-axes">
+  <line x1="60" y1="280" x2="208.667" y2="280" stroke="#333333" stroke-width="1" />
+  <line x1="74.867" y1="280" x2="74.867" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="74.867" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Mon</text>
+  <line x1="104.6" y1="280" x2="104.6" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="104.6" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Tue</text>
+  <line x1="134.333" y1="280" x2="134.333" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="134.333" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Wed</text>
+  <line x1="164.067" y1="280" x2="164.067" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="164.067" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Thu</text>
+  <line x1="193.8" y1="280" x2="193.8" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="193.8" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Fri</text>
+  <text x="134.333" y="318" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">day</text>
+  <line x1="60" y1="90" x2="60" y2="280" stroke="#333333" stroke-width="1" />
+  <line x1="55" y1="269.77" x2="60" y2="269.77" stroke="#333333" stroke-width="1" />
+  <text x="52" y="273.77" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">30</text>
+  <line x1="55" y1="241.034" x2="60" y2="241.034" stroke="#333333" stroke-width="1" />
+  <text x="52" y="245.034" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">40</text>
+  <line x1="55" y1="212.299" x2="60" y2="212.299" stroke="#333333" stroke-width="1" />
+  <text x="52" y="216.299" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">50</text>
+  <line x1="55" y1="183.563" x2="60" y2="183.563" stroke="#333333" stroke-width="1" />
+  <text x="52" y="187.563" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">60</text>
+  <line x1="55" y1="154.828" x2="60" y2="154.828" stroke="#333333" stroke-width="1" />
+  <text x="52" y="158.828" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">70</text>
+  <line x1="55" y1="126.092" x2="60" y2="126.092" stroke="#333333" stroke-width="1" />
+  <text x="52" y="130.092" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">80</text>
+  <line x1="55" y1="97.356" x2="60" y2="97.356" stroke="#333333" stroke-width="1" />
+  <text x="52" y="101.356" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">90</text>
+  <text x="25.6" y="185" text-anchor="middle" transform="rotate(-90 25.6 185)" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Temperature (°F)</text>
+</g>
+<g class="algraf-axes">
+  <line x1="280.667" y1="280" x2="429.333" y2="280" stroke="#333333" stroke-width="1" />
+  <line x1="295.533" y1="280" x2="295.533" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="295.533" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Mon</text>
+  <line x1="325.267" y1="280" x2="325.267" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="325.267" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Tue</text>
+  <line x1="355" y1="280" x2="355" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="355" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Wed</text>
+  <line x1="384.733" y1="280" x2="384.733" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="384.733" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Thu</text>
+  <line x1="414.467" y1="280" x2="414.467" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="414.467" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Fri</text>
+  <text x="355" y="318" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">day</text>
+  <line x1="280.667" y1="90" x2="280.667" y2="280" stroke="#333333" stroke-width="1" />
+  <line x1="275.667" y1="269.77" x2="280.667" y2="269.77" stroke="#333333" stroke-width="1" />
+  <text x="272.667" y="273.77" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">30</text>
+  <line x1="275.667" y1="241.034" x2="280.667" y2="241.034" stroke="#333333" stroke-width="1" />
+  <text x="272.667" y="245.034" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">40</text>
+  <line x1="275.667" y1="212.299" x2="280.667" y2="212.299" stroke="#333333" stroke-width="1" />
+  <text x="272.667" y="216.299" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">50</text>
+  <line x1="275.667" y1="183.563" x2="280.667" y2="183.563" stroke="#333333" stroke-width="1" />
+  <text x="272.667" y="187.563" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">60</text>
+  <line x1="275.667" y1="154.828" x2="280.667" y2="154.828" stroke="#333333" stroke-width="1" />
+  <text x="272.667" y="158.828" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">70</text>
+  <line x1="275.667" y1="126.092" x2="280.667" y2="126.092" stroke="#333333" stroke-width="1" />
+  <text x="272.667" y="130.092" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">80</text>
+  <line x1="275.667" y1="97.356" x2="280.667" y2="97.356" stroke="#333333" stroke-width="1" />
+  <text x="272.667" y="101.356" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">90</text>
+  <text x="246.267" y="185" text-anchor="middle" transform="rotate(-90 246.267 185)" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Temperature (°F)</text>
+</g>
+<g class="algraf-axes">
+  <line x1="501.333" y1="280" x2="650" y2="280" stroke="#333333" stroke-width="1" />
+  <line x1="516.2" y1="280" x2="516.2" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="516.2" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Mon</text>
+  <line x1="545.933" y1="280" x2="545.933" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="545.933" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Tue</text>
+  <line x1="575.667" y1="280" x2="575.667" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="575.667" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Wed</text>
+  <line x1="605.4" y1="280" x2="605.4" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="605.4" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Thu</text>
+  <line x1="635.133" y1="280" x2="635.133" y2="285" stroke="#333333" stroke-width="1" />
+  <text x="635.133" y="298" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Fri</text>
+  <text x="575.667" y="318" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">day</text>
+  <line x1="501.333" y1="90" x2="501.333" y2="280" stroke="#333333" stroke-width="1" />
+  <line x1="496.333" y1="269.77" x2="501.333" y2="269.77" stroke="#333333" stroke-width="1" />
+  <text x="493.333" y="273.77" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">30</text>
+  <line x1="496.333" y1="241.034" x2="501.333" y2="241.034" stroke="#333333" stroke-width="1" />
+  <text x="493.333" y="245.034" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">40</text>
+  <line x1="496.333" y1="212.299" x2="501.333" y2="212.299" stroke="#333333" stroke-width="1" />
+  <text x="493.333" y="216.299" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">50</text>
+  <line x1="496.333" y1="183.563" x2="501.333" y2="183.563" stroke="#333333" stroke-width="1" />
+  <text x="493.333" y="187.563" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">60</text>
+  <line x1="496.333" y1="154.828" x2="501.333" y2="154.828" stroke="#333333" stroke-width="1" />
+  <text x="493.333" y="158.828" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">70</text>
+  <line x1="496.333" y1="126.092" x2="501.333" y2="126.092" stroke="#333333" stroke-width="1" />
+  <text x="493.333" y="130.092" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">80</text>
+  <line x1="496.333" y1="97.356" x2="501.333" y2="97.356" stroke="#333333" stroke-width="1" />
+  <text x="493.333" y="101.356" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">90</text>
+  <text x="466.933" y="185" text-anchor="middle" transform="rotate(-90 466.933 185)" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Temperature (°F)</text>
+</g>
+<g class="algraf-legends">
+  <text x="666" y="70" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Reading</text>
+  <rect x="666" y="78" width="12" height="12" fill="#4E79A7" />
+  <text x="684" y="88" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">low</text>
+  <rect x="666" y="96" width="12" height="12" fill="#F28E2B" />
+  <text x="684" y="106" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">high</text>
+</g>
+</svg>

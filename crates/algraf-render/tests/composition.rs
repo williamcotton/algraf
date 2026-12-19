@@ -291,3 +291,59 @@ fn missing_cells_are_distinct_from_observed_zeros() {
     }
     assert_eq!(count("Line(group: g)", "2,0,B\n", MissingIr::Gap), 2);
 }
+
+const WEATHER:&str="day,team,zone,lo,hi,series\n1,A,X,1,20,s\n2,A,X,2,30,s\n1,B,X,3,25,s\n2,B,X,4,35,s\n1,C,Y,5,22,t\n2,C,Y,6,24,t\n1,D,Y,7,30,t\n2,D,Y,8,36,t\n";
+fn structural(body: &str) -> algraf_render::DrawList {
+    let src = format!("Algraf(version: \"1.0\")\nChart(data: \"weather.csv\") {{ Space({body} }}");
+    let fmt = algraf_syntax::format(&src);
+    assert_eq!(fmt, algraf_syntax::format(&fmt));
+    draw_list(&src, WEATHER)
+}
+#[test]
+fn tagged_alternatives_keep_rows_duplicates_and_real_series() {
+    for (expr, count) in [
+        ("day * (lo + hi)", 16),
+        ("day * (lo + lo)", 16),
+        ("(day + hi) * (lo + hi)", 32),
+        ("day * lo + hi * lo", 16),
+    ] {
+        let d = structural(&format!(
+            "{expr}) {{ Point(fill: __series, tooltip: [series, __series]) }}"
+        ));
+        assert_eq!(
+            d.ops
+                .iter()
+                .filter(|op| matches!(
+                    op,
+                    DrawOp::Circle {
+                        role: DrawRole::Mark,
+                        ..
+                    }
+                ))
+                .count(),
+            count
+        );
+    }
+}
+#[test]
+fn structural_series_ignore_restyling_and_refine_per_panel() {
+    for stroke in ["team", "\"red\""] {
+        let d=structural(&format!("((day * (lo + hi)) by team) / zone, orderBy: [day], missing: \"gap\") {{ Line(stroke: {stroke}) }}"));
+        assert_eq!(d.interactions.plots.len(), 2);
+        assert_eq!(
+            d.ops
+                .iter()
+                .filter(|op| matches!(
+                    op,
+                    DrawOp::Path {
+                        role: DrawRole::Mark,
+                        ..
+                    }
+                ))
+                .count(),
+            8
+        );
+    }
+    let d = structural("lo / zone) { Histogram(binWidth: 1) }");
+    assert_eq!(d.interactions.plots.len(), 2);
+}

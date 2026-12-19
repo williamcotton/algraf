@@ -777,6 +777,17 @@ Ribbon trains on both endpoints. A numeric stroke on Line or Path colors each se
 
 Use `Layout(facetColumns: 3)` to wrap an existing facet. A grid key that conflicts with the space facet reports E1307 at both declarations.
 
+### Structural algebra in 1.0
+
+Start the document with `Algraf(version: "1.0")`. A space such as
+`Space((day * (low + high)) by city) { Line(stroke: series) }` draws
+independent low and high traces for each city. The generated `series`
+column is named `__series` on collision, with a numeric suffix if needed.
+Use `Space((day * noon) / city)` for panels. A band factor is
+`inner / outer`. Existing files keep legacy band order and color grouping.
+Space options `orderBy: [day]` and `missing: "gap" | "omit" | "zero"`
+control traversal. A full blend visits arms first, a product visits rows first.
+
 ## Complete Geometry Property Reference
 
 Required properties are marked with `*`.

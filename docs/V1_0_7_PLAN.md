@@ -1,6 +1,6 @@
 # Algraf 1.0 work plan 7 — Source mode, grouping and tagged blends
 
-Status: Planned. Sequencing guidance for the 1.0 target.
+Status: Implemented in v1.0.7.
 
 [Roadmap](V1_0_0_PLAN.md) · [Previous](V1_0_6_PLAN.md) · [Next](V1_0_8_PLAN.md) · [Cases](V1_0_0_PLAN.md#regression-matrix) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Spec](ALGRAF_SPEC.md#39-v1-design-targets)
 
@@ -16,7 +16,7 @@ observations merely because a new CLI was installed.
 
 ## Must
 
-Status: Planned.
+Status: Implemented. The header selects typed positions, ordered structural groups and tagged observation projection across hosts. See composition.rs and the 1.0 examples.
 
 - Introduce an explicit, document-wide opt-in via the existing source
   header. Carry it through individual chart analysis, editing and rendering.
@@ -33,7 +33,7 @@ Status: Planned.
 
 ## Should
 
-Status: Proposed.
+Status: Partly implemented. Debug IR exposes membership and projections. Automatic migration edits remain deferred because style and ordering intent can be ambiguous.
 
 Offer mechanical editor actions for proven band swaps, redundant facet keys,
 explicit group insertion and matching ribbon bounds. Preview the typed shape,

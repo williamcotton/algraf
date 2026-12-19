@@ -66,6 +66,7 @@ fn validate_header_version(arg: &crate::ast::Arg, diagnostics: &mut Vec<Diagnost
             let raw = string_value(&lit.text().unwrap_or_default());
             let span = node_span(lit.syntax());
             match parse_language_version(&raw) {
+                Some((1, 0, 0)) if matches!(raw.as_str(), "1.0" | "1.0.0") => {}
                 Some((major, minor, _patch)) if major == 0 && minor <= 21 => {}
                 Some(_) => diagnostics.push(Diagnostic::error(
                     codes::E0023,
@@ -182,7 +183,9 @@ fn source_version_at_least(root: &SyntaxNode, minor: u64) -> bool {
             }
             _ => None,
         })
-        .is_some_and(|(major, declared_minor, _patch)| major == 0 && declared_minor >= minor)
+        .is_some_and(|(major, declared_minor, _patch)| {
+            major == 1 || (major == 0 && declared_minor >= minor)
+        })
 }
 
 fn source_has_feature(root: &SyntaxNode, feature: &str) -> bool {

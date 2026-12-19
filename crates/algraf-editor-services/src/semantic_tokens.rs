@@ -123,6 +123,9 @@ fn semantic_token_type(tokens: &[algraf_syntax::TokenWithSpan], idx: usize) -> O
         TokenKind::Ident(name) if name == "let" && next_significant_is_ident(tokens, idx) => {
             Some(token_type_index(SemanticTokenType::KEYWORD))
         }
+        TokenKind::Ident(name) if name == "by" && next_significant_is_ident(tokens, idx) => {
+            Some(token_type_index(SemanticTokenType::OPERATOR))
+        }
         TokenKind::Ident(name) if name == "from" && is_derive_from_keyword(tokens, idx) => {
             Some(token_type_index(SemanticTokenType::KEYWORD))
         }

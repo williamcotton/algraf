@@ -14,6 +14,8 @@ use serde_json::{json, Value};
 
 pub(crate) fn ir_to_json(ir: &ChartIr) -> Value {
     json!({
+        "structural":ir.structural,
+        "observations":ir.observations.iter().map(|p|json!({"name":p.name,"source":space_data_json(&p.source),"armMajor":p.arm_major,"series":p.series.as_ref().map(column_json),"labels":p.labels})).collect::<Vec<_>>(),
         "dataSource": data_source_json(&ir.data_source),
         "width": ir.width,
         "height": ir.height,
@@ -202,6 +204,9 @@ fn geometry_json(geometry: &GeometryIr) -> Value {
             json!({ "name": s.name.as_str(), "value": setting_value_json(&s.value) })
         }).collect::<Vec<_>>(),
         "interaction": interaction_json(&geometry.interaction),
+        "groups":geometry.traversal.groups.iter().map(column_json).collect::<Vec<_>>(),
+        "orderBy":geometry.traversal.order.iter().map(column_json).collect::<Vec<_>>(),
+        "missing":format!("{:?}",geometry.traversal.missing),
         "span": span_json(geometry.span),
     })
 }

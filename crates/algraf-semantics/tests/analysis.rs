@@ -4332,3 +4332,31 @@ fn conflicting_facets_show_both_declarations() {
         assert!(!has(&src.replace("facetCols: species", layout), "E1307"));
     }
 }
+
+#[test]
+fn structural_header_controls_every_chart_and_leaves_by_available_as_a_name() {
+    use algraf_syntax::parse;
+    let chart =
+        r#"Chart(data: "d.csv") { Space(((species / quarter) * amount) by type) { Bar() } }"#;
+    let src = format!("Algraf(version: \"1.0.0\")\n{chart}\n{chart}");
+    let syntax = parse(&src);
+    assert!(
+        syntax.diagnostics().is_empty(),
+        "{:?}",
+        syntax.diagnostics()
+    );
+    let root = algraf_syntax::ast::Root::cast(syntax.syntax()).unwrap();
+    for c in root.charts() {
+        let ir = algraf_semantics::analyze_chart(&c, &schema()).ir.unwrap();
+        assert!(ir.structural);
+        let FrameIr::Nested { outer, .. } = &ir.spaces[0].frame.physical_axes()[0] else {
+            panic!()
+        };
+        assert!(matches!(outer.as_ref(),FrameIr::Vector(c) if c.name=="quarter"));
+    }
+    assert!(has(chart, "E1309"));
+    let by = r#"Algraf(version: "1.0") Chart(data: "d.csv") { Space(by * x by `by`) { Point() } }"#;
+    let mut cols = schema();
+    cols.push(col("by", DataType::String));
+    assert!(analyze_source(by, &cols).diagnostics.is_empty());
+}
