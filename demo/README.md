@@ -92,11 +92,19 @@ currently include a Playwright or equivalent browser smoke harness.
 
 ## GitHub Pages Deployment
 
-The repository includes a GitHub Actions workflow at
-`.github/workflows/demo-pages.yml`. It builds the Rust `wasm32-unknown-unknown`
-target, runs the demo's Vite build, and publishes `demo/dist` to GitHub Pages.
+Every push to `main` runs CI and deploys the demo independently through
+[`demo-pages.yml`](../.github/workflows/demo-pages.yml). Documentation and
+demo changes can go live without a version bump. The workflow builds the
+Rust `wasm32-unknown-unknown` target, runs the demo's Vite build, and
+publishes `demo/dist` to GitHub Pages.
 The build copies `dist/index.html` to `dist/404.html` so direct visits to clean
 paths such as `/docs` and `/demos` load the browser app on static Pages hosting.
+
+[`ci.yml`](../.github/workflows/ci.yml) runs tests on pull requests, pushes
+to `main`, and pushes of version tags. Only a tag push such as `v1.3.0`
+can publish the VSIX and WASM release files. Tests must pass and the tag
+must match the workspace, demo and VS Code extension versions. Pushing
+a tag leaves Pages alone. Running CI manually only runs the tests.
 
 Before the first deployment, enable Pages for the repository in GitHub:
 **Settings -> Pages -> Build and deployment -> Source -> GitHub Actions**.

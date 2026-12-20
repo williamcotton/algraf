@@ -8,7 +8,8 @@ export const guidePath = fileURLToPath(new URL("../../docs/ALGRAF_ALGEBRA.md", i
 // Only the checked-in reference goes through this compiler. Edited source and
 // CSV are passed straight to Algraf, never interpreted as Markdown or HTML.
 export function readAlgebraGuide() {
-  const md = new Marked(markedKatex({ throwOnError: true }));
+  // Recognize inline math after a Markdown soft line break as well as a space.
+  const md = new Marked(markedKatex({ nonStandard: true, throwOnError: true }));
   const tokens = md.lexer(readFileSync(guidePath, "utf8"));
   const chapters = [];
   let chapter;

@@ -38,6 +38,11 @@ console.log(`Rendered ${examples.length} discovery bundles from local WASM.`);
 
 let count = 0;
 for (const chapter of readAlgebraGuide()) {
+  // KaTeX cannot report errors for math that the Markdown lexer skipped.
+  for (const html of [chapter.before, chapter.after]) {
+    const raw = html.match(/\$\$|\$[^$\n]+\$/);
+    if (raw) assert.fail(`Unrendered math in ${chapter.title}: ${raw[0]}`);
+  }
   for (const example of chapter.examples) {
     const name = chapter.id + " / " + example.label;
     const result = render(name, example.source, chapter.files);

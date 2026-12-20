@@ -3,19 +3,6 @@ name: Deploy demo to GitHub Pages
 on:
   push:
     branches: ["main"]
-    paths:
-      - ".github/workflows/demo-pages.yml"
-      - "Cargo.lock"
-      - "Cargo.toml"
-      - "crates/**"
-      - "demo/**"
-      - "examples/*.ag"
-      - "examples/*.csv"
-      - "docs/ALGRAF_SPEC.md"
-      - "docs/ALGRAF_ALGEBRA.md"
-      - "AGENTS.md"
-      - "CLAUDE.md"
-      - "README.md"
   workflow_dispatch:
 
 permissions:

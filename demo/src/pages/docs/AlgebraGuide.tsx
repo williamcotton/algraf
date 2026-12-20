@@ -92,11 +92,13 @@ function Experiment({ chapter }: { chapter: Chapter }): React.ReactElement {
         ))}
       </div>
       <LiveExample
-        key={id}
         id={id}
+        modelId={chapter.id}
         files={files}
         source={source}
-        onEdit={(value) => setDrafts((previous) => ({ ...previous, [active]: value }))}
+        onEdit={(value) => {
+          if (value !== source) setDrafts((previous) => ({ ...previous, [active]: value }));
+        }}
       />
     </div>
   );

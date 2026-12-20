@@ -1,6 +1,6 @@
 import React from "react";
 import { AlertCircle, CheckCircle2, Code2, LoaderCircle, Play } from "lucide-react";
-import { AlgrafEditor } from "algraf-editor";
+import { AlgrafEditor, setupAlgrafMonaco } from "algraf-editor";
 import { type AlgrafDiagnostic, type AlgrafRenderResult } from "algraf-wasm";
 
 import { AlgrafChart } from "../../AlgrafChart";
@@ -8,8 +8,21 @@ import { algrafEditorSetupOptions } from "../../editorSetup";
 import { publicAssetUrl } from "../../publicAssets";
 import { type RuntimeState, useAlgrafRuntime } from "./useAlgrafRuntime";
 
+// The editor creates its model from the initial value. Wait for shared setup
+// so a switch during the grammar download uses the latest selection.
+const ExampleEditor = React.lazy<typeof AlgrafEditor>(async () => {
+  try {
+    await setupAlgrafMonaco(algrafEditorSetupOptions);
+    return { default: AlgrafEditor };
+  } catch (err) {
+    return { default: () => <div role="alert">Editor failed to load: {errorMessage(err)}</div> };
+  }
+});
+
 export interface LiveExampleProps {
   id: string;
+  // An experiment reuses one Monaco model across its named programs.
+  modelId?: string;
   source: string;
   onEdit?: (source: string) => void;
   files: Record<string, string>;
@@ -19,12 +32,14 @@ export interface LiveExampleProps {
   assets?: Record<string, string>;
 }
 
-export function LiveExample({ id, source, files, assets, onEdit }: LiveExampleProps): React.ReactElement {
+export function LiveExample({ id, modelId = id, source, files, assets, onEdit }: LiveExampleProps): React.ReactElement {
   const { runtime, state: runtimeState, error: runtimeError } = useAlgrafRuntime();
   const [draft, setValue] = React.useState(source);
   const value = onEdit ? source : draft;
   const [result, setResult] = React.useState<AlgrafRenderResult | null>(null);
   const [rendering, setRendering] = React.useState(false);
+  const renderTimer = React.useRef<number>();
+  const lastRenderedId = React.useRef<string>();
   const [assetFiles, setAssetFiles] = React.useState<Record<string, string>>({});
   const [assetError, setAssetError] = React.useState<string | null>(null);
 
@@ -63,36 +78,35 @@ export function LiveExample({ id, source, files, assets, onEdit }: LiveExamplePr
 
   const renderFiles = React.useMemo(() => ({ ...files, ...assetFiles }), [files, assetFiles]);
 
-  const renderCurrent = React.useCallback(() => {
+  const scheduleRender = React.useCallback((delay: number) => {
     if (!runtime || !assetsReady) {
       return;
     }
-    const renderSource = value;
+    window.clearTimeout(renderTimer.current);
     setRendering(true);
-    window.setTimeout(() => {
+    renderTimer.current = window.setTimeout(() => {
+      lastRenderedId.current = id;
       try {
-        setResult(runtime.render(renderSource, renderFiles));
+        setResult(runtime.render(value, renderFiles));
       } catch (err: unknown) {
         setResult({ svg: null, sidecar: null, diagnostics: [], error: errorMessage(err) });
       } finally {
         setRendering(false);
       }
-    }, 0);
-  }, [assetsReady, renderFiles, runtime, value]);
+    }, delay);
+  }, [assetsReady, id, renderFiles, runtime, value]);
 
   React.useEffect(() => {
-    if (runtimeState !== "ready" || !assetsReady) {
-      return;
-    }
-    const timer = window.setTimeout(renderCurrent, 200);
-    return () => window.clearTimeout(timer);
-  }, [assetsReady, renderCurrent, runtimeState]);
+    // Debounce typing, but show a newly selected program immediately.
+    scheduleRender(lastRenderedId.current === id ? 200 : 0);
+    return () => window.clearTimeout(renderTimer.current);
+  }, [id, scheduleRender]);
 
   const diagnostics = result?.diagnostics ?? [];
   const errorCount = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
   const warningCount = diagnostics.length - errorCount;
-  const previewMessage =
-    result?.error ?? runtimeError ?? assetError ?? diagnostics[0]?.message ?? (assetsReady ? "Loading the browser runtime" : "Loading map data");
+  const pendingMessage = !assetsReady ? "Loading map data" : runtime ? "Rendering chart" : "Loading the browser runtime";
+  const previewMessage = result?.error ?? runtimeError ?? assetError ?? diagnostics[0]?.message ?? pendingMessage;
   const failure = result?.error ?? runtimeError ?? assetError ?? diagnostics.find((d) => d.severity === "error")?.message;
   const hasError = Boolean(failure);
 
@@ -104,21 +118,23 @@ export function LiveExample({ id, source, files, assets, onEdit }: LiveExamplePr
             <Code2 size={16} aria-hidden="true" />
             {id}.ag
           </span>
-          <button className="compact-button" type="button" disabled={!runtime} onClick={renderCurrent}>
+          <button className="compact-button" type="button" disabled={!runtime || !assetsReady} onClick={() => scheduleRender(0)}>
             {rendering ? <LoaderCircle className="spin" size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
             Render
           </button>
         </div>
         <div className="tutorial-example-editor">
-          <AlgrafEditor
-            diagnostics={diagnosticsForEditor(diagnostics, result?.error ?? null)}
-            files={renderFiles}
-            modelUri={`inmemory://algraf/docs/${id}.ag`}
-            onChange={onEdit ?? setValue}
-            runtime={runtime}
-            setupOptions={algrafEditorSetupOptions}
-            value={value}
-          />
+          <React.Suspense fallback={<div className="mini-empty-preview">Loading editor…</div>}>
+            <ExampleEditor
+              diagnostics={diagnosticsForEditor(diagnostics, result?.error ?? null)}
+              files={renderFiles}
+              modelUri={`inmemory://algraf/docs/${modelId}.ag`}
+              onChange={onEdit ?? setValue}
+              runtime={runtime}
+              setupOptions={algrafEditorSetupOptions}
+              value={value}
+            />
+          </React.Suspense>
         </div>
       </section>
 
