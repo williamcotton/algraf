@@ -149,6 +149,24 @@ button {
   flex: 1;
 }
 
+:where(.docs-prose, .algebra-text, .preset-note) a:any-link {
+  color: #206653;
+  font-weight: 600;
+  text-decoration: underline #74a69a 1px;
+  text-underline-offset: 0.18em;
+}
+
+:where(.docs-prose, .algebra-text, .preset-note) a:any-link:is(:hover, :focus-visible) {
+  color: #12493c;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 2px;
+}
+
+a:any-link:focus-visible {
+  outline: 2px solid #2f7868;
+  outline-offset: 3px;
+}
+
 .site-footer {
   display: flex;
   align-items: center;
@@ -986,11 +1004,6 @@ button {
   gap: 6px;
   font-size: 0.875rem;
   color: #46555c;
-}
-
-.preset-note a {
-  color: #206653;
-  font-weight: 650;
 }
 
 .preset-card {
