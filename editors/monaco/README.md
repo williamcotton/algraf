@@ -1,6 +1,9 @@
 # algraf-editor
 
-Reusable Monaco and React editor integration for Algraf `0.68.x` browser hosts.
+Monaco and React editor integration for Algraf 1.3.0. Pair it with the
+matching `algraf-wasm` runtime to get the same operator help and offline
+`describe` requests as the compiler. The grammar recognizes `Interval`,
+`Arrow`, `..`, `->` and `by`.
 
 The package owns editor wiring only: language registration, TextMate grammar
 setup, the default light theme, marker conversion, Monaco providers, structural

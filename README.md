@@ -1189,12 +1189,11 @@ The runtime returns `{ svg, sidecar, diagnostics, error }`. The demo fetches its
 sample data before calling WASM; browser networking stays host-owned, and the
 WASM runtime itself only sees the in-memory `files` map.
 
-Algraf v0.64 also provides local package-shaped browser integrations:
-`packages/wasm` (`algraf-wasm`) for runtime loading and ABI types, and
-`editors/monaco` (`algraf-editor`) for Monaco/React editor wiring. During
-development, hosts can install them with filesystem `file:` paths and pass a
-local `wasmUrl` for a copied `public/wasm/algraf.wasm` artifact. See
-[`docs/NPM_PACKAGES.md`](docs/NPM_PACKAGES.md).
+For your own app, `algraf-wasm` includes the compiler, loader and TypeScript
+types. `algraf-editor` supplies the Monaco and React integration. The demo
+builds its compiler from the workspace. If your app copies the packaged
+`dist/algraf.wasm`, refresh that copy whenever you upgrade. See the
+[browser package guide](docs/NPM_PACKAGES.md) for installation and publishing.
 
 ## Workspace layout
 

@@ -1,5 +1,4 @@
 import React from "react";
-import type { AlgrafEditorServiceResult } from "algraf-wasm";
 import { LiveExample } from "./LiveExample";
 import { useAlgrafRuntime } from "./useAlgrafRuntime";
 import "./discovery.css";
@@ -29,15 +28,6 @@ interface Report {
 interface Query {
   topic?: string;
   search?: string;
-}
-
-// The demo supplies the workspace WASM. The published loader forwards JSON
-// requests, but its 0.92.1 declarations predate the describe request.
-declare module "algraf-wasm" {
-  interface AlgrafRuntime {
-    editorService<T>(source: string, files: Record<string, string>,
-      request: { kind: "describe" } & Query): AlgrafEditorServiceResult<T>;
-  }
 }
 
 export default function Discovery(): React.ReactElement {

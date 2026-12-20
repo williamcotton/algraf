@@ -74,6 +74,7 @@ export interface LspDiagnostic {
 }
 
 export type AlgrafEditorFeatureRequest =
+  | { kind: "describe"; topic?: string; search?: string; limit?: number }
   | { kind: "diagnostics" }
   | { kind: "hover"; position: LspPosition }
   | { kind: "completion"; position: LspPosition }

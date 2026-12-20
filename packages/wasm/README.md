@@ -2,31 +2,39 @@
 
 Browser runtime loader and structural TypeScript ABI types for Algraf.
 
-### Offline discovery
-
-With a **1.3.0 or newer WASM binary**, request the same read-only catalog
-as `algraf describe`. The workspace loader types include `describe`. Published
-npm loader versions have independent release numbers and may predate it.
-
-```ts
-const hits = runtime.editorService("", {}, { kind: "describe", search: "pie charts on a map", limit: 5 });
-const page = runtime.editorService("", {}, { kind: "describe", topic: "examples.election" });
-```
-
-Read `hits.result.items` for summaries. The example in `page.result.topic.example`
-supplies source and files suitable for `runtime.render`. The browser makes no
-filesystem writes.
-
-Published packages expose `dist/index.mjs`, `dist/index.cjs`, and
-`dist/index.d.ts`, and package tarballs include `dist/algraf.wasm`. During
-local source-mode development, build or copy `algraf.wasm` into the host app's
-public assets and pass that URL explicitly:
+The package includes the Algraf 1.3.0 compiler in `dist/algraf.wasm`, along
+with `dist/index.mjs`, `dist/index.cjs` and `dist/index.d.ts`. If you serve
+the binary yourself, copy it to the host's public assets on each upgrade
+and pass its URL explicitly.
 
 ```ts
 import { loadAlgrafRuntime } from "algraf-wasm";
 
 const runtime = await loadAlgrafRuntime({ wasmUrl: "/wasm/algraf.wasm" });
 ```
+
+## Offline discovery
+
+Use the same read-only catalog as `algraf describe`. A search returns
+summaries. A runnable example includes the source and data for `render`.
+
+```ts
+type Search = { items: Array<{ id: string; summary: string }> };
+type Example = { topic: { example: { source: string; files: Record<string, string> } } };
+
+const hits = runtime.editorService<Search>("", {}, {
+  kind: "describe", search: "pie charts on a map", limit: 5,
+});
+console.log(hits.result.items);
+
+const page = runtime.editorService<Example>("", {}, {
+  kind: "describe", topic: "examples.election",
+});
+const { source, files } = page.result.topic.example;
+const chart = runtime.render(source, files);
+```
+
+## Rendering and inspection
 
 `runtime.render(source, files, variables)` accepts an optional third argument
 for invocation-time `$name` and `${name}` source-fragment variables.

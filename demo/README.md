@@ -81,8 +81,8 @@ Browser limitations:
   available.
 - Navigation to in-memory data uses synthetic `inmemory://algraf/...` URIs.
 - SQLite sources are not available in the WASM build.
-- The browser site does not run a JSON-RPC LSP transport or publish an
-  `@algraf/editor` package.
+- The site uses `algraf-editor` with the WASM editor service. It does not
+  run a JSON-RPC LSP transport.
 - Editor-service calls currently run synchronously in the same WASM instance as
   preview rendering. A worker should be added if larger documents make typing
   latency visible.
