@@ -625,11 +625,8 @@ fn test_facet_is_allowed() {
 }
 
 #[test]
-fn test_facet_requires_categorical_panel_column() {
-    assert!(has(
-        "Chart(data: \"p.csv\") {\n  Space((flipper_length * body_mass) / amount) {\n    Point()\n  }\n}",
-        "E1303"
-    ));
+fn numeric_family_keys_are_valid() {
+    clean(r#"Chart(data: "p.csv") { Space((flipper_length * body_mass) / amount) { Point() } }"#);
 }
 
 #[test]
@@ -967,10 +964,10 @@ fn test_temporal_nesting_warns_about_cardinality() {
 }
 
 #[test]
-fn test_unparenthesized_blend_rejected() {
+fn choice_rejects_incompatible_arity() {
     assert!(has(
         "Chart(data: \"i.csv\") {\n  Space(time * lower + upper) {\n    Ribbon(ymin: lower, ymax: upper)\n  }\n}",
-        "E1305"
+        "E1308"
     ));
 }
 
@@ -1197,7 +1194,7 @@ fn test_horizontal_histogram_orientation_swaps_generated_axes() {
 #[test]
 fn test_grouped_histogram_desugars_to_grouped_bin_and_stacked_rect() {
     let analysis = analyze_source(
-        "Chart(data: \"d.csv\") {\n  Space(value) {\n    Histogram(fill: species, bins: 4)\n  }\n}",
+        "Chart(data: \"d.csv\") {\n  Space(value) {\n    Histogram(group: species, fill: species, bins: 4)\n  }\n}",
         &schema(),
     );
     assert!(
@@ -1244,11 +1241,11 @@ fn test_grouped_histogram_desugars_to_grouped_bin_and_stacked_rect() {
 }
 
 #[test]
-fn test_dodged_histogram_nests_value_over_group() {
-    // `Space(value / species)` dodges: each bin splits into per-group sub-bars
+fn dodged_histogram_uses_subslots() {
+    // Each bin splits into per-group sub-bars
     // mapped from the dodge sub-slot columns, with a zero y baseline.
     let analysis = analyze_source(
-        "Chart(data: \"d.csv\") {\n  Space(value / species) {\n    Histogram(fill: species, bins: 8)\n  }\n}",
+        "Chart(data: \"d.csv\") {\n  Space(value) {\n    Histogram(group: species, layout: \"dodge\", bins: 8)\n  }\n}",
         &schema(),
     );
     assert!(
@@ -1276,9 +1273,9 @@ fn test_dodged_histogram_nests_value_over_group() {
 }
 
 #[test]
-fn test_blended_histogram_desugars_to_union_bin_and_series_rect() {
+fn overlay_reduces_tagged_rows_and_emits_annotations_once() {
     let analysis = analyze_source(
-        "Chart(data: \"d.csv\") {\n  Scale(fill: series, range: [\"selection_age\" => \"#beaed4\", \"mission_age\" => \"#7fc97f\"])\n  Space((selection_age + mission_age)) {\n    Histogram(binWidth: 1, alpha: 0.8)\n    VLine(x: 34)\n    Text(x: 44, y: 10, label: \"Mean\")\n  }\n}",
+        "Chart(data: \"d.csv\") {\n  Scale(fill: series, range: [\"selection_age\" => \"#beaed4\", \"mission_age\" => \"#7fc97f\"])\n  Space((selection_age + mission_age)) {\n    Histogram(layout: \"overlay\", binWidth: 1, alpha: 0.8)\n    VLine(x: 34)\n    Text(x: 44, y: 10, label: \"Mean\")\n  }\n}",
         &schema(),
     );
     assert!(
@@ -1288,24 +1285,9 @@ fn test_blended_histogram_desugars_to_union_bin_and_series_rect() {
     );
     let ir = analysis.ir.expect("ir");
     let derived = &ir.derived_tables[0];
-    assert!(matches!(derived.stat.input, FrameIr::Union(ref members) if members.len() == 2));
-    let cols: Vec<&str> = derived
-        .output_schema
-        .iter()
-        .map(|c| c.name.as_str())
-        .collect();
-    assert_eq!(
-        cols,
-        vec![
-            "bin_start",
-            "bin_end",
-            "bin_center",
-            "count",
-            "density",
-            "series"
-        ]
-    );
-
+    assert!(matches!(derived.stat.input, FrameIr::Cartesian(ref members) if members.len() == 2));
+    assert_eq!(ir.observations[0].labels, ["selection_age", "mission_age"]);
+    assert!(derived.output_schema.iter().any(|c| c.name == "series"));
     assert_eq!(ir.spaces.len(), 1);
     let space = &ir.spaces[0];
     assert_eq!(space.geometries.len(), 3);
@@ -1327,7 +1309,7 @@ fn test_blended_histogram_desugars_to_union_bin_and_series_rect() {
 #[test]
 fn test_grouped_histogram_temporal_input_is_rejected() {
     assert!(has(
-        "Chart(data: \"d.csv\") {\n  Space(time) {\n    Histogram(fill: species)\n  }\n}",
+        "Chart(data: \"d.csv\") {\n  Space(time) {\n    Histogram(group: species, fill: species)\n  }\n}",
         "E1404"
     ));
 }
@@ -1904,7 +1886,7 @@ fn test_density_rejects_non_vector_space() {
 }
 
 #[test]
-fn test_density_blended_desugars_correctly() {
+fn tagged_density_preserves_group_and_color() {
     let analysis = analyze_source(
         "Chart(data: \"p.csv\") {\n  Space((selection_age + mission_age)) {\n    Density(alpha: 0.6)\n  }\n}",
         &schema(),
@@ -1924,7 +1906,8 @@ fn test_density_blended_desugars_correctly() {
         .iter()
         .map(|c| c.name.as_str())
         .collect();
-    assert_eq!(names, vec!["density_x", "density", "series"]);
+    assert_eq!(names, vec!["density_x", "density"]);
+    assert_eq!(derived.groups[0].name, "series");
     assert_eq!(ir.spaces.len(), 1);
     assert_eq!(
         ir.spaces[0].data,
@@ -3486,7 +3469,7 @@ fn test_sqlite_source_constructor_is_accepted_with_gate() {
         col("revenue", DataType::Integer),
     ];
     let analysis = analyze_source(
-        "Algraf(version: \"0.21\", features: [\"sql\"])\n\
+        "Algraf(features: [\"sql\"])\n\
          Chart(data: Sqlite(\"sales.db\", \"SELECT region, revenue FROM sales ORDER BY region\")) {\n  \
          Space(region * revenue) { Bar(stat: \"identity\") }\n}",
         &primary,
@@ -4297,12 +4280,12 @@ fn every_association_keeps_order_duplicates_spans_and_target_checks() {
             let a = analyze_source(&src, &columns);
             assert!(a.diagnostics.is_empty(), "{:?}", a.diagnostics);
             let ir = a.ir.unwrap();
-            let FrameIr::Union(arms) = &ir.derived_tables[0].stat.input else {
-                panic!()
-            };
+            let arms = &ir.observations[0].columns[0].1;
             assert_eq!(arms.len(), n);
             for (arm, expected) in arms.iter().zip(names) {
-                let FrameIr::Vector(c) = arm else { panic!() };
+                let algraf_semantics::position::ScalarIr::Column(c) = arm else {
+                    panic!()
+                };
                 assert_eq!(c.name, expected.trim_matches('`'));
                 assert_eq!(&src[c.span.start..c.span.end], expected);
             }
@@ -4334,11 +4317,11 @@ fn conflicting_facets_show_both_declarations() {
 }
 
 #[test]
-fn structural_header_controls_every_chart_and_leaves_by_available_as_a_name() {
+fn structural_default_controls_every_chart_and_leaves_by_available_as_a_name() {
     use algraf_syntax::parse;
     let chart =
         r#"Chart(data: "d.csv") { Space(((species / quarter) * amount) by type) { Bar() } }"#;
-    let src = format!("Algraf(version: \"1.0.0\")\n{chart}\n{chart}");
+    let src = format!("{chart}\n{chart}");
     let syntax = parse(&src);
     assert!(
         syntax.diagnostics().is_empty(),
@@ -4348,14 +4331,13 @@ fn structural_header_controls_every_chart_and_leaves_by_available_as_a_name() {
     let root = algraf_syntax::ast::Root::cast(syntax.syntax()).unwrap();
     for c in root.charts() {
         let ir = algraf_semantics::analyze_chart(&c, &schema()).ir.unwrap();
-        assert!(ir.structural);
         let FrameIr::Nested { outer, .. } = &ir.spaces[0].frame.physical_axes()[0] else {
             panic!()
         };
         assert!(matches!(outer.as_ref(),FrameIr::Vector(c) if c.name=="quarter"));
     }
-    assert!(has(chart, "E1309"));
-    let by = r#"Algraf(version: "1.0") Chart(data: "d.csv") { Space(by * x by `by`) { Point() } }"#;
+    assert!(analyze_source(chart, &schema()).diagnostics.is_empty());
+    let by = r#"Chart(data: "d.csv") { Space(by * x by `by`) { Point() } }"#;
     let mut cols = schema();
     cols.push(col("by", DataType::String));
     assert!(analyze_source(by, &cols).diagnostics.is_empty());
@@ -4373,10 +4355,87 @@ fn endpoint_shapes_are_checked_before_paint() {
     ] {
         assert!(
             has(
-                &format!("Algraf(version: \"1.0\") Chart(data: \"d.csv\") {{ Space({body} }}"),
+                &format!("Chart(data: \"d.csv\") {{ Space({body} }}"),
                 "E1308"
             ),
             "{body}"
         );
+    }
+}
+
+#[test]
+fn histogram_layout_changes_placement_only() {
+    for orientation in ["vertical", "horizontal"] {
+        let (edge, base, top) = if orientation == "vertical" {
+            (PropertyKey::Xmin, PropertyKey::Ymin, PropertyKey::Ymax)
+        } else {
+            (PropertyKey::Ymin, PropertyKey::Xmin, PropertyKey::Xmax)
+        };
+        for layout in ["stack", "overlay", "dodge"] {
+            let source = format!(
+                r#"Chart(data: "t.csv") {{
+                Space(x + y) {{ Histogram(layout: "{layout}", orientation: "{orientation}") }}
+            }}"#
+            );
+            let result = analyze_source(&source, &schema());
+            assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
+            let ir = result.ir.unwrap();
+            let rect = &ir.spaces[0].geometries[0];
+            let binding = |key| {
+                rect.mappings
+                    .iter()
+                    .find(|m| m.aesthetic == key)
+                    .map(|m| m.column.name.as_str())
+            };
+            assert_eq!(
+                binding(edge),
+                Some(if layout == "dodge" {
+                    "dodge_start"
+                } else {
+                    "bin_start"
+                })
+            );
+            assert_eq!(
+                binding(top),
+                Some(if layout == "stack" {
+                    "stack_upper"
+                } else {
+                    "count"
+                })
+            );
+            assert_eq!(
+                rect.settings.iter().any(|s| s.name == base),
+                layout != "stack"
+            );
+        }
+    }
+    assert!(has(
+        r#"Chart(data: "t.csv") { Space(x) { Histogram(layout: "overlay") } }"#,
+        "E1308"
+    ));
+}
+
+#[test]
+fn grid_keys_must_cover_the_whole_family() {
+    let source = r#"Chart(data: "t.csv") {
+        Layout(facetRows: species, facetCols: quarter)
+        Space((x * y) / quarter / species) { Point() }
+    }"#;
+    clean(source);
+    assert!(has(&source.replace(", facetCols: quarter", ""), "E1307"));
+    assert!(has(
+        &source.replace("facetCols: quarter", "facetCols: type"),
+        "E1307"
+    ));
+    for name in ["Arrow", "Interval"] {
+        assert!(has(
+            &format!(
+                r#"Chart(data: "p.csv") {{
+            Glyph {name}(key: species) {{ Space(x * y) {{ Point() }} }}
+            Space(x * y) {{ Point() }}
+        }}"#
+            ),
+            "E2201"
+        ));
     }
 }

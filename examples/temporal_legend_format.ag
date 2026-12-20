@@ -8,7 +8,7 @@ Chart(data: "temporal_legend_format.csv", width: 760, height: 420,
     Guide(axis: x, label: "Snapshot", timeFormat: "%b %-d")
     Guide(axis: y, label: "Surviving lines")
 
-    Space(snapshot_day * lines) {
+    Space(snapshot_day * lines, missing: "zero") {
         Area(group: origin_day, fill: origin_day, alpha: 0.76, layout: "stack")
     }
 }

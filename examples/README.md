@@ -4,10 +4,12 @@ This directory contains the complete visual example gallery for Algraf. Each sec
 
 For a shorter feature tour, see the root [`README.md`](../README.md).
 
-## Exploring 1.0
+## Exploring v1
 
-The header `Algraf(version: "1.0")` opts a whole file into structural
-algebra. Charts without it demonstrate the compatible legacy forms.
+[Algraf 1.1.0](../docs/V1_1_0_SPEC.md) uses structural algebra throughout.
+Start directly with `Chart`. The SQLite example declares its feature gate.
+See the [mathematical specification](../docs/ALGRAF_ALGEBRA.md) and
+[interactive algebra guide](https://williamcotton.github.io/algraf/docs/algebra/).
 Run `cargo run -p algraf-cli -- render examples/weekly_groups.ag --output /tmp/weekly.svg`
 from the repository root to try one. See the [migration table](../docs/ALGRAF_SPEC.md#398-migration)
 for changes in grouping and band order.
@@ -62,11 +64,11 @@ Chart {
 ## Line series over time
 
 Temporal columns are detected from the CSV schema and get a time-aware
-axis. Mapping `stroke: series` splits one line per group.
+axis. `by series` splits the lines and `stroke: series` colors them.
 
 ```algraf
 Chart(data: "series.csv", width: 760, height: 460) {
-    Space(day * value) {
+    Space(day * value by series) {
         Line(stroke: series, strokeWidth: 2)
     }
 }
@@ -305,7 +307,7 @@ Chart(data: "temporal_legend_format.csv", width: 760, height: 420,
     Guide(axis: x, label: "Snapshot", timeFormat: "%b %-d")
     Guide(axis: y, label: "Surviving lines")
 
-    Space(snapshot_day * lines) {
+    Space(snapshot_day * lines, missing: "zero") {
         Area(group: origin_day, fill: origin_day, alpha: 0.76, layout: "stack")
     }
 }
@@ -502,7 +504,7 @@ before `Point` draws the points on top of the connecting lines.
 
 ```algraf
 Chart(data: "timeseries.csv") {
-    Space(time * value) {
+    Space(time * value by series) {
         // Renders the connecting lines first
         Line(stroke: series, strokeWidth: 2)
         // Renders the data points on top of the lines
@@ -613,12 +615,12 @@ Chart(data: "penguins.csv", width: 760, height: 500, title: "Loess fit with conf
 
 ![loess_smooth](loess_smooth.svg)
 
-A loess fit follows the `stroke`/`group` aesthetics, so mapping `stroke` to a
-category draws one curve per group:
+Use `by species` to fit a separate curve for each species. The stroke
+mapping gives each curve its color.
 
 ```algraf
 Chart(data: "penguins.csv", width: 760, height: 500, title: "Per-species loess fits") {
-    Space(flipper_length * body_mass) {
+    Space(flipper_length * body_mass by species) {
         Point(fill: species, alpha: 0.4, size: 3)
         Smooth(method: "loess", span: 0.75, stroke: species, strokeWidth: 2)
     }
@@ -629,7 +631,7 @@ Chart(data: "penguins.csv", width: 760, height: 500, title: "Per-species loess f
 
 ## Grouped bars via the `/` (nest) operator
 
-`/` is *nest*: `quarter / type` makes `type` a sub-band inside each
+`/` is *nest*: `type / quarter` makes `type` a sub-band inside each
 `quarter` band. The result is a dodged/grouped bar chart with no extra
 configuration.
 
@@ -637,7 +639,7 @@ configuration.
 Chart(data: "financials.csv", width: 760, height: 460) {
     Theme(name: "classic")
 
-    Space((quarter / type) * amount) {
+    Space((type / quarter) * amount) {
         Bar(fill: type)
     }
 }
@@ -706,7 +708,7 @@ bars.
 Chart(data: "financials.csv", width: 760, height: 460, title: "Quarterly amount by type") {
     Guide(axis: x, label: "Amount")
     Guide(axis: y, label: "Quarter")
-    Space(amount * (quarter / type)) {
+    Space(amount * (type / quarter)) {
         Bar(fill: type, alpha: 0.88)
     }
 }
@@ -961,7 +963,7 @@ Chart(data: "distribution.csv", width: 760, height: 460, title: "Horizontal hist
 
 ## Grouped histograms
 
-Mapping `fill` to a categorical column groups the histogram: every group is
+`group: cohort` selects the groups and `fill: cohort` colors them. Each group is
 binned over the same shared edges and the per-group counts are stacked within
 each bin, colored by the group with a fill legend.
 
@@ -971,19 +973,17 @@ Chart(data: "exam_scores.csv", width: 720, height: 460, title: "Exam scores by c
     Guide(axis: y, label: "Count")
 
     Space(score) {
-        Histogram(fill: cohort, bins: 16, alpha: 0.9)
+        Histogram(group: cohort, fill: cohort, bins: 16, alpha: 0.9)
     }
 }
 ```
 
 ![grouped_histogram](grouped_histogram.svg)
 
-## Dodged histograms via the nest operator
+## Dodged histograms
 
-To place the groups side-by-side instead of stacked, nest the group inside the
-binned value axis with `/` — the same algebraic move that dodges bars. Each bin
-splits into one sub-bar per group on a continuous x-axis; there is no
-`position`/`layout` keyword.
+`group: cohort` partitions observations within a bin. Use `layout: "dodge"`
+to draw adjacent bars, or `Space(score / cohort)` for separate panels.
 
 ```algraf
 Chart(
@@ -994,19 +994,42 @@ Chart(
 ) {
     Guide(axis: x, label: "Score")
     Guide(axis: y, label: "Count")
-    Space(score / cohort) {
-        Histogram(fill: cohort, binWidth: 5, boundary: 45)
+    Space(score) {
+        Histogram(group: cohort, layout: "dodge", fill: cohort, binWidth: 5, boundary: 45)
     }
 }
 ```
 
 ![dodged_histogram](dodged_histogram.svg)
 
+## Horizontal counts by exam session
+
+Each five-point interval contains one slot per session. `group: cohort`
+selects the students to count and `layout: "dodge"` keeps the counts
+separate. Horizontal orientation puts the counts on x and scores on y.
+
+```algraf
+Chart(data: "exam_scores.csv", width: 690, height: 460,
+      title: "Exam scores by cohort", subtitle: "Students in each five-point score interval") {
+    Theme(name: "minimal")
+    Guide(axis: x, label: "Students")
+    Guide(axis: y, label: "Score")
+    Scale(fill: cohort, palette: "accent", label: "Exam session")
+
+    Space(score) {
+        Histogram(group: cohort, layout: "dodge", orientation: "horizontal",
+                  binWidth: 5, boundary: 45, fill: cohort)
+    }
+}
+```
+
+![Exam scores by cohort](horizontal_dodged_histogram.svg)
+
 ## Overlaid histograms via the blend operator
 
-`+` is *blend*: `selection_age + mission_age` trains one shared continuous axis
-over both columns. `Histogram` uses that blend to bin each column over the same
-edges and draw the series on top of each other with alpha. Literal `VLine` and
+`mission_age + selection_age` produces two tagged measurements per complete
+row. `Histogram(layout: "overlay")` gives them shared bin edges and a common
+baseline. Transparency reveals the overlap. Literal `VLine` and
 `Text` annotations in the same space are placed on the derived count axes.
 
 ```algraf
@@ -1034,7 +1057,7 @@ Chart(
     Guide(axis: y, label: "count")
 
     Space((mission_age + selection_age)) {
-        Histogram(binWidth: 1, alpha: 0.8, stroke: "#000000")
+        Histogram(layout: "overlay", binWidth: 1, alpha: 0.8, stroke: "#000000")
         VLine(x: 34, stroke: "#000000", strokeWidth: 1, dash: "dotted")
         VLine(x: 44, stroke: "#000000", strokeWidth: 1, dash: "dotted")
         Text(x: 34, y: 66, label: "Mean age at selection = 34", anchor: "start", dx: 15, dy: 10, size: 14)
@@ -1053,18 +1076,20 @@ Chart(
 
 ![astronauts](astronauts.svg)
 
-## Three temperature distributions
+## Noon temperatures in three cities
 
-A nested blend gives all three measurements the same bin boundaries. Each measurement keeps its own series.
+`noon / city` gives each city its own histogram. Each panel uses the same
+five-degree bins so the distributions are easy to compare.
 
 ```algraf
 Chart(data: "temperature_readings.csv", width: 700, height: 380,
-      title: "Three readings across a week") {
+      title: "Noon temperatures by city") {
     Theme(name: "minimal")
     Guide(axis: x, label: "Temperature (°F)")
     Guide(axis: y, label: "Readings")
-    Space((low + (noon + high))) {
-        Histogram(binWidth: 5, boundary: 0, alpha: 0.65)
+    Layout(facetColumns: 3)
+    Space(noon / city) {
+        Histogram(binWidth: 5, boundary: 0, fill: "#217b76")
     }
 }
 ```
@@ -1126,7 +1151,6 @@ Chart(data: "city_ranges.csv", width: 700, height: 390,
 The host supplies population in people. The pie normalizes counts in thousands within each city. The largest disk has a radius of 25 pixels.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: GeoJson("us_counties.geojson"), width: 860, height: 520,
       title: "Population and age mix by city", marginTop: 82,
       subtitle: "Disk area represents population. Each slice shows an age group.") {
@@ -1164,7 +1188,6 @@ Chart(data: GeoJson("us_counties.geojson"), width: 860, height: 520,
 The same key, counts, scale and zero padding put the eight pies on a grid. Compare the oldest groups in Seattle and Miami. Both represent 90,000 people.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "city_grid.csv", width: 860, height: 340,
       title: "Comparing the same cities in a grid",
       subtitle: "Disk area represents population. Each slice shows an age group.") {
@@ -1238,7 +1261,6 @@ Chart(data: "temperature_readings.csv", width: 760, height: 300,
 Compare this chart with the panels above. The same fifteen noon readings now share one pair of axes. `by city` keeps the three traces separate even if you replace `stroke: city` with a single color. Hover over a point for its city, day and temperature.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "temperature_readings.csv", width: 710, height: 340,
       title: "Noon temperatures on the same axes") {
     Theme(name: "minimal")
@@ -1259,7 +1281,6 @@ Chart(data: "temperature_readings.csv", width: 710, height: 340,
 Every row contributes two positions. The generated series key keeps the high and low lines separate inside each city panel.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "temperature_readings.csv", width: 800, height: 330,
       title: "Highs and lows by city") {
     Theme(name: "minimal")
@@ -1280,7 +1301,6 @@ Chart(data: "temperature_readings.csv", width: 800, height: 330,
 The Ribbon and the five vertical intervals per city read the same ordered bounds.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "temperature_readings.csv", width: 810, height: 320,
       title: "Each day’s temperature range") {
     Theme(name: "minimal")
@@ -1300,7 +1320,6 @@ Chart(data: "temperature_readings.csv", width: 810, height: 320,
 Each row in `project_timeline.csv` supplies a closed date interval and a task. Rect uses the start and finish dates as its horizontal bounds and the task band as its height. Writing and illustration overlap even though they belong to different teams.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "project_timeline.csv", width: 830, height: 335,
       title: "From research to launch", subtitle: "Production schedule for the May issue") {
     Theme(name: "minimal")
@@ -1320,7 +1339,6 @@ Chart(data: "project_timeline.csv", width: 830, height: 335,
 The category stays fixed while the arrow connects the lowest and highest readings. Swapping the endpoints reverses its direction.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "city_ranges.csv", width: 690, height: 300,
       title: "From weekly low to weekly high") {
     Theme(name: "minimal")
@@ -1338,7 +1356,6 @@ Chart(data: "city_ranges.csv", width: 690, height: 300,
 A connection supplies the two endpoints to both layers. Segment draws the line between them, and Point draws two pickable markers for each city. For Denver, check the dots at −5 °C and 33 °C.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "temperature_range.csv", width: 710, height: 355,
       title: "Annual lows and highs in six cities") {
     Theme(name: "minimal")
@@ -1634,8 +1651,6 @@ at explicit domain values; stops accept hex, alpha hex, `rgb(...)`, and
 `rgba(...)` color strings.
 
 ```algraf
-Algraf(version: "0.20")
-
 Chart(data: "heatmap.csv", width: 700, height: 460, title: "Custom continuous gradient") {
     Scale(
         fill: value,
@@ -2104,14 +2119,14 @@ Chart(data: "astronauts.csv", width: 760, height: 460, title: "Astronaut Age Dis
 
 ## Ribbon: confidence band
 
-`Ribbon` closes a band between `ymin` and `ymax` per x value. The `+`
-operator in the algebra is *blend*: it tells the y scale to consider
-both columns when training its domain.
+`lower .. upper` supplies both bounds for each x value. `Ribbon` joins
+the intervals into a band and trains the y scale on both ends.
 
 ```algraf
 Chart(data: "ribbon.csv", width: 760, height: 460, marginRight: 50) {
-    Space(day * (lower + upper)) {
-        Ribbon(ymin: lower, ymax: upper, fill: "steelblue", alpha: 0.25)
+    Guide(axis: y, label: "Range")
+    Space(day * (lower .. upper)) {
+        Ribbon(fill: "steelblue", alpha: 0.25)
     }
 }
 ```
@@ -2126,7 +2141,7 @@ preserves the original series outline.
 
 ```algraf
 Chart(data: "timeseries.csv", width: 760, height: 420) {
-    Space(time * value) {
+    Space(time * value by series) {
         Area(baseline: 0, fill: series, alpha: 0.35)
         Line(stroke: series, strokeWidth: 2)
     }
@@ -2150,7 +2165,7 @@ Chart(data: "area_layouts.csv", width: 760, height: 420, title: "Trips by rider 
     Guide(axis: x, label: "Day")
     Guide(axis: y, label: "Trips")
 
-    Space(day * trips) {
+    Space(day * trips by rider_type, missing: "zero") {
         Area(fill: rider_type, layout: "stack", baseline: 0, alpha: 0.42)
     }
 }
@@ -2192,7 +2207,7 @@ Chart(
     Guide(axis: x, label: "Month")
     Guide(axis: y, label: "Lines")
 
-    Space(month * lines) {
+    Space(month * lines by change_segment, missing: "zero") {
         Area(fill: change_segment, layout: "stack", alpha: 0.76)
     }
 }
@@ -2218,7 +2233,7 @@ Chart(data: "area_layouts.csv", width: 760, height: 420, title: "Trips by rider 
     Guide(axis: x, label: "Day")
     Guide(axis: y, label: "Trips")
 
-    Space(day * trips) {
+    Space(day * trips by rider_type, missing: "zero") {
         Area(fill: rider_type, layout: "stack", alpha: 0.42)
     }
 
@@ -2245,7 +2260,7 @@ Chart(data: "area_layouts.csv", width: 760, height: 420, title: "Trip mix by rid
     Guide(axis: x, label: "Day")
     Guide(axis: y, label: "Share of trips")
 
-    Space(day * trips) {
+    Space(day * trips by rider_type, missing: "zero") {
         Area(fill: rider_type, layout: "fill", baseline: 0, alpha: 0.55)
     }
 }
@@ -2359,7 +2374,7 @@ Chart(data: "gantt.csv", width: 760, height: 420, title: "Project Schedule") {
     Guide(axis: x, label: "Timeline")
     Guide(axis: y, label: "Attorney / phase")
 
-    Space((start_date + end_date) * (attorney / phase)) {
+    Space(start_date * (phase / attorney)) {
         Rect(
             xmin: start_date,
             xmax: end_date,
@@ -2411,8 +2426,8 @@ Chart(data: "flights.csv", width: 760, height: 440, title: "Flight Ticket Prices
     Guide(axis: x, label: "Ticket Price ($)")
     Guide(axis: y, label: "Airline")
 
-    Space(price * airline) {
-        Line(group: airline, stroke: "#cccccc", strokeWidth: 4)
+    Space(price * airline by airline, missing: "omit") {
+        Line(stroke: "#cccccc", strokeWidth: 4)
         Point(fill: class, size: 7)
     }
 }
@@ -2428,7 +2443,7 @@ sharing the same scales and axes.
 ```algraf
 Chart(data: "regional_sales.csv") {
     // This creates a separate line chart for each 'region'
-    Space((time * sales) / region) {
+    Space((time * sales) / region by product) {
         Line(stroke: product)
     }
 }
@@ -2438,8 +2453,8 @@ Chart(data: "regional_sales.csv") {
 
 ## Facet grids
 
-`Layout(facetRows: ..., facetCols: ...)` places categorical facet levels into a
-row-by-column grid. Label and spacing controls keep strip text predictable.
+The family `(x * y) / col_band / row_band` supplies panel keys.
+`Layout(facetRows: row_band, facetCols: col_band)` places them in a grid. Label and spacing controls keep strip text predictable.
 
 ```algraf
 Chart(data: "layout_controls.csv", width: 760, height: 520,
@@ -2449,7 +2464,7 @@ Chart(data: "layout_controls.csv", width: 760, height: 520,
     Guide(axis: x, label: "x")
     Guide(axis: y, label: "y")
 
-    Space(x * y) {
+    Space((x * y) / col_band / row_band) {
         Point(fill: series, alpha: 0.8, size: 4)
     }
 }
@@ -2469,7 +2484,7 @@ Chart(data: "layout_controls.csv", width: 760, height: 360,
     Guide(axis: x, label: "Panel-local x")
     Guide(axis: y, label: "Panel-local y")
 
-    Space(x * y) {
+    Space((x * y) / series) {
         Line(stroke: series, strokeWidth: 2)
         Point(fill: series, size: 4)
     }
@@ -2491,7 +2506,7 @@ Chart(data: "regional_sales.csv", width: 800, height: 480, title: "Regional Sale
     Guide(axis: y, grid: true, label: "Sales (k$)")
     Guide(axis: x, label: "Date")
 
-    Space((time * sales) / region) {
+    Space((time * sales) / region by product) {
         Line(stroke: product, strokeWidth: 2.5)
         Point(fill: product, size: 5)
         HLine(y: 150, stroke: "#ff4444", strokeWidth: 1.5, label: "Daily Target")
@@ -3159,7 +3174,7 @@ Chart(
     Guide(axis: y, label: "Lines added")
     Scale(fill: author, palette: "accent", label: "Author")
 
-    Space(day / author * lines_added) {
+    Space(author / day * lines_added) {
         Bar(fill: author, alpha: 0.86, tooltip: [day, author, lines_added])
     }
 }
@@ -3224,7 +3239,7 @@ Chart(data: "rankings.csv", width: 720, height: 440, title: "League standings by
     Scale(axis: y, reverse: true, integer: true)
     Guide(axis: y, label: "Rank")
 
-    Space(week * rank) {
+    Space(week * rank by team) {
         Line(stroke: team, strokeWidth: 2)
         Point(fill: team, size: 5)
     }
@@ -3263,7 +3278,7 @@ useful when one space wants a stripped-down look.
 Chart(data: "timeseries.csv", width: 760, height: 420) {
     Theme(name: "minimal")
 
-    Space(time * value) {
+    Space(time * value by series) {
         Theme(name: "void")
         Line(stroke: series, strokeWidth: 2)
     }
@@ -3685,7 +3700,7 @@ query. The `sql` feature gate is required, and the query includes `ORDER BY` so
 row order is deterministic:
 
 ```algraf
-Algraf(version: "0.21", features: ["sql"])
+Algraf(features: ["sql"])
 
 Chart(
     data: Sqlite("sales.db", "SELECT region, revenue FROM sales ORDER BY region"),
@@ -3713,7 +3728,7 @@ Chart(
     height: 460,
     title: "Monthly temperature (JSON source)",
 ) {
-    Space(date * temp) {
+    Space(date * temp by city) {
         Line(stroke: city, strokeWidth: 2)
         Point(fill: city, size: 5)
     }

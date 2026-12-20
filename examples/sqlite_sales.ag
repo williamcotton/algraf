@@ -1,4 +1,4 @@
-Algraf(version: "0.21", features: ["sql"])
+Algraf(features: ["sql"])
 
 Chart(
     data: Sqlite("sales.db", "SELECT region, revenue FROM sales ORDER BY region"),

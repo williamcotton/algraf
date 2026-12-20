@@ -1,4 +1,3 @@
-Algraf(version: "1.0")
 Chart(data: "temperature_range.csv", width: 710, height: 355,
       title: "Annual lows and highs in six cities") {
     Theme(name: "minimal")

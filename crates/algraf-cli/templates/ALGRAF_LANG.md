@@ -103,7 +103,7 @@ Table shapes = Shapefile("shapes.shp")
 ```
 
 Local SQLite sources are gated syntax. Do not use `Sqlite(...)` unless the file
-has an appropriate `Algraf(version: "0.21", features: ["sql"])` header and the
+has an appropriate `Algraf(features: ["sql"])` header and the
 runtime supports the native SQL feature.
 
 Arrow IPC stream input is a caller-data format, not path-inferred chart syntax.
@@ -113,23 +113,23 @@ Use `Chart(data: input)` with `--data - --data-format arrow-stream`, or use a
 
 ## Algebra
 
-Algebra defines visual topology. These first examples use legacy mode.
-With `Algraf(version: "1.0")`, the right key is outermost in a band and
-blends supply tagged observations. See [structural algebra](#structural-algebra-in-10).
+Start directly with `Chart`. Structural algebra is the default. The right
+key is outermost in a band and blends supply tagged observations. See [structural algebra](#structural-algebra-in-10).
 
 ```ag
 Space(x * y) { }          // Cartesian x by y
-Space((quarter / type) * amount) { }  // type nested inside quarter
-Space((a + b)) { }        // blend compatible dimensions
-Space((a + b) * y) { }    // parenthesize blends
+Space((type / quarter) * amount) { }  // type nested inside quarter
+Space(a + b) { }          // two tagged alternatives per complete row
+Space((a + b) * y) { }    // choose twice along x
 ```
 
 Operators:
 
 - `*` crosses dimensions into Cartesian axes.
-- `/` nests one dimension inside another, useful for grouped bars.
-- `+` blends compatible dimensions and should be parenthesized when combined
-  with other operators.
+- `/` nests a band within the right-hand key or indexes a panel family.
+- `+` creates tagged alternatives. Parenthesize a choice inside a product.
+- `by` partitions a shared frame. Use `by team` even when mapping stroke to team.
+- `..` specifies ordered bounds. `->` connects two positions in order.
 
 Physical order matters. In `Space(a * b)`, `a` is the screen x axis and `b` is
 the screen y axis.
@@ -183,7 +183,7 @@ Geometry calls live inside a `Space` block.
 ```ag
 Space(x * y) {
     Point(fill: group)
-    Line(stroke: group)
+    Line(group: group, stroke: group)
 }
 ```
 
@@ -191,7 +191,7 @@ Common geometries include `Point`, `Line`, `Path`, `Bar`, `Rect`, `Text`,
 `Label`, `Area`, `Ribbon`, `Boxplot`, `Violin`, `Sina`, `Smooth`, `Histogram`,
 `FreqPoly`, `Density`, `Image`, `Geo`, `Tile`, `Segment`, `ErrorBar`,
 `LineRange`, `PointRange`, `CrossBar`, `HLine`, `VLine`, `Rug`, and
-`Graticule` depending on the current release.
+`Graticule`, along with `Interval` and `Arrow` in the default algebra.
 
 Use documented geometry properties. Do not invent ggplot-style aesthetics or
 Vega-Lite keys unless they exist in Algraf.
@@ -202,7 +202,7 @@ Dodged bars are expressed in algebra:
 
 ```ag
 Chart(data: "financials.csv") {
-    Space((quarter / type) * amount) {
+    Space((type / quarter) * amount) {
         Bar(fill: type)
     }
 }
@@ -269,7 +269,7 @@ For daily, weekly, monthly, or other elapsed-time bar charts, keep the position
 axis temporal and declare `tickInterval` as the centered slot width. Bars are
 inset inside that slot with regular bar spacing. Missing dates stay visible as
 gaps because the axis remains continuous. Use nested algebra such as
-`Space(day / group * value)` for grouped temporal bars.
+`Space((group / day) * value)` for grouped temporal bars.
 
 ## Guides
 
@@ -337,14 +337,15 @@ SVG is script-free by default.
 ### Source header
 
 ```ag
-Algraf(version: "0.21", features: ["sql"])
+Algraf(features: ["sql"])
 ```
 
 Arguments:
 
-- `version` is required with a header. `"1.0"` and `"1.0.0"` select
-  structural algebra. Accepted 0.x versions through 0.21 and unversioned
-  files keep legacy algebra. Feature gates are separate.
+- Every chart uses structural algebra. Omit the header unless you need a
+  feature gate or an explicit language pin. Supply `features`, `version`,
+  or both. Only `"1.0"` and `"1.0.0"` are accepted language versions.
+  A 0.x pin is an error.
 - `features`: array of strings. Recognized feature gates are `sql`, `network`,
   `plugins`, and `experimental`; only `sql` enables a shipped source feature.
 
@@ -400,7 +401,7 @@ TopoJson("map.topojson", object: "counties")
 Sqlite("data.db", "SELECT x, y FROM points ORDER BY x")
 ```
 
-`Sqlite(...)` requires `features: ["sql"]` with a 0.21 or 1.0 header and a
+`Sqlite(...)` requires `features: ["sql"]` in a header and a
 native runtime with SQL support. `GeoJson`, `Shapefile`, `Parquet`, and
 `TopoJson` are explicit loader constructors. Bare string paths infer by
 extension.
@@ -787,19 +788,21 @@ Use `Layout(facetColumns: 3)` to wrap an existing facet. A grid key that conflic
 
 ### Structural algebra in 1.0
 
-Start the document with `Algraf(version: "1.0")`. A space such as
+A space such as
 `Space((day * (low + high)) by city) { Line(stroke: series) }` draws
 independent low and high traces for each city. The generated `series`
 column is named `__series` on collision, with a numeric suffix if needed.
 Use `Space((day * noon) / city)` for panels. A band factor is
-`inner / outer`. Existing files keep legacy band order and color grouping.
+`inner / outer`. Changing the paint does not change group membership.
 Space options `orderBy: [day]` and `missing: "gap" | "omit" | "zero"`
 control traversal. A full blend visits arms first, a product visits rows first.
 Generated statistics retain the grouping keys. Use
 `Space(score by team) { Histogram(fill: team) }` for separate counts
 on one grid, or `Space(score / team)` to give each team a panel.
-To stack within bins use `Histogram(group: team)`. A mapped fill alone
-only implies grouping in legacy files.
+To stack within bins use `Histogram(group: team)`. With an explicit group
+or tagged alternatives, use `layout: "overlay"` for separate counts over
+the same bin, or `layout: "dodge"` for side-by-side counts. The default
+is `"stack"`. A mapped histogram fill must name a grouping key.
 
 ### Intervals and arrows in 1.0
 
@@ -843,7 +846,7 @@ Rect:
 
 Histogram:
   bins, binWidth, boundary, closed, interval, orientation, fill, stroke,
-  strokeWidth, alpha, group
+  strokeWidth, alpha, group, layout
 
 FreqPoly:
   bins, binWidth, boundary, closed, interval, orientation, stroke, strokeWidth,
@@ -977,7 +980,8 @@ nudgeData          [dx, dy] in data units
 Known enum values:
 
 ```text
-layout:       "identity" | "stack" | "fill"
+layout:       "identity" | "stack" | "fill" (Bar, Area)
+              "stack" | "overlay" | "dodge" (grouped Histogram)
 stat:         "identity" | "count"
 dash:         "solid" | "dotted" | "dashed"
 side:         "both" | "left" | "right" | "top" | "bottom"

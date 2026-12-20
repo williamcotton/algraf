@@ -1,0 +1,12 @@
+Chart(data: "exam_scores.csv", width: 690, height: 460,
+      title: "Exam scores by cohort", subtitle: "Students in each five-point score interval") {
+    Theme(name: "minimal")
+    Guide(axis: x, label: "Students")
+    Guide(axis: y, label: "Score")
+    Scale(fill: cohort, palette: "accent", label: "Exam session")
+
+    Space(score) {
+        Histogram(group: cohort, layout: "dodge", orientation: "horizontal",
+                  binWidth: 5, boundary: 45, fill: cohort)
+    }
+}

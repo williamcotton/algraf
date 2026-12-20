@@ -5,10 +5,10 @@
 use algraf_core::{codes, Diagnostic, Span};
 use algraf_data::{parse_temporal_literal, DataType};
 use algraf_syntax::ast::{
-    AlgebraBinary, AlgebraCall, AlgebraExpr, AlgebraName, AlgebraOp, Arg, GeometryCall, GlyphItem,
-    LetDecl, LiteralKind, SpaceBlock, SpaceItem, ValueExpr,
+    AlgebraCall, AlgebraExpr, AlgebraName, AlgebraOp, Arg, GeometryCall, GlyphItem, LetDecl,
+    LiteralKind, SpaceBlock, SpaceItem, ValueExpr,
 };
-use algraf_syntax::{node_span, unescape_string_literal as string_value, SyntaxKind};
+use algraf_syntax::{node_span, unescape_string_literal as string_value};
 
 use super::context::{ActiveTable, Analyzer};
 use crate::ir::*;
@@ -61,39 +61,13 @@ impl Analyzer<'_> {
         scope_vars.extend(self.collect_let_decls(&space_lets));
         self.space_vars = scope_vars;
 
-        let frame_expr = space.frame();
-        if !self.structural {
-            for arg in space.args() {
-                if matches!(arg.key().as_deref(), Some("missing" | "orderBy")) {
-                    self.diag(Diagnostic::error(
-                        codes::E1309,
-                        "structural traversal requires Algraf 1.0",
-                        node_span(arg.syntax()),
-                    ));
-                }
-            }
-        }
-        let mut roles = None;
-        let mut traversal = TraversalIr::default();
-        let mut family = None;
-        let frame = if self.structural {
-            let compiled = self.structural_frame(space, &mut table, &mut data_ref);
-            roles = compiled.roles;
-            traversal = compiled.traversal;
-            family = compiled.family;
-            self.row_context_tables[0] = table.clone();
-            compiled.frame
-        } else {
-            match frame_expr.as_ref() {
-                Some(expr) => {
-                    let frame = self.build_frame(expr, &table);
-                    self.check_cartesian_arity(&frame, node_span(expr.syntax()));
-                    self.check_facet_variable(&frame);
-                    frame
-                }
-                None => FrameIr::Invalid,
-            }
-        };
+        let super::structural::Structural {
+            roles,
+            traversal,
+            family,
+            frame,
+        } = self.structural_frame(space, &mut table, &mut data_ref);
+        self.row_context_tables[0] = table.clone();
         let projection = self.space_projection(space);
         let coords = self.space_coords(space, &frame, projection.is_some());
         let view = self.space_view(space, &coords, projection.is_some());
@@ -147,22 +121,21 @@ impl Analyzer<'_> {
                         self.geometry(&call, &frame, &coords, &table, roles.as_ref())
                     {
                         geo.traversal = traversal.clone();
-                        if geo.kind == GeometryKind::Histogram
-                            && !geo
-                                .mappings
-                                .iter()
-                                .any(|m| m.aesthetic == PropertyKey::Group)
-                        {
-                            // Keep a generated series as the stack key. Other keys
-                            // partition the input before we run the statistic.
-                            if let Some(key) = self.observations.iter().find(|o| {
-                                matches!(&data_ref, SpaceDataRef::Derived(n) if *n == o.name)
-                            }).and_then(|o| o.series.as_ref()) {
-                                geo.mappings.push(AestheticMapping {
-                                    aesthetic: PropertyKey::Group,
-                                    column: key.clone(),
-                                    span: key.span,
-                                });
+                        // The choice key already exists in the projected table,
+                        // including when an authored column owns the name "series".
+                        let role = match geo.kind {
+                            GeometryKind::Histogram => Some(PropertyKey::Group),
+                            GeometryKind::Density => Some(PropertyKey::Fill),
+                            _ => None,
+                        };
+                        if let Some(aesthetic) = role.filter(|&k| {
+                            !geo.mappings.iter().any(|m| m.aesthetic == k)
+                                && !geo.settings.iter().any(|s| s.name == k)
+                        }) {
+                            if let Some(key) = self.observations.iter()
+                                .find(|o| matches!(&data_ref, SpaceDataRef::Derived(n) if *n == o.name))
+                                .and_then(|o| o.series.as_ref()) {
+                                geo.mappings.push(AestheticMapping { aesthetic, column: key.clone(), span: key.span });
                             }
                         }
                         let source_index = source_layers.len();
@@ -1616,28 +1589,7 @@ impl Analyzer<'_> {
 
     // --- Algebra frame (spec §8, §13.5) ---
 
-    pub(super) fn build_frame(&mut self, expr: &AlgebraExpr, table: &ActiveTable) -> FrameIr {
-        match expr {
-            AlgebraExpr::Name(name) => FrameIr::Vector(self.resolve_column(name, table)),
-            AlgebraExpr::Call(call) => self.build_frame_call(call),
-            AlgebraExpr::Paren(paren) => match paren.inner() {
-                Some(inner) => self.build_frame(&inner, table),
-                None => FrameIr::Invalid,
-            },
-            AlgebraExpr::Binary(binary) => self.build_binary(binary, table),
-            AlgebraExpr::Number(n) => {
-                self.diag(Diagnostic::error(
-                    codes::E1308,
-                    "a number needs a typed endpoint role",
-                    node_span(n.syntax()),
-                ));
-                FrameIr::Invalid
-            }
-            AlgebraExpr::Error(_) => FrameIr::Invalid,
-        }
-    }
-
-    fn build_frame_call(&mut self, call: &AlgebraCall) -> FrameIr {
+    pub(super) fn build_frame_call(&mut self, call: &AlgebraCall) -> FrameIr {
         let name = call.name().unwrap_or_default();
         let name_span = call.name_span().unwrap_or_else(|| node_span(call.syntax()));
         if name == "transpose" {
@@ -1662,47 +1614,6 @@ impl Analyzer<'_> {
             name_span,
         ));
         FrameIr::Invalid
-    }
-
-    fn build_binary(&mut self, binary: &AlgebraBinary, table: &ActiveTable) -> FrameIr {
-        let lhs = binary
-            .lhs()
-            .map(|e| self.build_frame(&e, table))
-            .unwrap_or(FrameIr::Invalid);
-        let rhs = binary
-            .rhs()
-            .map(|e| self.build_frame(&e, table))
-            .unwrap_or(FrameIr::Invalid);
-
-        match binary.op() {
-            Some(AlgebraOp::By | AlgebraOp::Extent | AlgebraOp::Connect) => {
-                self.diag(Diagnostic::error(
-                    codes::E1309,
-                    "this operator requires Algraf 1.0",
-                    node_span(binary.syntax()),
-                ));
-                FrameIr::Invalid
-            }
-            Some(AlgebraOp::Cross) => cartesian_push(lhs, rhs),
-            Some(AlgebraOp::Nest) => FrameIr::Nested {
-                outer: Box::new(lhs),
-                inner: Box::new(rhs),
-            },
-            Some(AlgebraOp::Blend) => {
-                if !blend_parenthesized(binary) {
-                    self.diag(
-                        Diagnostic::error(
-                            codes::E1305,
-                            "blend `+` expression must be parenthesized",
-                            node_span(binary.syntax()),
-                        )
-                        .with_help("wrap it in parentheses, e.g. `time * (lower + upper)`"),
-                    );
-                }
-                union_push(lhs, rhs)
-            }
-            None => FrameIr::Invalid,
-        }
     }
 
     pub(super) fn resolve_column(&mut self, name: &AlgebraName, table: &ActiveTable) -> ColumnRef {
@@ -1754,52 +1665,6 @@ impl Analyzer<'_> {
         }
     }
 
-    /// Reject 3D-or-higher Cartesian spaces (spec §8.3, §13.14).
-    pub(super) fn check_cartesian_arity(&mut self, frame: &FrameIr, span: Span) {
-        match frame {
-            FrameIr::Cartesian(axes) => {
-                if axes.len() > 2 {
-                    self.diag(
-                        Diagnostic::error(
-                            codes::E1306,
-                            "3D Cartesian spaces are unsupported",
-                            span,
-                        )
-                        .with_help("use nesting to facet, e.g. `(x * y) / z`"),
-                    );
-                }
-                for axis in axes {
-                    self.check_cartesian_arity(axis, span);
-                }
-            }
-            FrameIr::Nested { outer, inner } => {
-                self.check_cartesian_arity(outer, span);
-                self.check_cartesian_arity(inner, span);
-            }
-            FrameIr::Union(members) => {
-                for m in members {
-                    self.check_cartesian_arity(m, span);
-                }
-            }
-            FrameIr::Vector(_) | FrameIr::Invalid => {}
-        }
-    }
-
-    pub(super) fn check_facet_variable(&mut self, frame: &FrameIr) {
-        if let Some((_, panel)) = frame.facet() {
-            if panel.dtype != DataType::Unknown && !panel.dtype.is_categorical() {
-                self.diag(
-                    Diagnostic::error(
-                        codes::E1303,
-                        format!("facet column `{}` must be categorical", panel.name),
-                        panel.span,
-                    )
-                    .with_help("use a string, boolean, or pre-binned column for facet panels"),
-                );
-            }
-        }
-    }
-
     fn check_temporal_nesting(&mut self, frame: &FrameIr, temporal_bucket_bar: bool) {
         match frame {
             FrameIr::Nested { outer, inner } => {
@@ -1829,20 +1694,6 @@ impl Analyzer<'_> {
             }
             FrameIr::Vector(_) | FrameIr::Invalid => {}
         }
-    }
-}
-
-/// Whether a blend `+` node is acceptably parenthesized (spec §8.5).
-///
-/// A blend node is valid if its parent is a parenthesized expression, or if it
-/// is an inner link of a blend chain whose root is parenthesized.
-fn blend_parenthesized(binary: &AlgebraBinary) -> bool {
-    match binary.syntax().parent() {
-        Some(parent) if parent.kind() == SyntaxKind::ALGEBRA_PAREN => true,
-        Some(parent) if parent.kind() == SyntaxKind::ALGEBRA_BINARY => {
-            AlgebraBinary::cast(parent).and_then(|b| b.op()) == Some(AlgebraOp::Blend)
-        }
-        _ => false,
     }
 }
 
@@ -1982,28 +1833,4 @@ fn temporal_nesting_span(frame: &FrameIr) -> Option<Span> {
         FrameIr::Vector(column) if column.dtype == DataType::Temporal => Some(column.span),
         _ => None,
     }
-}
-
-fn cartesian_push(acc: FrameIr, next: FrameIr) -> FrameIr {
-    let mut axes = match acc {
-        FrameIr::Cartesian(items) => items,
-        other => vec![other],
-    };
-    match next {
-        FrameIr::Cartesian(rest) => axes.extend(rest),
-        other => axes.push(other),
-    }
-    FrameIr::Cartesian(axes)
-}
-
-fn union_push(acc: FrameIr, next: FrameIr) -> FrameIr {
-    let mut members = match acc {
-        FrameIr::Union(items) => items,
-        other => vec![other],
-    };
-    match next {
-        FrameIr::Union(rest) => members.extend(rest),
-        other => members.push(other),
-    }
-    FrameIr::Union(members)
 }

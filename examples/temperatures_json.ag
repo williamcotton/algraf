@@ -4,7 +4,7 @@ Chart(
     height: 460,
     title: "Monthly temperature (JSON source)",
 ) {
-    Space(date * temp) {
+    Space(date * temp by city) {
         Line(stroke: city, strokeWidth: 2)
         Point(fill: city, size: 5)
     }

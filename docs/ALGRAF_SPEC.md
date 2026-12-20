@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.0.10 (structural algebra available by source header)
+Status: 1.1.0 (structural algebra by default)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -12,7 +12,7 @@ Algraf is designed around one core idea:
 
 ```ag
 Chart(data: "financials.csv") {
-    Space((quarter / type) * amount) {
+    Space((type / quarter) * amount) {
         Bar(fill: type)
     }
 }
@@ -30,15 +30,15 @@ The specification is intentionally detailed.
 
 It is written to support implementation without relying on the original chat conversation.
 
-Released version 0.1 behavior is preserved by repository tags.
+[Algraf 1.1.0](V1_1_0_SPEC.md) uses one language across all front ends.
+Start a chart directly with `Chart`. A source header (§30.1) can declare
+features or confirm the language version. The release number and language
+version are independent. Earlier releases are available at their Git tags.
 
-The source header (§30.1) selects a language mode independently
-of the workspace release. Unversioned documents and accepted 0.x headers
-use legacy algebra. [§39](#39-structural-algebra-in-10) specifies 1.0
-structural algebra and includes a [migration table](#398-migration).
-The [regression cases](V1_0_0_PLAN.md#regression-matrix),
-[architecture and ADTs](V1_ARCHITECTURE_CHANGES.md) and
-[release evidence](V1_0_10_PLAN.md) accompany this specification.
+[§39](#39-structural-algebra-in-10) defines the structural algebra and
+includes a [migration table](#398-migration). See the [mathematical
+reference](ALGRAF_ALGEBRA.md), [architecture and ADTs](V1_ARCHITECTURE_CHANGES.md)
+and [release plan](V1_1_0_PLAN.md).
 
 The keyword `MUST` means required behavior.
 
@@ -148,7 +148,7 @@ Dodged bars are expressed by changing the algebraic space.
 
 ```ag
 Chart(data: "financials.csv") {
-    Space((quarter / type) * amount) {
+    Space((type / quarter) * amount) {
         Bar(fill: type)
     }
 }
@@ -164,7 +164,7 @@ Chart(data: "financials.csv") {
 }
 ```
 
-The expression `(quarter / type) * amount` means:
+The expression `(type / quarter) * amount` means:
 
 `quarter` is the primary x dimension.
 
@@ -371,7 +371,8 @@ Operators combine columns into coordinate structures.
 
 `/` is nest.
 
-`+` is blend.
+`+` produces tagged alternatives. `by` partitions a shared frame.
+`..` binds ordered bounds and `->` connects two positions.
 
 Parentheses override precedence.
 
@@ -576,7 +577,7 @@ Chart(data: "penguins.csv") {
 
 ```ag
 Chart(data: "financials.csv") {
-    Space((quarter / type) * amount) {
+    Space((type / quarter) * amount) {
         Bar(fill: type)
     }
 }
@@ -607,8 +608,8 @@ Chart(data: "penguins.csv") {
 
 ```ag
 Chart(data: "intervals.csv") {
-    Space(time * (lower + upper)) {
-        Ribbon(ymin: lower, ymax: upper, fill: "steelblue", alpha: 0.25)
+    Space(time * lower .. upper) {
+        Ribbon(fill: "steelblue", alpha: 0.25)
     }
 
     Space(time * estimate) {
@@ -1055,21 +1056,13 @@ after document-scope `Table` and `Chart` items. Document-scope tables and lets
 are visible to every chart in the file; document-scope tables use the same
 source-expression rules as chart-scope `Table` declarations (§7.4.1, §10.10).
 
-Version 0.20.0 MAY begin with a single source header before the first chart.
-Version 0.21.0 uses the same header form:
+A source file MAY begin with one header before all top-level items.
+The header MUST contain `features`, `version` or both (§30). For example,
+local SQLite access requires the following declaration and a capable host.
 
 ```ag
-Algraf(version: "0.21", features: ["sql"])
+Algraf(features: ["sql"])
 ```
-
-If present, `version` is required and MUST be a string literal. `features` is an
-optional array of string literals. Version 0.20.0 recognizes `sql`, `network`,
-`plugins`, and `experimental` as reserved feature gates; these gates do not
-enable SQL, network access, plugins, or experimental syntax in version 0.20.0.
-Version 0.21.0 enables local SQLite sources only when the source header declares
-`features: ["sql"]`; `network`, `plugins`, and `experimental` remain reserved.
-Unknown or duplicate feature gates MUST emit diagnostics. A gated source used
-without the required version and feature gate is `E0025`.
 
 A source file MAY contain more than one top-level chart block. Each chart is a
 complete, independent chart: it has its own data source, scales, guides, theme,
@@ -1371,69 +1364,28 @@ Parse(column: started_at, as: "datetime", format: "%m/%d/%Y %H:%M")
 
 ### 7.7 Algebra
 
-These productions describe legacy algebra. In a 1.0 document use
-`SpaceExpr` from §39.2 for the first argument of Space. Explicit stat inputs
-continue to use their declared signatures.
+The first argument of `Space` uses this grammar. Statistic inputs are
+constrained by their individual signatures (§15). Recovery MAY introduce
+error nodes that are never valid operands.
 
 ```ebnf
-Algebra        ::= BlendExpr
-BlendExpr      ::= CrossExpr ("+" CrossExpr)*
-CrossExpr      ::= NestExpr ("*" NestExpr)*
-NestExpr       ::= PrimaryExpr ("/" PrimaryExpr)*
-PrimaryExpr    ::= QualifiedName
-                 | "(" Algebra ")"
-                 | ErrorExpr
-QualifiedName  ::= Ident
-                 | QuotedIdent
-                 | Ident "." Ident
-                 | Ident "." QuotedIdent
+Algebra      ::= SpaceExpr
+SpaceExpr    ::= Connection ("by" Key)*
+Connection   ::= Blend ("->" Blend)?
+Blend        ::= Product ("+" Product)*
+Product      ::= Extent ("*" Extent)*
+Extent       ::= Nest (".." Nest)?
+Nest         ::= Atom ("/" Key)*
+Atom         ::= QualifiedName | Number | "(" SpaceExpr ")"
+Key          ::= Ident | QuotedIdent
+QualifiedName ::= Ident | QuotedIdent
+                | Ident "." Ident | Ident "." QuotedIdent
 ```
 
-Operator precedence from tightest to loosest:
-
-`/`
-
-`*`
-
-`+`
-
-All operators are left-associative in version 0.1.
-
-Thus:
-
-`a / b / c` parses as `(a / b) / c`.
-
-`a * b * c` parses as `(a * b) * c`.
-
-`a + b + c` parses as `(a + b) + c`.
-
-`a / b * c` parses as `(a / b) * c`.
-
-`a * b + c` parses as `(a * b) + c`.
-
-Blend expressions using `+` MUST be written inside explicit parentheses in version 0.1.
-
-Examples:
-
-```ag
-Space(time * (lower + upper)) {
-    Ribbon(ymin: lower, ymax: upper)
-}
-```
-
-```ag
-Space((lower + upper)) {
-    Rug()
-}
-```
-
-Unparenthesized blend expressions such as `time * lower + upper` and `lower + upper` MUST produce semantic diagnostics.
-
-The formatter MUST NOT remove parentheses that make a blend expression valid.
-
-Qualified algebra names are reserved for row-context references such as
-`outer.id` inside a glyph mark's `key` resolution (§7.11, §14.27). Outside those
-contexts, a qualified name MUST produce `E2204`.
+`by` is contextual. A column called `by` remains usable where an operand
+is expected. The formatter MUST preserve grouping parentheses, operator
+order and quoted identifiers. See §39.2 for precedence and §39.4 for the
+difference between alternatives of products and products of alternatives.
 
 ### 7.8 Literals
 
@@ -1629,127 +1581,34 @@ Chart(data: "stores.csv") {
 
 ### 8.1 Overview
 
-The legacy rules below apply to unversioned documents and accepted 0.x
-headers. For `Algraf(version: "1.0")` and `"1.0.0"`, §39 defines precedence,
-typed observations, grouping and the direction of nesting. Generated
-statistics MUST carry structural keys through reduction, including the
-series of a tagged blend. A generated histogram uses a shared grid and
-separate counts. A mapped fill alone cannot declare its membership
-(E1308). A legacy glyph named Arrow or Interval retains precedence in
-legacy mode. These names are reserved for geometries in 1.0 mode.
-
-Algebra expressions define frames.
-
-A frame describes the potential positions of observations. The analyzer
-resolves column references against the active schema and represents the
-frame as `FrameIr` (§13.5). A renderer trains a `ScaledSpace` for a particular
-table selection and plot rectangle (§16). A product domain can contain
-positions for which no row exists.
-
-The algebra operators are not arithmetic.
-
-`a * b` does not multiply values.
-
-`a / b` does not divide values.
-
-`a + b` does not add values.
-
-They are structural operators over data domains.
+The analyzer MUST resolve each expression to physical roles, panel keys,
+group keys and any per-row observation expansion. A domain can include
+positions without observations. More than one observation can occupy the
+same position. §39 specifies the laws, examples and limitations.
 
 ### 8.2 Identifier Frame
 
-An identifier frame names a single column.
-
-Expression:
-
-```ag
-value
-```
-
-Dimensional form:
-
-```rust
-Vector("value")
-```
-
-The analyzer MUST verify that `value` exists in the active data schema.
-
-The analyzer SHOULD infer whether the vector is categorical, continuous, temporal, or unknown.
+A column reference resolves in the active table. It supplies its domain
+and one value for the current row. A quoted name denotes a column even if
+it contains punctuation. Unknown schema during editing MAY defer type
+checks. Generated observation columns MUST avoid name collisions.
 
 ### 8.3 Cross Operator
 
-The cross operator creates a Cartesian product.
-
-Expression:
-
-```ag
-x * y
-```
-
-Dimensional form:
-
-```rust
-Cartesian(Vector("x"), Vector("y"))
-```
-
-`Cross` is usually used to define x and y position.
-
-Left operand maps to physical horizontal position.
-
-Right operand maps to physical vertical position.
-
-For more than two operands, the result is a higher-dimensional Cartesian space.
-
-Version 0.1 renderer MUST support 1D and 2D spaces.
-
-Version 0.1 analyzer MUST reject unsupported 3D Cartesian spaces with a diagnostic.
-
-If the analyzer sees `x * y * group`, the diagnostic MUST explain that 3D Cartesian spaces are unsupported and SHOULD suggest `(x * y) / group` when `group` is categorical.
-
-The LSP SHOULD expose that suggestion as a quick fix.
+`x * y` places x horizontally and y vertically before coordinate transforms.
+Product combines roles within a row. With alternatives in both axes it
+enumerates their ordered combinations. It MUST NOT join independent rows.
+A three-axis drawing request emits E1306. For panels use `(x * y) / key`.
+Statistic tuples are checked against the statistic's signature separately.
 
 ### 8.4 Nest Operator
 
-The nest operator conditions one domain inside another domain. Current
-source uses different roles for the left and right operands depending on
-context. A positional band uses the outer component first. A plane facet
-uses the panel column last. Histogram has a separate dodge lowering
-(§14.7). Keep this distinction when reading older charts. The right-key
-convention for 1.0 is specified in §39.3.
-
-Expression:
-
-```ag
-quarter / type
-```
-
-Dimensional form:
-
-```rust
-Nested(Vector("quarter"), Vector("type"))
-```
-
-In a position context, `Nested(a, b)` allocates a band for each `a`, then sub-bands for each `b` within that band.
-
-This is the algebraic basis for dodged bars.
-
-Nested spaces represent facets when applied to a whole Cartesian plane.
-
-Expression:
-
-```ag
-(x * y) / group
-```
-
-Dimensional form:
-
-```rust
-Nested(Cartesian(Vector("x"), Vector("y")), Vector("group"))
-```
-
-Version 0.1 MUST support nested x-axis bands.
-
-Version 0.1 MUST support faceting.
+Within a product, `(type / quarter) * amount` places type bands inside
+quarter bands. As the outer operation on a plane, `/` partitions panels.
+A generated distribution such as `Space(score / cohort) { Histogram() }`
+also has one panel per cohort. Layout arranges the declared family.
+For a two-key grid, `(x * y) / col_band / row_band` gives the outer row
+key and inner column key. Conflicting family and layout keys emit E1307.
 
 Expression `(x * y) / group` MUST produce a facet-wrap layout by default.
 
@@ -1775,90 +1634,23 @@ column-domain. Empty combinations MUST still reserve a panel. `facetRows` and
 
 ### 8.5 Blend Operator
 
-The blend operator unions domains into a shared dimension.
-
-Source-level blend MUST be explicitly parenthesized in version 0.1.
-
-Valid blend examples:
-
-```ag
-time * (lower + upper)
-```
-
-```ag
-(lower + upper)
-```
-
-Invalid blend examples:
-
-```ag
-time * lower + upper
-```
-
-```ag
-lower + upper
-```
-
-Expression:
-
-```ag
-lower + upper
-```
-
-Dimensional form:
-
-```rust
-Union(Vector("lower"), Vector("upper"))
-```
-
-In a continuous position context, the union domain spans the minimum and maximum of both operands.
-
-Current union position scales support numeric and temporal values (§16.7).
-A union supplies a shared domain. It does not by itself provide a single
-row coordinate to `Point`. Certain stats, including blended Histogram,
-explicitly enumerate members (§14.7). A 1.0 blend instead expands into tagged observations (§39.4).
-
-Blend is used for intervals, ribbons, ranges, and multi-measure axes.
-
-Example:
-
-```ag
-Chart(data: "intervals.csv") {
-    Space(time * (lower + upper)) {
-        Ribbon(ymin: lower, ymax: upper, fill: "steelblue", alpha: 0.25)
-    }
-}
-```
-
-The y scale domain includes both `lower` and `upper`. The geometry MUST
-still specify `ymin` and `ymax` (§14.13). Omitting either property is
-`E1205`. A blend alone establishes no endpoint roles.
+`+` combines compatible alternatives with distinct tags, preserving order
+and multiplicity. `time * (lower + upper)` gives two observations per complete
+row. `time * lower .. upper` gives one bounded observation. A choice does
+not supply interval bounds. See §39.4 for traversal and collision handling.
 
 ### 8.6 Operator Precedence Rationale
 
-Nest binds tighter than cross because grouped slots are usually formed before crossing with a measure.
-
-`quarter / type * amount` should mean `(quarter / type) * amount`.
-
-Cross binds tighter than blend only for parser recovery and diagnostics.
-
-`time * lower + upper` parses as `(time * lower) + upper`, but the analyzer MUST reject it because the blend is not explicitly parenthesized.
-
-For common interval syntax, users MUST write `time * (lower + upper)`.
+From tightest to loosest, `/`, `..`, `*`, `+`, `->` and `by` let bounds
+bind inside a position, endpoints include products and groups enclose
+the resulting space. Parentheses override this order. `x * y + a * b`
+is a valid choice of paired coordinates.
 
 ### 8.7 Associativity
 
-All operators are left-associative.
-
-`a / b / c` means nested `c` inside `b` inside `a`.
-
-`a * b * c` means a 3D Cartesian space and is unsupported by the version 0.1 SVG renderer.
-
-`(a + b + c)` means a union of three domains.
-
-`a + b + c` without enclosing parentheses MUST be rejected in version 0.1.
-
-The analyzer SHOULD flatten associative operators into normalized IR where useful.
+Like products and choices flatten in encounter order. Repeated `/` builds
+a nested path with the last key outside. Repeated `by` refines group
+membership. Extents and connections are binary. Bare chains emit E1308.
 
 ### 8.7.1 Removed Frame Operator Calls
 
@@ -1888,105 +1680,27 @@ example, `transpose((a * b)) / group` may be rewritten to `(b * a) / group`.
 
 ### 8.8 Algebra Type System
 
-Every algebra expression has an algebra kind.
-
-Suggested kinds:
-
-`Vector1`
-
-`Cartesian2`
-
-`CartesianN`
-
-`Nested`
-
-`Union`
-
-`Faceted`
-
-`Invalid`
-
-Every algebra expression has data domain information after schema analysis.
-
-Suggested domain kinds:
-
-`Continuous`
-
-`Categorical`
-
-`Temporal`
-
-`Boolean`
-
-`Unknown`
-
-`Mixed`
-
-`Spatial` — since 0.8: a 1-D frame (`Vector1`) over a geometry column
-(spec §10.11). A spatial frame trains the spatial scale (§16.15) rather than an
-ordinary position axis; it is the algebra kind of `Space(geom)`. A geometry
-column used in any other position (e.g. as a Cartesian axis) is `E1801`.
-
-The analyzer MUST propagate `Invalid` without cascading excessive errors.
-
-The analyzer SHOULD report one primary diagnostic for a malformed expression.
+A role includes its domain and shape. Values, bounded extents and directed
+connections have different consumers. Corresponding alternative or
+connection roles MUST agree in arity, domain and band structure. Integer
+and floating-point values share the numeric domain. A categorical and
+temporal role cannot be merged by implicit conversion.
 
 ### 8.9 Frame Normalization
 
-The semantic analyzer SHOULD normalize frames into a canonical representation.
-
-Since 1.0.0, semantic normalization MUST flatten both operands of a
-product or blend when they have the same operator. Preserve ordered
-occurrences, duplicates and leaf spans. Never flatten through a nest.
-Target checks MUST diagnose a product of three or more positional axes
-with `E1306` on either association. This limit does not apply to tuples
-of input fields for statistical transforms.
-
-Canonical representation examples:
-
-`a * b` becomes `Cartesian { axes: [a, b] }`.
-
-`a * b * c` becomes `Cartesian { axes: [a, b, c] }` before analysis rejects the unsupported rendering target.
-
-`(a + b + c)` becomes `Union { members: [a, b, c] }`.
-
-`a / b / c` becomes `Nested(Nested(a, b), c)`. Nesting retains its hierarchy.
-
-Canonicalization makes scale training simpler.
-
-Canonicalization makes equality checks simpler.
-
-Canonicalization improves caching.
-
-Canonicalization MUST preserve source spans for diagnostics.
+Retain ordered operands, endpoint roles, source spans and duplicate arms.
+Keep panel selection separate from traversal groups. Layer `group:` and
+generated series refine the partition selected by `by`. Styling a line,
+path, area or ribbon MUST NOT change membership. A reducer runs within
+its selected rows, even when its scales train on a wider population.
 
 ### 8.10 Unsupported Algebra
 
-The analyzer MUST reject:
-
-empty algebra expression
-
-unknown column identifier
-
-unsupported 3D render target
-
-invalid blend of incompatible domains where no scale can support it
-
-unparenthesized blend expressions in legacy mode
-
-nesting continuous dimensions inside continuous dimensions unless explicitly supported
-
-faceting expressions whose panel variable cannot be treated as categorical
-
-The analyzer SHOULD warn:
-
-blend expression used where no geometry consumes both sides
-
-nested expression used with geometry that cannot use banded coordinates
-
-categorical y dimension with continuous-only geometry
-
-continuous x dimension with bar geometry and no binning/stat
+Arbitrary calls, arithmetic and compound keys on the right of `/` or
+`by` are unsupported. Report invalid key or shape combinations, reversed
+literal bounds, and excess expansion as described in §§26 and 39. A
+consumer MUST NOT silently discard extra roles. `Arrow` and `Interval`
+are reserved geometry names.
 
 ## 9. Block Scope Semantics
 
@@ -2925,7 +2639,7 @@ geometry type is `E1805`. The table-specific source diagnostics `E1106` and
 Version 0.21 supports local SQLite data sources behind the `sql` feature gate:
 
 ```ag
-Algraf(version: "0.21", features: ["sql"])
+Algraf(features: ["sql"])
 
 Chart(data: Sqlite("sales.db", "SELECT region, revenue FROM sales ORDER BY region")) {
     Space(region * revenue) {
@@ -3557,9 +3271,8 @@ The parser exposes:
 | `..` | 9 | 10 |
 | `/` | 11 | 12 |
 
-The parser retains the operators and number primaries for recovery in
-either mode. An unparenthesized chain of connections or extents emits
-E1308. Analysis applies the source gate and legacy blend parentheses rule.
+The parser retains operators and number primaries for recovery. An unparenthesized chain of connections or extents emits
+E1308. The analyzer checks the roles required by each consumer.
 
 The parser uses:
 
@@ -3969,7 +3682,7 @@ pub enum SpaceLayerIr {
 }
 ```
 
-`layers` preserves source order for geometry calls and glyph marks. The legacy
+`layers` preserves source order for geometry calls and glyph marks. The
 `geometries` list is retained for scale training and existing geometry
 lowerings, but emission MUST use `layers` when a space contains glyph marks so
 marks and child scenes render in the order authored.
@@ -4018,7 +3731,7 @@ an ordered `layers` list with source spans in addition to `geometries`.
 `FrameIr` remains the public physical frame for existing callers. Consumers
 MUST use the semantic panel, physical axes and axis roles to distinguish
 whole-plane facets, nested bands and domain unions. Stat inputs retain
-their own roles, including legacy histogram dodge. The coordinate transform
+their own roles. Histogram placement is a layer option. The coordinate transform
 and placement of a glyph remain independent of axis count.
 
 `PositionIr` represents typed row positions. A choice retains each occurrence
@@ -4027,7 +3740,7 @@ positions. They each have the dimension of one operand. Compatibility is
 checked by corresponding domain, with integer and float sharing a numeric
 domain. Unknown schema can postpone this check. The debug JSON retains
 `frame` and adds `dimensions`, `facet` and per-layer `consumer`. These are
-additive inspection fields. The legacy axis union alone MUST NOT multiply rows.
+additive inspection fields. An internal domain union MUST NOT multiply rows.
 
 ### 13.4 Derived Table IR
 
@@ -4690,14 +4403,13 @@ alpha number
 
 dash string option
 
-In legacy mode an explicit `group` mapping selects the series. Otherwise a categorical
-or binned `stroke` mapping partitions rows. A constant or continuous stroke
-without `group` leaves one group. A continuous stroke MUST color each
+The grouping tuple comes from §39.3. A categorical stroke can style
+groups without creating new ones. A continuous stroke MUST color each
 segment by its starting observation using the same scale as the legend.
 A segment with no valid starting color is omitted. A mapped width is
 averaged across the segment in this mode, including when taper is requested.
 
-In 1.0, §39.3 governs grouping and §39.6 governs explicit order and gaps.
+§39.3 governs grouping and §39.6 governs explicit order and gaps.
 By default Cartesian Line MUST sort valid runs by x within each group. Use `Path`
 for source-order traversal. Polar order is specified separately in §16.16.
 
@@ -4919,7 +4631,7 @@ Dodging is represented algebraically with nesting.
 
 Rationale:
 
-Dodging changes the coordinate system by allocating sub-bands inside each primary band, so it belongs in algebra as `quarter / type`.
+Dodging changes the coordinate system by allocating sub-bands inside each primary band, so it belongs in algebra as `type / quarter`.
 
 Stacking does not create new x coordinates; it resolves multiple rows that already share a coordinate by accumulating y extents, so it remains a bar layout policy.
 
@@ -4928,7 +4640,7 @@ This split keeps coordinate partitioning in `Space(...)` and collision resolutio
 Example:
 
 ```ag
-Space((quarter / type) * amount) {
+Space((type / quarter) * amount) {
     Bar(fill: type)
 }
 ```
@@ -5001,10 +4713,18 @@ to control geometry placement from the baseline outward.
 
 ### 14.7 Histogram
 
-For 1.0, apply §39.6 to grouping and §39.3 to `/`. A structural family
-partitions the source before the bin reducer runs. A shared grid supplies
-bin boundaries. The legacy fill inference and dodge syntax below apply
-only to legacy files.
+Apply §39.6 to grouping and §39.3 to `/`. A family partitions the
+source before reduction. A shared grid supplies bin boundaries.
+
+A Histogram with `group:` or an automatic
+alternative key accepts `layout: "stack" | "overlay" | "dodge"`. All three
+use the same per-key counts and shared bin edges. Stack (the default)
+uses cumulative bounds. Overlay uses the full bin width and a separate
+zero baseline for each group, in bin-major then group order. Dodge divides
+the bin into equal sub-bands in group order, also with a zero baseline.
+A horizontal orientation exchanges the physical axes. An explicit layout
+without a within-bin grouping key MUST emit E1308. An outer
+`by` partition remains independent of the within-bin layout.
 
 Syntax:
 
@@ -5046,25 +4766,12 @@ to physical y; horizontal maps count to physical x and bins to physical y.
 
 Histogram SHOULD expose the generated count axis label as `count`.
 
-Version 0.23.0 MUST support grouping a Histogram by a categorical column in two
-forms:
-
-- **Stacked** — a `fill` column mapping or explicit `group` mapping on a single
-  numeric vector space (`Space(value) { Histogram(fill: group) }`). An explicit
-  `group` takes precedence; a literal `fill: "color"` is not a grouping. Each
-  group is binned over the same shared edges (from the global value domain) so
-  bars align, and the per-group counts render as a **stacked** bar in each bin.
-- **Dodged** — nesting the group inside the binned value axis with the nest
-  operator (`Space(value / group) { Histogram(...) }`). Each bin is split into
-  side-by-side per-group sub-bars on a continuous x-axis, rising from a zero
-  baseline to each group's count. This is the algebraic counterpart to dodged
-  bars (§12); there is no `position`/`layout` keyword. When no `fill` is given,
-  the dodged sub-bars are colored by the nested group.
-
-Both forms bin per group over shared edges, color by the group column with a
-categorical `fill` legend, and are deterministic (stacking and dodge slots
-ordered by group first-appearance). A grouped Histogram requires a numeric input
-column; a temporal input with grouping MUST emit `E1404`.
+Use `group: cohort` to count groups within bins. A tagged input supplies
+its generated series as a grouping key. A mapped fill MUST refer to a
+grouping key (E1308). A literal fill only sets paint. When a grouped
+Histogram omits fill, the group drives the categorical fill scale.
+Group order follows first appearance. A temporal input with a within-bin
+group MUST emit E1404. Use `Space(value / cohort)` for separate panels.
 
 Version 0.77.0: the stacked form's default `fill` legend MUST follow the
 rendered visual stack order of the generated stacked bars (§19.5), including
@@ -5080,22 +4787,17 @@ that physical assignment.
 `Histogram` with `orientation` in a two-dimensional Cartesian frame MUST remain
 invalid (`E1302`); `orientation` is not a synonym for swapping physical axes.
 
-Version 0.24.0 MUST support overlaid Histograms by blending numeric columns with
-the blend operator:
+The [astronauts chart](../examples/astronauts.ag) compares two numeric
+measurements per person on one set of edges.
 
 ```ag
-Space((selection_age + mission_age)) {
-    Histogram(binWidth: 1, alpha: 0.8)
+Space(mission_age + selection_age) {
+    Histogram(layout: "overlay", binWidth: 1, alpha: 0.8)
 }
 ```
 
-This form bins every blended column over the same shared edges computed from the
-combined numeric domain. It draws one full-width bar per `(bin, series)` from a
-zero baseline to that series' count, with bars overlaid in deterministic
-bin-major, series-minor order. The synthetic `series` column names the source
-column and drives the categorical `fill` scale and legend. This is the algebraic
-counterpart to an identity-position overlaid histogram; there is no
-`position`/`layout` keyword.
+Each series uses its own zero baseline. The generated series label drives
+the fill scale and legend unless the author supplies a literal fill.
 
 When a Space contains exactly one Histogram plus annotation marks (`VLine`,
 `HLine`, `Text`, or `Segment`), those annotations MUST render in the Histogram's
@@ -5153,7 +4855,7 @@ input) plus `Rect`s. The grouped `Bin` emits `bin_start`, `bin_end`,
 sub-slot x-bounds. The stacked form
 
 ```ag
-Space(body_mass) { Histogram(fill: species, bins: 16) }
+Space(body_mass) { Histogram(group: species, fill: species, bins: 16) }
 ```
 
 MUST be visually equivalent to a `Bin` over `(body_mass, species)` feeding:
@@ -5165,7 +4867,7 @@ Rect(xmin: bin_start, xmax: bin_end, ymin: stack_lower, ymax: stack_upper, fill:
 and the dodged form
 
 ```ag
-Space(body_mass / species) { Histogram(bins: 16) }
+Space(body_mass) { Histogram(group: species, layout: "dodge", bins: 16) }
 ```
 
 MUST be visually equivalent to the same `Bin` feeding:
@@ -5174,14 +4876,8 @@ MUST be visually equivalent to the same `Bin` feeding:
 Rect(xmin: dodge_start, xmax: dodge_end, ymin: 0, ymax: count, fill: species)
 ```
 
-The blended form
-
-```ag
-Space((selection_age + mission_age)) { Histogram(binWidth: 1) }
-```
-
-MUST be visually equivalent to a `Bin` over the union
-`(selection_age + mission_age)` feeding:
+The overlay form MUST use the same grouped counts with full bin widths
+and unstacked heights. For tagged observations the equivalent rectangle is
 
 ```ag
 Rect(xmin: bin_start, xmax: bin_end, ymin: 0, ymax: count, fill: series)
@@ -5227,7 +4923,7 @@ Density(bandwidth: 0.5, n: 256)
 
 Supported spaces:
 
-1D continuous (numeric) vector, or a union of 1D continuous (numeric) vectors (blended space)
+One numeric dimension, including compatible tagged alternatives.
 
 Density computes a kernel density estimate of the input column and renders it
 as a filled area from the curve down to a zero baseline.
@@ -5239,36 +4935,14 @@ described in §15.11.
 2) settings, plus the `fill`, `stroke`, `strokeWidth`, and `alpha` visual
 settings.
 
-Version 0.31.0 MUST support overlaid densities by blending numeric columns with
-the blend operator:
+`Space(selection_age + mission_age) { Density(alpha: 0.6) }` estimates
+a separate curve for each tagged series and overlays the results.
+The generated key (§39.4) drives default fill and legend, including
+when a source column already uses the name `series`. A literal fill
+overrides this default without merging the series. Each curve uses
+`density_x` and `density` from its own reducer output.
 
-```ag
-Space((selection_age + mission_age)) {
-    Density(alpha: 0.6)
-}
-```
-
-This form computes kernel density estimates for each blended column independently
-and overlays them. The synthetic `series` column names the source column and
-drives the categorical `fill` scale and legend.
-
-The blended form
-
-```ag
-Space((selection_age + mission_age)) { Density() }
-```
-
-MUST be visually equivalent to a `Density` stat over the union
-`(selection_age + mission_age)` feeding:
-
-```ag
-Area(fill: series)
-```
-
-over the `(density_x, density)` space of the derived table.
-
-A `Density` over a non-numeric column MUST emit `E1404`; over any other non-vector/non-blended
-space it MUST emit `E1302`.
+A non-numeric column emits E1404. Unsupported input shapes emit E1302.
 
 ### 14.10 Smooth
 
@@ -5318,7 +4992,7 @@ toward the extremes. `se` defaults to `false`.
 
 Smooth grouping MUST follow the `group` aesthetic when present.
 
-When `group` is absent, Smooth grouping SHOULD follow stroke or fill mappings.
+Inherit structural groups (§39.3). Use `by species` for separate fits with `stroke: species`.
 
 Smooth MUST report diagnostic if x or y is non-continuous for `lm`.
 
@@ -5473,21 +5147,15 @@ the available categorical bandwidth, including sub-pixel bands.
 
 ### 14.13 Ribbon
 
-Syntax:
-
 ```ag
-Ribbon(ymin: lower, ymax: upper, fill: "steelblue", alpha: 0.25)
+Space(day * lower .. upper) {
+    Ribbon(fill: "steelblue", alpha: 0.25)
+}
 ```
 
-Supported spaces:
-
-2D Cartesian where y dimension may be union
-
-Required properties:
-
-`ymin`
-
-`ymax`
+A Cartesian ribbon consumes a y extent. On an ordinary plane the
+explicit `ymin` and `ymax` properties supply the two bounds. Do not
+supply them again when the space binds the bounds.
 
 Optional properties:
 
@@ -5501,9 +5169,8 @@ strokeWidth
 
 legend
 
-Ribbon groups by categorical or binned fill, then categorical or binned
-stroke if fill does not group the data. Otherwise it uses one group.
-Ribbon MUST sort by x within group.
+Ribbon inherits structural series and MUST respect traversal order (§39.6).
+The default order is ascending x within a group.
 
 Ribbon MUST render closed SVG paths.
 
@@ -5514,8 +5181,7 @@ An explicit domain or view can still clip a band.
 
 #### Series traversal
 
-Legacy charts retain inferred color groups and existing missing-cell
-behavior. A structural traversal in the semantic IR MUST refine inherited
+A structural traversal in the semantic IR MUST refine inherited
 keys with any explicit layer group, retain one null class per tuple, and
 preserve encounter order for ties. Glyph keys still exclude nulls.
 An observed x in another group of the same selected panel establishes a
@@ -5557,16 +5223,11 @@ Area MUST sort by x within group.
 `Area(layout: "identity")` fills between each group's y values and the
 `baseline`.
 
-`Area(layout: "stack")` groups rows by explicit `group` when present, otherwise
-by categorical `fill` or categorical `stroke`, and renders one polygon per
-group over cumulative y ranges. Positive and negative values stack separately
-around the baseline. Scale-domain training MUST include stacked lower and upper
-bounds.
-
-Grouped stack and fill Area layouts MUST evaluate every non-empty group at every
-valid physical x-position observed by any group. If a group has no row at an
-observed x-position, that group/x cell contributes zero height; duplicate rows
-for one group/x cell are aggregated before stacking.
+`Area(layout: "stack")` uses structural groups and any explicit `group`.
+Positive and negative values accumulate separately around the baseline.
+Scale training MUST include stacked lower and upper bounds. Aggregate
+duplicates within each group and x position before stacking. At a missing
+cell follow §39.6. Use `missing: "zero"` for a zero contribution.
 
 `Area(layout: "fill")` uses the same grouping and positive/negative separation
 as `"stack"`, but normalizes each physical x-position stack to share of total.
@@ -5574,14 +5235,8 @@ The normalized value axis MUST be locked to the observed normalized range
 around the baseline (for all-positive stacks, baseline through baseline + 1).
 Raw y values MUST NOT expand the normalized axis after fill layout is selected.
 
-Grouped Area layouts require a numeric y axis and a usable grouping aesthetic;
-otherwise semantic analysis MUST emit `E1302`.
-
-Version 0.77.0: for `stack` and `fill` layouts, when the stack groups come
-from a categorical `fill` or `stroke` mapping, that aesthetic's default legend
-order MUST follow rendered visual stack order rather than raw scale/domain
-order (§19.5). An explicit `group` mapping forms bands that need not align
-with the color aesthetic's categories, so it keeps scale/domain legend order.
+Grouped Area layouts require a numeric y axis and a grouping key.
+A color mapping can identify those groups in the legend (§19.5).
 
 ### 14.15 Tile
 
@@ -6603,12 +6258,10 @@ column, the pre-stacked `stack_lower`/`stack_upper` y-bounds, and the per-group
 group order). Stacking and dodge order follow group first-appearance, and row
 order is bin-major, group-minor, for determinism.
 
-Version 0.24.0: when the Bin stat receives a union of numeric columns (the
-blended-`Histogram` desugaring, spec §14.7), it MUST bin all members over the
-same shared edges computed from the combined numeric domain and emit one row per
-`(bin, series)`. The output MUST add a synthetic string `series` column whose
-value is the source column name. Row order is bin-major, series-minor following
-the source union member order. Null and non-finite cells are skipped per series.
+For a tagged Histogram the input is a stream of numeric observations with
+an occurrence key (§39.4). Train edges over the combined eligible values,
+then run the grouped reducer (§14.7). Invalid cells are skipped per arm.
+The three layouts consume the same count table.
 
 `bin_start`, `bin_end`, and `bin_center` have the same domain type as the input column.
 
@@ -7179,7 +6832,7 @@ Inner scale maps secondary categories to micro bands inside each macro band.
 For expression:
 
 ```ag
-quarter / type
+type / quarter
 ```
 
 Outer domain:
@@ -7200,7 +6853,9 @@ Mapping algorithm:
 
 ### 16.7 Union Scale
 
-Union scale trains on multiple columns.
+An internal union can train a common domain for generated boundary
+columns, for example in Bin2D. Tagged source alternatives instead expand
+to observations before training (§39.4).
 
 For continuous domains:
 
@@ -7208,8 +6863,7 @@ minimum of all members
 
 maximum of all members
 
-Categorical union position scales are deferred. Use a single categorical
-axis for a band scale (§16.5).
+Categorical observations train a band scale (§16.5).
 
 For temporal domains:
 
@@ -8063,8 +7717,8 @@ Multiple `Space` blocks in the same chart may overlay in the same plot area if c
 Example:
 
 ```ag
-Space(time * (lower + upper)) {
-    Ribbon(ymin: lower, ymax: upper)
+Space(time * lower .. upper) {
+    Ribbon()
 }
 
 Space(time * estimate) {
@@ -9398,8 +9052,7 @@ Diagnostic codes SHOULD be stable.
 
 ### 21.6 Completion
 
-Space operator and mark completion MUST honor the source mode in §30.1.
-In structural mode, offer `by`, `..` and `->` after an operand and
+Space operator and mark completion MUST offer `by`, `..` and `->` after an operand and
 `orderBy` and `missing` in Space options. Hover MUST explain the active
 nest and blend conventions. Keep ordinary identifiers named `by` available.
 
@@ -9432,7 +9085,7 @@ Completion SHOULD include kind.
 Column completions SHOULD use schema cache.
 
 `Sqlite(...)` completion and hover documentation MUST be offered only when the
-document declares `features: ["sql"]` with a 0.21 or 1.0 header. Otherwise the
+document declares `features: ["sql"]`. Otherwise the
 constructor remains gated and diagnostics explain the required header.
 `Parquet(...)` completion and hover documentation MUST be offered by native
 builds that include Parquet support.
@@ -9605,8 +9258,6 @@ replace `Bar(layout: "dodge")` with nested algebra suggestion.
 
 replace `x * y * group` with `(x * y) / group` when `group` is categorical.
 
-replace unparenthesized `time * lower + upper` with `time * (lower + upper)`.
-
 For example:
 
 ```ag
@@ -9618,12 +9269,12 @@ Space(quarter * amount) {
 Code action could produce:
 
 ```ag
-Space((quarter / type) * amount) {
+Space((type / quarter) * amount) {
     Bar(fill: type)
 }
 ```
 
-Version 0.2.0 MUST implement code actions for high-confidence existing diagnostics, including quoted enum/string fixes, quoted color literals, misspelled geometry suggestions, unsupported 3D Cartesian nesting suggestions, and blend-parenthesization fixes.
+Version 0.2.0 MUST implement code actions for high-confidence existing diagnostics, including quoted enum/string fixes, quoted color literals, misspelled geometry suggestions and unsupported 3D Cartesian nesting suggestions.
 
 Version 0.4.0 adds:
 
@@ -9848,7 +9499,7 @@ explaining that the host must pass `--var name=...`; it MUST NOT reinterpret
 `${name}` as an Algraf `$name` let reference.
 
 If the source contains gated `Sqlite(...)`, the CLI MUST require
-`Algraf(version: "0.21", features: ["sql"])`. No CLI flag enables network,
+`Algraf(features: ["sql"])`. No CLI flag enables network,
 environment-variable, or command sources in version 0.21.
 
 The render command MUST enforce the render mark budget from §18.13. The default
@@ -10750,7 +10401,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.0.10",
+  "version": "1.1.0",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11007,7 +10658,7 @@ Algraf:
 
 ```ag
 Chart(data: "examples/financials.csv") {
-    Space((quarter / type) * amount) {
+    Space((type / quarter) * amount) {
         Bar(fill: type)
     }
 }
@@ -11089,7 +10740,7 @@ Chart(data: "examples/ribbon_data.csv") {
 
 Semantic difference:
 
-Algraf uses blend to train a y domain that contains both interval bounds.
+Both ends of the extent train the y domain.
 
 ### 25.6 Histogram
 
@@ -11312,7 +10963,7 @@ loading uses the shared `E1006` read diagnostic)
 `E1304 unsupported blend domains` (reserved; current blend validation uses
 targeted algebra, space, and scale diagnostics)
 
-`E1305 blend operator must be parenthesized`
+`E1305` retired. Parentheses express precedence.
 
 `E1306 3D Cartesian spaces are unsupported; use nesting for facets`
 
@@ -11320,7 +10971,7 @@ targeted algebra, space, and scale diagnostics)
 
 `E1308 incompatible spatial operands or invalid structural key`
 
-`E1309 source feature requires an Algraf 1.0 header`
+`E1309` retired. The same operators are available to every accepted file.
 
 `E1401 statistic failed` (reserved for execution-time stat failures)
 
@@ -11617,7 +11268,7 @@ tests/fixtures/parser/
     facet-wrap.ag
   invalid/
     missing-space-rhs.ag
-    unparenthesized-blend.ag
+    incompatible-roles.ag
     missing-brace-before-space.ag
   snapshots/
     minimal.ast.json
@@ -11684,7 +11335,7 @@ Test unsupported 3D space.
 
 Test `x * y * group` diagnostic suggests `(x * y) / group` when applicable.
 
-Test unparenthesized blend diagnostics.
+Test choice precedence and incompatible-role diagnostics.
 
 Test bar dodge hint.
 
@@ -11738,7 +11389,7 @@ histogram high-level form
 
 histogram primitive `Derive` plus `Rect` form
 
-ribbon with blended y domain
+ribbon with bounded y extent
 
 temporal line chart
 
@@ -11991,45 +11642,27 @@ Render command SHOULD offer user-visible errors for files that are too large if 
 
 ### 30.1 Language Version
 
-Released version 0.1 files have no source-level version declaration.
-
-Version 0.20.0 supports an optional source-level version declaration. Version
-0.21.0 keeps the same mechanism and uses feature gates for local SQLite sources.
-Unversioned files remain valid and keep current behavior, but gated syntax
-requires an explicit header.
-
-Files MAY include:
-
-```ag
-Algraf(version: "0.21")
-```
-
-The canonical v0.21 spelling is `"0.21"`; `"0.21.0"` is accepted. Older
-supported minor versions such as `"0.20"` remain accepted. Unsupported future
-versions MUST emit a diagnostic while preserving parser recovery.
-
-The validator accepts major zero through minor 21 with an optional
-numeric patch, plus `"1.0"` and `"1.0.0"`. Only those last two headers
-select structural algebra for every chart in the document. Other versions
-emit E0023. Feature gates remain explicit in both modes.
+The workspace release is 1.1.0. Every accepted file MUST use the 1.0
+structural algebra, including when the header is absent. The only accepted
+`version` strings are `"1.0"` and `"1.0.0"`. A syntactically valid unsupported
+version, including any 0.x pin, emits E0023. An empty header, malformed
+version, invalid argument form, duplicate argument or unknown name emits
+E0022. The formatter MUST NOT synthesize a header.
 
 ### 30.2 Stability
 
-A document MUST opt into structural algebra through its header. Formatting,
-installing a new CLI or changing a package version cannot migrate source.
-Examples using structural operators MUST include the version header.
-
-Diagnostics codes SHOULD remain stable where practical.
+This is a breaking change. Existing unpinned charts can parse successfully
+and convey a different meaning, particularly for band order, series,
+extents and statistical layouts. Migrate using §39.8. Earlier milestone
+numbers elsewhere record when features first shipped.
 
 ### 30.3 Feature Gates
 
-Version 0.20.0 recognizes feature gate names as reserved strings. The recognized
-names are `sql`, `network`, `plugins`, and `experimental`; they do not enable
-runtime access in version 0.20.0.
-
-Version 0.21.0 enables the `sql` feature gate for local SQLite sources only
-(spec §10.12). The `network`, `plugins`, and `experimental` gates remain
-recognized but reserved; they do not enable runtime access in version 0.21.0.
+`Algraf(features: ["sql"])` enables local SQLite sources on capable hosts
+(§10.12). `features` accepts an array of string literals. `network`,
+`plugins` and `experimental` are reserved and grant no access. Unknown or
+duplicate feature names emit E0024. A gated source without its required
+feature emits E0025. A language pin does not enable a feature.
 
 Interactive SVG ships in version 0.30.0 as opt-in *output* (CLI `--interactive`,
 spec §22.3/§29.3), not behind a source feature gate: it adds no gated syntax, so
@@ -12190,6 +11823,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.8 | [V1_0_8_PLAN.md](V1_0_8_PLAN.md) | Intervals and directed connections | Implemented |
 | 1.0.9 | [V1_0_9_PLAN.md](V1_0_9_PLAN.md) | Glyph area and keyed placement | Implemented |
 | 1.0.10 | [V1_0_10_PLAN.md](V1_0_10_PLAN.md) | Compatibility and release verification | Implemented |
+| 1.1.0 | [V1_1_0_PLAN.md](V1_1_0_PLAN.md) | Structural algebra throughout and interactive mathematical reference | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
@@ -12360,7 +11994,7 @@ Add examples.
 
 ### 31.10 Milestone 10 — Composable graphics
 
-Status: Implemented through 1.0.10. [Plans 0–10](V1_0_0_PLAN.md) record
+Status: Implemented through 1.1.0. [The default change](V1_1_0_PLAN.md) follows the original opt-in release. [Plans 0–10](V1_0_0_PLAN.md) record
 the changes and the [compatibility review](V1_0_10_PLAN.md) records
 validation. See [§39](#39-structural-algebra-in-10) for the source contract.
 
@@ -12413,11 +12047,12 @@ Future optional Polars support must implement the same internal table abstractio
 
 ## 33. Appendix A: Complete EBNF Draft
 
-For a 1.0 space, substitute §39.2 for the legacy algebra production here.
+See §39.2 for precedence and operand constraints.
 
 ```ebnf
 Program        ::= Trivia* SourceHeader? TopLevelItem (Trivia* TopLevelItem)* Trivia* EOF
 TopLevelItem   ::= LetDecl | TableDecl | ChartBlock
+SourceHeader   ::= "Algraf" "(" Arg ("," Arg)* ","? ")"
 
 ChartBlock     ::= "Chart" ("(" ChartArgs? ")")? "{" ChartBody "}"
 ChartArgs      ::= Arg ("," Arg)* ","?
@@ -12496,13 +12131,15 @@ Literal        ::= String
                  | Boolean
                  | Null
 
-Algebra        ::= BlendExpr
-BlendExpr      ::= CrossExpr ("+" CrossExpr)*
-CrossExpr      ::= NestExpr ("*" NestExpr)*
-NestExpr       ::= PrimaryExpr ("/" PrimaryExpr)*
-PrimaryExpr    ::= QualifiedName
-                 | "(" Algebra ")"
-                 | ErrorExpr
+Algebra      ::= SpaceExpr
+SpaceExpr    ::= Connection ("by" Key)*
+Connection   ::= Blend ("->" Blend)?
+Blend        ::= Product ("+" Product)*
+Product      ::= Extent ("*" Extent)*
+Extent       ::= Nest (".." Nest)?
+Nest         ::= Atom ("/" Key)*
+Atom         ::= QualifiedName | Number | "(" SpaceExpr ")"
+Key          ::= Ident | QuotedIdent
 QualifiedName  ::= Ident
                  | QuotedIdent
                  | Ident "." Ident
@@ -12922,9 +12559,7 @@ suggest chart-scoped derived table names.
 
 After identifier in algebra:
 
-suggest operators `*` and `/`.
-
-Suggest `+` only when the cursor is inside an explicit parenthesized blend-capable expression.
+suggest `*`, `/`, `+`, `..`, `->` and `by` where an operator is valid.
 
 After `*`:
 
@@ -13013,7 +12648,7 @@ Semantic checklist:
 - [ ] Temporal binning diagnostics.
 - [ ] High-cardinality temporal nesting warning.
 - [ ] Algebra validation.
-- [ ] Parenthesized blend validation.
+- [ ] Choice operand and role validation.
 - [ ] 3D Cartesian facet quick-fix diagnostics.
 - [ ] Histogram desugaring.
 - [ ] IR output.
@@ -13066,9 +12701,8 @@ CLI checklist:
 
 ## 39. Structural algebra in 1.0
 
-This section governs spaces in a document headed by `Algraf(version: "1.0")`
-or `Algraf(version: "1.0.0")`. Where legacy rules differ, use this section
-for every chart in that document. The gates in §30.3 remain independent.
+This section governs every accepted source file. Feature gates in §30.3
+remain independent. See the [release contract](V1_1_0_SPEC.md).
 See [examples](../examples/README.md) and [migration](#398-migration).
 
 ### 39.1 Domains and observations
@@ -13123,7 +12757,6 @@ panels with escaped labels. An explicit layout can wrap or arrange the
 family. A competing key is E1307. Empty grid slots supply no data.
 
 ```ag
-Algraf(version: "1.0")
 Chart(data: "temperature_readings.csv") {
     Space(day * noon by city) { Line(stroke: city) }
 }
@@ -13202,7 +12835,7 @@ structural groups. Shared axes pool eligible domains. A shared bin grid
 reuses the training population's boundaries while reducing each selection
 separately. Use `Space(score by team)` for independent distributions on
 one frame, `Histogram(group: team)` for stacked counts, and `score / team`
-for panels. A tagged histogram stacks the generated series by default.
+for panels. A tagged histogram stacks the generated series by default. Use `layout: "overlay"` for coincident baselines or `"dodge"` for adjacent slots (§14.7).
 A mapped Histogram fill MUST name a grouping key. A literal fill changes
 only the paint.
 
@@ -13226,23 +12859,24 @@ responsibility.
 
 ### 39.8 Migration
 
-Keep a copy of the original output, add the header explicitly, then compare
-panel membership, mark counts, guides and order. Formatting never inserts
-the header. Unsupported structural operators in legacy space expressions
-produce E1309. Legacy blend syntax retains E1305. See §26 for the catalogue.
+Save a baseline with the earlier binary. Remove 0.x pins and retain
+needed feature declarations. Compare panel membership, mark counts,
+guides, domains and order after rendering with the new binary. `format`
+does not migrate charts. See §26 for diagnostics.
 
-| Existing input | 1.0 form | Difference and advice |
+| Existing input | v1 form | Difference and advice |
 | --- | --- | --- |
 | `(quarter / type) * amount` | `(type / quarter) * amount` | Swap band operands to keep quarter outside. Check tick order. |
 | `(time * sales) / region` | Same | Keep region panels. Use facetColumns to change wrapping. |
 | Grid alone on region | Explicit `(time * sales) / region` plus layout | Declare membership before arranging it. Remove conflicting keys. |
-| Histogram on `score / cohort` | Explicit grouped bins and dodge bounds | In 1.0 the old expression makes panels. Keep legacy mode for automatic dodge. |
+| Histogram on `score / cohort` | `Space(score) { Histogram(group: cohort, layout: "dodge") }` | In 1.0 the old expression makes panels. |
+| Overlaid measurements | `Space(a + b) { Histogram(layout: "overlay") }` | Keep both distributions on the same zero baseline. |
 | Histogram with `fill: team` | Add `group: team` | Preserve stacking explicitly. |
 | Line with `stroke: team` | `Space(time * sales by team)` | Recolor without joining teams. Preserve `group:` if already explicit. |
 | Ribbon with a union and bounds | `day * low .. high` and `Ribbon()` | Remove duplicate properties. Check every other layer using that axis. |
 | Point on a union | `day * (low + high)` | Expect two observations per complete row. Use an extent for a single range. |
-| Legacy zero-filled stack | `missing: "zero"` | Request zero only when an absent combination means zero. |
-| Glyph called Arrow or Interval | Rename the glyph before opting in | Legacy files keep the original call. |
+| Zero-filled stack | `missing: "zero"` | Request zero only when an absent combination means zero. |
+| Glyph called Arrow or Interval | Rename the glyph and its calls | Both names now denote built-in geometries. |
 | Mapped glyph size | Keep `size:` or switch explicitly to `area:` | Diameter and area have different units. Compare legend radii. |
 
 Ordinary glyph calls are the placement syntax. `G @ P` is mathematical

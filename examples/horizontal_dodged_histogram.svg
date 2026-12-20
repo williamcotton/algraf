@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="690" height="460" viewBox="0 0 690 460" role="img" aria-label="Exam scores by cohort">
+<title>Exam scores by cohort</title>
+<desc>Students in each five-point score interval</desc>
+<rect class="algraf-background" x="0" y="0" width="690" height="460" fill="#ffffff" />
+<text class="algraf-title" x="60" y="24" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#222222">Exam scores by cohort</text>
+<text class="algraf-subtitle" x="60" y="50" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Students in each five-point score interval</text>
+<rect class="algraf-plot-area" x="60" y="82" width="480" height="328" fill="#ffffff" />
+<g class="algraf-grid">
+  <line x1="117.143" y1="82" x2="117.143" y2="410" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="231.429" y1="82" x2="231.429" y2="410" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="345.714" y1="82" x2="345.714" y2="410" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="460" y1="82" x2="460" y2="410" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="340.253" x2="540" y2="340.253" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="293.126" x2="540" y2="293.126" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="246" x2="540" y2="246" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="198.874" x2="540" y2="198.874" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="151.747" x2="540" y2="151.747" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60" y1="82" x2="60" y2="410" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="174.286" y1="82" x2="174.286" y2="410" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="288.571" y1="82" x2="288.571" y2="410" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="402.857" y1="82" x2="402.857" y2="410" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="517.143" y1="82" x2="517.143" y2="410" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="363.816" x2="540" y2="363.816" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="316.69" x2="540" y2="316.69" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="269.563" x2="540" y2="269.563" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="222.437" x2="540" y2="222.437" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="175.31" x2="540" y2="175.31" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60" y1="128.184" x2="540" y2="128.184" stroke="#e6e6e6" stroke-width="1" />
+</g>
+<g class="algraf-layer algraf-geom-rect">
+  <rect x="60" y="379.525" width="45.714" height="7.854" fill="#006BA4" opacity="1" />
+  <rect x="60" y="371.67" width="22.857" height="7.854" fill="#FF800E" opacity="1" />
+  <rect x="60" y="355.962" width="91.429" height="7.854" fill="#006BA4" opacity="1" />
+  <rect x="60" y="348.107" width="22.857" height="7.854" fill="#FF800E" opacity="1" />
+  <rect x="60" y="340.253" width="22.857" height="7.854" fill="#ABABAB" opacity="1" />
+  <rect x="60" y="332.398" width="251.429" height="7.854" fill="#006BA4" opacity="1" />
+  <rect x="60" y="324.544" width="114.286" height="7.854" fill="#FF800E" opacity="1" />
+  <rect x="60" y="316.69" width="68.571" height="7.854" fill="#ABABAB" opacity="1" />
+  <rect x="60" y="308.835" width="342.857" height="7.854" fill="#006BA4" opacity="1" />
+  <rect x="60" y="300.981" width="182.857" height="7.854" fill="#FF800E" opacity="1" />
+  <rect x="60" y="293.126" width="91.429" height="7.854" fill="#ABABAB" opacity="1" />
+  <rect x="60" y="285.272" width="434.286" height="7.854" fill="#006BA4" opacity="1" />
+  <rect x="60" y="277.418" width="274.286" height="7.854" fill="#FF800E" opacity="1" />
+  <rect x="60" y="269.563" width="182.857" height="7.854" fill="#ABABAB" opacity="1" />
+  <rect x="60" y="261.709" width="160" height="7.854" fill="#006BA4" opacity="1" />
+  <rect x="60" y="253.854" width="480" height="7.854" fill="#FF800E" opacity="1" />
+  <rect x="60" y="246" width="182.857" height="7.854" fill="#ABABAB" opacity="1" />
+  <rect x="60" y="238.146" width="182.857" height="7.854" fill="#006BA4" opacity="1" />
+  <rect x="60" y="230.291" width="365.714" height="7.854" fill="#FF800E" opacity="1" />
+  <rect x="60" y="222.437" width="251.429" height="7.854" fill="#ABABAB" opacity="1" />
+  <rect x="60" y="214.582" width="45.714" height="7.854" fill="#006BA4" opacity="1" />
+  <rect x="60" y="206.728" width="91.429" height="7.854" fill="#FF800E" opacity="1" />
+  <rect x="60" y="198.874" width="297.143" height="7.854" fill="#ABABAB" opacity="1" />
+  <rect x="60" y="191.019" width="45.714" height="7.854" fill="#006BA4" opacity="1" />
+  <rect x="60" y="183.165" width="22.857" height="7.854" fill="#FF800E" opacity="1" />
+  <rect x="60" y="175.31" width="137.143" height="7.854" fill="#ABABAB" opacity="1" />
+  <rect x="60" y="159.602" width="22.857" height="7.854" fill="#FF800E" opacity="1" />
+  <rect x="60" y="151.747" width="22.857" height="7.854" fill="#ABABAB" opacity="1" />
+  <rect x="60" y="128.184" width="45.714" height="7.854" fill="#ABABAB" opacity="1" />
+  <rect x="60" y="104.621" width="68.571" height="7.854" fill="#ABABAB" opacity="1" />
+</g>
+<g class="algraf-axes">
+  <line x1="60" y1="410" x2="540" y2="410" stroke="#333333" stroke-width="1" />
+  <line x1="60" y1="410" x2="60" y2="415" stroke="#333333" stroke-width="1" />
+  <text x="60" y="428" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">0</text>
+  <line x1="174.286" y1="410" x2="174.286" y2="415" stroke="#333333" stroke-width="1" />
+  <text x="174.286" y="428" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">5</text>
+  <line x1="288.571" y1="410" x2="288.571" y2="415" stroke="#333333" stroke-width="1" />
+  <text x="288.571" y="428" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">10</text>
+  <line x1="402.857" y1="410" x2="402.857" y2="415" stroke="#333333" stroke-width="1" />
+  <text x="402.857" y="428" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">15</text>
+  <line x1="517.143" y1="410" x2="517.143" y2="415" stroke="#333333" stroke-width="1" />
+  <text x="517.143" y="428" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">20</text>
+  <text x="300" y="448" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Students</text>
+  <line x1="60" y1="82" x2="60" y2="410" stroke="#333333" stroke-width="1" />
+  <line x1="55" y1="363.816" x2="60" y2="363.816" stroke="#333333" stroke-width="1" />
+  <text x="52" y="367.816" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">50</text>
+  <line x1="55" y1="316.69" x2="60" y2="316.69" stroke="#333333" stroke-width="1" />
+  <text x="52" y="320.69" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">60</text>
+  <line x1="55" y1="269.563" x2="60" y2="269.563" stroke="#333333" stroke-width="1" />
+  <text x="52" y="273.563" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">70</text>
+  <line x1="55" y1="222.437" x2="60" y2="222.437" stroke="#333333" stroke-width="1" />
+  <text x="52" y="226.437" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">80</text>
+  <line x1="55" y1="175.31" x2="60" y2="175.31" stroke="#333333" stroke-width="1" />
+  <text x="52" y="179.31" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">90</text>
+  <line x1="55" y1="128.184" x2="60" y2="128.184" stroke="#333333" stroke-width="1" />
+  <text x="52" y="132.184" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">100</text>
+  <text x="18.4" y="246" text-anchor="middle" transform="rotate(-90 18.4 246)" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Score</text>
+</g>
+<g class="algraf-legends">
+  <text x="556" y="86" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Exam session</text>
+  <rect x="556" y="94" width="12" height="12" fill="#006BA4" />
+  <text x="574" y="104" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Morning</text>
+  <rect x="556" y="112" width="12" height="12" fill="#FF800E" />
+  <text x="574" y="122" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Afternoon</text>
+  <rect x="556" y="130" width="12" height="12" fill="#ABABAB" />
+  <text x="574" y="140" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Evening</text>
+</g>
+</svg>

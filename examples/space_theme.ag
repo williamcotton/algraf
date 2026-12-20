@@ -1,7 +1,7 @@
 Chart(data: "timeseries.csv", width: 760, height: 420) {
     Theme(name: "minimal")
 
-    Space(time * value) {
+    Space(time * value by series) {
         Theme(name: "void")
         Line(stroke: series, strokeWidth: 2)
     }

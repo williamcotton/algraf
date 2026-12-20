@@ -12,8 +12,8 @@ use crate::stats;
 use crate::svg::num;
 
 use super::common::{
-    axis_is_continuousish, constant_or, grouped_rows, grouped_rows_by_color, pos, render_rows,
-    stroke_style, DEFAULT_FILL, DEFAULT_STROKE, DEFAULT_STROKE_WIDTH_RANGE,
+    axis_is_continuousish, constant_or, partitions, pos, render_rows, stroke_style, DEFAULT_FILL,
+    DEFAULT_STROKE, DEFAULT_STROKE_WIDTH_RANGE,
 };
 use super::polar::{ordered_points, point_path, point_path_with_spaced_close};
 use super::GeometryRenderContext;
@@ -61,9 +61,7 @@ pub(super) fn render_polyline(
         grid.sort_by(f64::total_cmp);
         grid.dedup();
     }
-    // Group rows into series by `group` if present; otherwise preserve the
-    // historical behavior of grouping by stroke category.
-    let groups: Vec<(String, Vec<usize>)> = grouped_rows(geo, &stroke, table, row_list);
+    let groups: Vec<(String, Vec<usize>)> = partitions(geo, table, row_list);
 
     // Polar Line/Path: order vertices around the circle by angle; a `Line`
     // (sort) closes back to the first category for a radar polygon (spec §16.16).
@@ -362,7 +360,7 @@ pub(super) fn render_smooth(
 
     let row_list = render_rows(table, rows);
 
-    for (_, group_rows) in grouped_rows(geo, &stroke, table, row_list) {
+    for (_, group_rows) in partitions(geo, table, row_list) {
         if group_rows.is_empty() {
             continue;
         }
@@ -443,24 +441,7 @@ pub(super) fn render_ribbon(
     let stroke_width = number_setting(geo, PropertyKey::StrokeWidth, 1.0);
     let alpha = number_setting(geo, PropertyKey::Alpha, 0.25);
     let row_list = render_rows(table, rows);
-    let groups = if geo.traversal.missing != MissingIr::Legacy {
-        grouped_rows(geo, &stroke, table, row_list)
-            .into_iter()
-            .map(|(_, r)| r)
-            .collect()
-    } else {
-        match (&fill, &stroke) {
-            (ColorSpec::Categorical { .. } | ColorSpec::Binned { .. }, _) => {
-                grouped_rows_by_color(&fill, table, row_list)
-            }
-            (_, ColorSpec::Categorical { .. } | ColorSpec::Binned { .. }) => {
-                grouped_rows_by_color(&stroke, table, row_list)
-            }
-            _ => vec![row_list],
-        }
-    };
-
-    for group_rows in groups {
+    for (_, group_rows) in partitions(geo, table, row_list) {
         let mut points: Vec<(f64, f64, f64, usize)> = group_rows
             .iter()
             .filter_map(|&row| {
@@ -517,7 +498,10 @@ pub(super) fn render_area(
     let alpha = number_setting(geo, PropertyKey::Alpha, 0.4);
 
     let row_list = render_rows(table, rows);
-    let groups = area_groups(geo, &fill, &stroke, table, row_list.clone());
+    let groups = partitions(geo, table, row_list.clone())
+        .into_iter()
+        .map(|(_, rows)| rows)
+        .collect::<Vec<_>>();
 
     // Polar Area: a closed polygon through the angle-ordered vertices (radar),
     // filled directly rather than down to a baseline (spec §16.16).
@@ -553,8 +537,7 @@ pub(super) fn render_area(
         let Some(value_col) = space.y_axis().and_then(|axis| axis.data_column()) else {
             return;
         };
-        let x_positions =
-            area_x_positions(space, table, &row_list, value_col, geo.traversal.missing);
+        let x_positions = area_x_positions(space, table, &row_list);
         let mut incomplete = std::collections::HashSet::new();
         if geo.traversal.missing == MissingIr::Gap {
             for group in &groups {
@@ -669,38 +652,6 @@ pub(super) fn render_area(
     }
 }
 
-fn area_groups(
-    geo: &GeometryIr,
-    fill: &ColorSpec,
-    stroke: &ColorSpec,
-    table: &dyn algraf_data::Table,
-    rows: Vec<usize>,
-) -> Vec<Vec<usize>> {
-    if geo.traversal.missing != MissingIr::Legacy
-        || geo
-            .mappings
-            .iter()
-            .any(|mapping| mapping.aesthetic == PropertyKey::Group)
-    {
-        return grouped_rows(geo, stroke, table, rows)
-            .into_iter()
-            .map(|(_, rows)| rows)
-            .collect();
-    }
-
-    match fill {
-        ColorSpec::Categorical { .. } | ColorSpec::Binned { .. } => {
-            grouped_rows_by_color(fill, table, rows)
-        }
-        _ => match stroke {
-            ColorSpec::Categorical { .. } | ColorSpec::Binned { .. } => {
-                grouped_rows_by_color(stroke, table, rows)
-            }
-            _ => vec![rows],
-        },
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 fn emit_area_polygon(
     sink: &mut dyn MarkSink,
@@ -788,17 +739,13 @@ fn area_x_positions(
     space: &crate::space::ScaledSpace,
     table: &dyn algraf_data::Table,
     rows: &[usize],
-    value_col: &str,
-    policy: MissingIr,
 ) -> Vec<(String, f64)> {
     let mut positions = Vec::new();
     for &row in rows {
         let Some(x) = space.resolve_x(table, row) else {
             continue;
         };
-        if policy != MissingIr::Legacy || cell_f64(table, value_col, row).is_some() {
-            positions.push((area_x_key(x), x));
-        }
+        positions.push((area_x_key(x), x));
     }
     positions.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
     positions.dedup_by(|a, b| a.0 == b.0);

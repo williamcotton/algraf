@@ -6,7 +6,7 @@ Chart(
 ) {
     Guide(axis: x, label: "Score")
     Guide(axis: y, label: "Count")
-    Space(score / cohort) {
-        Histogram(fill: cohort, binWidth: 5, boundary: 45)
+    Space(score) {
+        Histogram(group: cohort, layout: "dodge", fill: cohort, binWidth: 5, boundary: 45)
     }
 }

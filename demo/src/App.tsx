@@ -82,7 +82,7 @@ export function App(): React.ReactElement {
       </main>
 
       <footer className="site-footer">
-        <span>Algraf ships parser, renderer, LSP, CLI, and browser runtime together.</span>
+        <span>Algraf uses the same chart language in the CLI, editor, and browser.</span>
         <div className="site-footer-links">
           <a href="https://github.com/williamcotton/algraf">GitHub</a>
           <a href={routeHref("/docs")} onClick={(event) => navigate("/docs", event)}>

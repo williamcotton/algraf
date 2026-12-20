@@ -1,5 +1,3 @@
-Algraf(version: "0.20")
-
 Chart(data: "heatmap.csv", width: 700, height: 460, title: "Custom continuous gradient") {
     Scale(
         fill: value,

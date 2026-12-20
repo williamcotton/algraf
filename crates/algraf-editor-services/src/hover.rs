@@ -49,10 +49,10 @@ pub fn hover_at(state: &DocumentState, offset: usize) -> Option<Hover> {
             "Cross operator",
             "`*` builds a Cartesian product between algebraic frames.",
         )),
-        TokenKind::Slash if state.structural_algebra() => Some(operator_hover(
+        TokenKind::Slash => Some(operator_hover(
             "Nest operator", "The right key indexes panels or outer bands for the left operand."
         )),
-        TokenKind::Plus if state.structural_algebra() => Some(operator_hover(
+        TokenKind::Plus => Some(operator_hover(
             "Blend operator", "Emit tagged alternatives, including repeated occurrences. Map the generated series column to distinguish them."
         )),
         TokenKind::DotDot => Some(operator_hover(
@@ -61,7 +61,7 @@ pub fn hover_at(state: &DocumentState, offset: usize) -> Option<Hover> {
         TokenKind::Arrow => Some(operator_hover(
             "Directed connection", "In 1.0, connect compatible positions in order. Point marks both endpoints."
         )),
-        TokenKind::Ident(word) if word == "by" && state.structural_algebra()
+        TokenKind::Ident(word) if word == "by"
             && is_partition_operator(&state.text, token.span.start) =>
         {
             Some(operator_hover(
@@ -69,14 +69,6 @@ pub fn hover_at(state: &DocumentState, offset: usize) -> Option<Hover> {
                 "Keep series separate on shared axes. Repeat by to refine the grouping tuple.",
             ))
         }
-        TokenKind::Slash => Some(operator_hover(
-            "Nest operator",
-            "`/` nests the right frame inside each value of the left frame.",
-        )),
-        TokenKind::Plus => Some(operator_hover(
-            "Blend operator",
-            "`+` unions compatible domains in an explicitly parenthesized blend.",
-        )),
         TokenKind::Ident(name) => hover_for_ident(state, &tokens, idx, name),
         TokenKind::QuotedIdent(raw) => {
             let name = unescape_quoted_ident(raw);
@@ -166,17 +158,14 @@ fn hover_for_ident(
         return Some(declaration_hover(doc));
     }
     if let Some(meta) = source_constructor_meta(name) {
-        if meta.name != "Sqlite"
-            || ((state.text.contains("0.21") || state.text.contains("1.0"))
-                && state.text.contains("\"sql\""))
-        {
+        if meta.name != "Sqlite" || crate::completion::sql_feature_enabled(&state.text) {
             return Some(format!("**Source {}**\n\n{}", inline_code(name), meta.doc));
         }
     }
     match name {
         "Algraf" => {
             return Some(
-                "**Algraf source header**\n\nDeclares the source language version and optional feature gates. Version `1.0` enables tagged alternatives, right-key nesting and structural grouping with `by`."
+                "**Algraf source header**\n\nDeclares the source language version and optional feature gates. Headerless charts use `1.0` by default, with tagged alternatives, right-key nesting and structural grouping with `by`."
                     .to_string(),
             );
         }
@@ -673,6 +662,9 @@ fn hover_for_string(state: &DocumentState, span: Span, raw: &str) -> Option<Stri
     if let Some(target) = source_hover_target_at(&state.text, span.start) {
         return Some(source_preview_hover(state, target));
     }
+    if ["overlay", "dodge"].contains(&value.as_str()) {
+        return Some("**Histogram layout**\n\nOverlay draws full-width bars from zero. Dodge gives each group its own slot in the bin.".to_string());
+    }
     if ["identity", "stack", "fill"].contains(&value.as_str()) {
         return Some(format!(
             "**Bar layout `{value}`**\n\nControls how bars resolve collisions in a shared space."
@@ -695,7 +687,7 @@ fn hover_for_string(state: &DocumentState, span: Span, raw: &str) -> Option<Stri
     }
     if ["sql", "network", "plugins", "experimental"].contains(&value.as_str()) {
         let body = if value == "sql" {
-            "Enables local `Sqlite(...)` sources in Algraf v0.21."
+            "Enables local `Sqlite(...)` sources."
         } else {
             "Reserved feature gate; it does not enable runtime access yet."
         };
@@ -1270,7 +1262,7 @@ mod tests {
             ("x + y", "+", "tagged"),
             ("x / y", "/", "right key"),
         ] {
-            let text = format!("Algraf(version: \"1.0\") Chart {{ Space({expr}) {{ Point() }} }}");
+            let text = format!("Chart {{ Space({expr}) {{ Point() }} }}");
             let hover = hover_at(&state(&text), text.find(needle).unwrap()).unwrap();
             assert!(markdown(hover).contains(word), "{expr}");
         }

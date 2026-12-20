@@ -20,6 +20,26 @@ fn bin() -> &'static str {
     env!("CARGO_BIN_EXE_algraf")
 }
 
+#[test]
+fn astronaut_overlay_matches_the_canonical_gallery_svg() {
+    let chart = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/astronauts.ag");
+    let output = Command::new(bin())
+        .arg("render")
+        .arg(&chart)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let expected = fs::read_to_string(chart.with_extension("svg")).unwrap();
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap().trim_end(),
+        expected.trim_end()
+    );
+}
+
 fn composed_reference_template() -> String {
     format!("{LANGUAGE_TEMPLATE}\n{TOOLING_TEMPLATE}")
 }
@@ -1103,9 +1123,10 @@ fn structural_inspection_retains_source_scope_occurrences_and_byte_spans() {
     assert_eq!(panel["facet"]["name"], "city");
     assert_eq!(panel["dimensions"], 2);
     assert_eq!(panel["geometries"][0]["groups"][0]["name"], "series");
-    let legacy = inspect("ir", "city_histograms.ag");
-    assert_eq!(legacy["structural"], false);
-    let bins = &legacy["derivedTables"][0];
+    let glyph = inspect("ir", "city_histograms.ag");
+    assert_eq!(glyph["structural"], true);
+    assert_eq!(inspect("ir", "dodged_histogram.ag")["structural"], true);
+    let bins = &glyph["derivedTables"][0];
     assert_eq!(bins["data"]["name"], "readings");
     assert_eq!(bins["scope"]["kind"], "glyph");
     assert_eq!(bins["scope"]["keys"][0]["name"], "city");

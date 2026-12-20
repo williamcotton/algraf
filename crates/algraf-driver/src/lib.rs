@@ -357,7 +357,7 @@ mod tests {
         let dir = temp_dir("sqlite-resolution");
         let source = SourceInput::Path(dir.join("charts/chart.ag"));
         let chart = parse_chart(
-            r#"Algraf(version: "0.21", features: ["sql"])
+            r#"Algraf(features: ["sql"])
             Chart(data: Sqlite("sales.db", "SELECT region FROM sales ORDER BY region")) {
                 Table totals = Sqlite("totals.db", "SELECT region, total FROM totals ORDER BY region")
                 Space(region * total, data: totals) { Bar(stat: "identity") }

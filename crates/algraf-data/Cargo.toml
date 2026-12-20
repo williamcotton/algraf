@@ -7,7 +7,6 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-algraf-core = { workspace = true }
 csv = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }

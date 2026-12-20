@@ -1,6 +1,6 @@
 // Small, self-contained datasets bundled with the docs pages so every live
 // editor renders without a network round-trip. The `.ag` sources in
-// `content.tsx` are validated against these files with `algraf check`.
+// `content.tsx` are rendered against these files during `npm run check:algebra`.
 
 export const PENGUINS_CSV = `species,flipper_length_mm,body_mass_g,island
 Adelie,181,3750,Torgersen
@@ -48,15 +48,6 @@ Sep,18000,Profit
 Oct,25000,Profit
 Nov,31000,Profit
 Dec,42000,Profit
-`;
-
-export const FORECAST_CSV = `day,lower,upper,series
-2026-01-01,10,14,midpoint
-2026-01-02,12,18,midpoint
-2026-01-03,13,21,midpoint
-2026-01-04,11,19,midpoint
-2026-01-05,15,24,midpoint
-2026-01-06,17,26,midpoint
 `;
 
 export const REGIONS_CSV = `time,region,product,sales

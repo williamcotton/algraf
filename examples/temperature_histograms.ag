@@ -1,9 +1,10 @@
 Chart(data: "temperature_readings.csv", width: 700, height: 380,
-      title: "Three readings across a week") {
+      title: "Noon temperatures by city") {
     Theme(name: "minimal")
     Guide(axis: x, label: "Temperature (°F)")
     Guide(axis: y, label: "Readings")
-    Space((low + (noon + high))) {
-        Histogram(binWidth: 5, boundary: 0, alpha: 0.65)
+    Layout(facetColumns: 3)
+    Space(noon / city) {
+        Histogram(binWidth: 5, boundary: 0, fill: "#217b76")
     }
 }

@@ -5,7 +5,7 @@ Chart(data: "layout_controls.csv", width: 760, height: 520,
     Guide(axis: x, label: "x")
     Guide(axis: y, label: "y")
 
-    Space(x * y) {
+    Space((x * y) / col_band / row_band) {
         Point(fill: series, alpha: 0.8, size: 4)
     }
 }

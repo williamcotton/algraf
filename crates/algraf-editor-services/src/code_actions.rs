@@ -89,20 +89,6 @@ pub fn code_actions_for(state: &DocumentState, params: CodeActionParams) -> Code
                     }
                 }
             }
-            codes::E1305 => {
-                if let Some((start, end)) = range_to_offsets(&state.text, diagnostic.range) {
-                    let text = state.text[start..end].trim();
-                    if !text.starts_with('(') {
-                        actions.push(edit_action(
-                            "Parenthesize blend expression",
-                            &uri,
-                            diagnostic.range,
-                            format!("({text})"),
-                            diagnostic.clone(),
-                        ));
-                    }
-                }
-            }
             codes::E1707 if diagnostic.message.contains("requires `$`") => {
                 if let Some(action) = add_let_sigil_action(&uri, &state.text, &diagnostic) {
                     actions.push(action);

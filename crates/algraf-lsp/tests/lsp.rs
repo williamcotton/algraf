@@ -1328,10 +1328,10 @@ fn lsp_position_helper_counts_utf16_code_units() {
 }
 
 #[tokio::test]
-async fn structural_preview_and_diagnostic_ranges_use_the_document_header() {
+async fn structural_preview_and_diagnostic_ranges_without_a_header() {
     let dir = temp_project("structural-preview");
     std::fs::write(dir.join("d.csv"), "x,lo,hi\n1,2,3\n2,1,5\n").unwrap();
-    let src = r#"Algraf(version: "1.0") Chart(data: "d.csv", title: "🌡️ °C") { Space(x * lo .. hi) { Interval() } }"#;
+    let src = r#"Chart(data: "d.csv", title: "🌡️ °C") { Space(x * lo .. hi) { Interval() } }"#;
     let (mut service, mut socket) = initialized_service().await;
     for (name, source) in [
         ("good.ag", src.to_string()),

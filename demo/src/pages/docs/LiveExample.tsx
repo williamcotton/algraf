@@ -11,6 +11,7 @@ import { type RuntimeState, useAlgrafRuntime } from "./useAlgrafRuntime";
 export interface LiveExampleProps {
   id: string;
   source: string;
+  onEdit?: (source: string) => void;
   files: Record<string, string>;
   // Large bundled inputs (e.g. GeoJSON basemaps) are fetched from public assets
   // at render time instead of being inlined. Maps the filename referenced in the
@@ -18,9 +19,10 @@ export interface LiveExampleProps {
   assets?: Record<string, string>;
 }
 
-export function LiveExample({ id, source, files, assets }: LiveExampleProps): React.ReactElement {
+export function LiveExample({ id, source, files, assets, onEdit }: LiveExampleProps): React.ReactElement {
   const { runtime, state: runtimeState, error: runtimeError } = useAlgrafRuntime();
-  const [value, setValue] = React.useState(source);
+  const [draft, setValue] = React.useState(source);
+  const value = onEdit ? source : draft;
   const [result, setResult] = React.useState<AlgrafRenderResult | null>(null);
   const [rendering, setRendering] = React.useState(false);
   const [assetFiles, setAssetFiles] = React.useState<Record<string, string>>({});
@@ -90,8 +92,9 @@ export function LiveExample({ id, source, files, assets }: LiveExampleProps): Re
   const errorCount = diagnostics.filter((diagnostic) => diagnostic.severity === "error").length;
   const warningCount = diagnostics.length - errorCount;
   const previewMessage =
-    result?.error ?? runtimeError ?? assetError ?? (assetsReady ? "Loading the browser runtime" : "Loading map data");
-  const hasError = errorCount > 0 || Boolean(result?.error);
+    result?.error ?? runtimeError ?? assetError ?? diagnostics[0]?.message ?? (assetsReady ? "Loading the browser runtime" : "Loading map data");
+  const failure = result?.error ?? runtimeError ?? assetError ?? diagnostics.find((d) => d.severity === "error")?.message;
+  const hasError = Boolean(failure);
 
   return (
     <div className="tutorial-live-pair">
@@ -111,7 +114,7 @@ export function LiveExample({ id, source, files, assets }: LiveExampleProps): Re
             diagnostics={diagnosticsForEditor(diagnostics, result?.error ?? null)}
             files={renderFiles}
             modelUri={`inmemory://algraf/docs/${id}.ag`}
-            onChange={setValue}
+            onChange={onEdit ?? setValue}
             runtime={runtime}
             setupOptions={algrafEditorSetupOptions}
             value={value}
@@ -135,10 +138,10 @@ export function LiveExample({ id, source, files, assets }: LiveExampleProps): Re
           )}
         </div>
         <div className={`tutorial-diagnostics ${hasError ? "tutorial-diagnostics-error" : ""}`}>
-          {result?.error ? (
+          {failure ? (
             <>
               <AlertCircle size={15} aria-hidden="true" />
-              {result.error}
+              {failure}
             </>
           ) : (
             <>

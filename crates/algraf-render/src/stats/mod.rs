@@ -14,7 +14,7 @@ pub(crate) mod util;
 mod zfield;
 
 pub use bin::{hexbin, hexbin_frame, Bin2DOptions, BinClosed, BinInterval, BinOptions};
-pub use density::{density, density_blended, density_values, DensityOptions, DensityPoint};
+pub use density::{density, density_values, DensityOptions, DensityPoint};
 pub use primitive::{
     curve_sample, interval_middles, interval_rects, interval_segments, jitter_points,
     step_vertices, vector_endpoints, CurveSampleOptions, IntervalOrientation,

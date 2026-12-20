@@ -3,7 +3,7 @@ Chart(data: "rankings.csv", width: 720, height: 440, title: "League standings by
     Scale(axis: y, reverse: true, integer: true)
     Guide(axis: y, label: "Rank")
 
-    Space(week * rank) {
+    Space(week * rank by team) {
         Line(stroke: team, strokeWidth: 2)
         Point(fill: team, size: 5)
     }

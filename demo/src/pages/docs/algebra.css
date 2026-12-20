@@ -1,0 +1,215 @@
+.algebra-contents,
+.algebra-controls,
+.algebra-switch,
+.algebra-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.algebra-contents,
+.algebra-controls {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.algebra-contents {
+  margin-top: -12px;
+}
+
+.algebra-contents a,
+.algebra-controls button,
+.algebra-contents select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 0.87rem;
+  font-weight: 630;
+  color: #246555;
+}
+
+.algebra-contents select,
+.algebra-controls button {
+  border: 1px solid #cedbd6;
+  border-radius: 6px;
+  background: white;
+  min-height: 34px;
+  padding: 5px 11px;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.algebra-contents a,
+.algebra-chapter h2 a {
+  text-decoration: none;
+}
+
+.algebra-chapter h2 a {
+  color: inherit;
+}
+
+.algebra-contents a:hover,
+.algebra-chapter h2 a:hover {
+  text-decoration: underline;
+}
+
+.algebra-chapter {
+  scroll-margin-top: 78px;
+  min-width: 0;
+}
+
+.algebra-text {
+  color: #3e4c52;
+  max-width: 82ch;
+  font-size: 1rem;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.algebra-text > :first-child {
+  margin-top: 0;
+}
+
+.algebra-text > :last-child {
+  margin-bottom: 0;
+}
+
+.algebra-text h3 {
+  margin: 1.65em 0 0.4em;
+  color: #172125;
+  font-size: 1.1rem;
+}
+
+.algebra-text h3 + p {
+  margin-top: 0;
+}
+
+.algebra-text code {
+  font-size: 0.9em;
+  color: #175947;
+  background: #ecf4f1;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.algebra-text li + li {
+  margin-top: 0.4em;
+}
+
+.algebra-text .katex {
+  font-size: 1.1em;
+}
+
+.algebra-text .katex-display,
+.algebra-text pre,
+.algebra-text table {
+  display: block;
+  overflow-x: auto;
+  overflow-wrap: normal;
+  margin: 1em 0;
+  padding: 14px;
+  background: white;
+  border: 1px solid #dae3e5;
+  border-radius: 8px;
+}
+
+.algebra-text pre code {
+  padding: 0;
+  background: none;
+}
+
+.algebra-text table {
+  border-spacing: 0;
+  padding: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.algebra-text th,
+.algebra-text td {
+  min-width: 112px;
+  padding: 10px 14px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.algebra-text th {
+  background: #eef5f2;
+  color: #1f5447;
+}
+
+.algebra-text td {
+  border-top: 1px solid #e2ebea;
+}
+
+.algebra-experiment {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 5px 0;
+}
+
+.algebra-controls button:hover,
+.algebra-tools button[aria-expanded="true"] {
+  background: #eaf6f2;
+  border-color: #2f7868;
+}
+
+.algebra-switch button[aria-pressed="true"] {
+  color: white;
+  background: #2f7868;
+  border-color: #2f7868;
+}
+
+.algebra-data:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #edf4f1;
+}
+
+.algebra-data label {
+  color: #265d51;
+  font-size: 0.83rem;
+  font-weight: 650;
+}
+
+.algebra-data textarea {
+  display: block;
+  resize: vertical;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  color: #243038;
+  font: 0.9rem/1.55 ui-monospace, monospace;
+  border: 1px solid #c2d3cf;
+  border-radius: 5px;
+}
+
+.algebra-experiment .tutorial-live-pair {
+  min-height: 360px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+@media (max-width: 980px) {
+  .algebra-chapter {
+    scroll-margin-top: 128px;
+  }
+  .algebra-experiment .tutorial-live-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .algebra-experiment .tutorial-example-editor-panel {
+    min-height: 300px;
+  }
+  .algebra-experiment .tutorial-example-preview-panel {
+    min-height: 0;
+  }
+  .algebra-experiment .tutorial-example-preview-stage {
+    min-height: 215px;
+    padding: 6px;
+  }
+}

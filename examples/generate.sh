@@ -30,6 +30,7 @@ charts=(
     horizontal_histogram
     grouped_histogram
     dodged_histogram
+    horizontal_dodged_histogram
     astronauts
     temperature_histograms
     city_histograms

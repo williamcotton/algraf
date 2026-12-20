@@ -20,7 +20,7 @@ Chart(
     Guide(axis: x, label: "Month")
     Guide(axis: y, label: "Lines")
 
-    Space(month * lines) {
+    Space(month * lines by change_segment, missing: "zero") {
         Area(fill: change_segment, layout: "stack", alpha: 0.76)
     }
 }

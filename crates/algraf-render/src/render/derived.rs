@@ -410,19 +410,6 @@ fn evaluate(
                         None
                     }
                 }
-                // A blended histogram desugars to a union of numeric
-                // columns, producing one overlaid series per member.
-                FrameIr::Union(members) => {
-                    let columns: Option<Vec<&str>> = members
-                        .iter()
-                        .map(|member| match member {
-                            FrameIr::Vector(column) => Some(column.name.as_str()),
-                            _ => None,
-                        })
-                        .collect();
-                    columns
-                        .map(|columns| stats::bin::bin_blended_on(grid, source, &columns, options))
-                }
                 _ => None,
             }
         }
@@ -770,16 +757,6 @@ fn evaluate(
             };
             match &d.stat.input {
                 FrameIr::Vector(col) => Some(stats::density(source, &col.name, options)),
-                FrameIr::Union(members) => {
-                    let columns: Option<Vec<&str>> = members
-                        .iter()
-                        .map(|member| match member {
-                            FrameIr::Vector(column) => Some(column.name.as_str()),
-                            _ => None,
-                        })
-                        .collect();
-                    columns.map(|columns| stats::density_blended(source, &columns, options))
-                }
                 _ => None,
             }
         }

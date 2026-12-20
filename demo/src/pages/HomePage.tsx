@@ -1,5 +1,5 @@
 import React from "react";
-import { ArrowRight, CheckCircle2, Code2, LoaderCircle, Play, Terminal } from "lucide-react";
+import { ArrowRight, CheckCircle2, Code2, LoaderCircle, Play, Sigma, Terminal } from "lucide-react";
 import { AlgrafEditor } from "algraf-editor";
 import {
   type AlgrafDiagnostic,
@@ -42,7 +42,7 @@ const STARTER_SOURCE = `Chart(data: "homepage-starter.csv", width: 620, height: 
     Guide(axis: x, label: "Week")
     Guide(axis: y, label: "Value")
 
-    Space(week * value) {
+    Space(week * value by series) {
         Line(stroke: series, strokeWidth: 2.4)
         Point(
             fill: series,
@@ -143,6 +143,10 @@ export function HomePage({ navigate, routeHref }: RoutedPageProps): React.ReactE
             <a className="secondary-link" href={routeHref("/demos")} onClick={(event) => navigate("/demos", event)}>
               <Code2 size={16} aria-hidden="true" />
               Open demos
+            </a>
+            <a className="secondary-link" href={routeHref("/docs/algebra/")} onClick={(event) => navigate("/docs/algebra/", event)}>
+              <Sigma size={16} aria-hidden="true" />
+              Explore the algebra
             </a>
           </div>
         </div>

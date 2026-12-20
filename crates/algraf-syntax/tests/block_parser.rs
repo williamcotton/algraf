@@ -568,8 +568,7 @@ fn test_let_binding_parses_at_chart_and_space_scope() {
 
 #[test]
 fn test_document_scope_let_parses_around_tables_and_charts() {
-    let source = r##"Algraf(version: "0.20")
-let ink = "#333333"
+    let source = r##"let ink = "#333333"
 Table main = "p.csv"
 Chart(data: main) {
     Space(x * y) { Point(fill: $ink) }
@@ -607,12 +606,11 @@ fn test_multiple_chart_blocks_parse() {
 
 #[test]
 fn test_source_header_parses_before_chart() {
-    let source =
-        "Algraf(version: \"0.20\", features: [\"experimental\"])\n\nChart(data: \"a.csv\") {}";
+    let source = "Algraf(features: [\"experimental\"])\n\nChart(data: \"a.csv\") {}";
     no_errors(source);
     let root = root(source);
     let header = root.source_header().expect("source header");
-    assert_eq!(header.args().len(), 2);
+    assert_eq!(header.args().len(), 1);
     assert_eq!(root.charts().len(), 1);
 }
 
@@ -627,12 +625,11 @@ fn test_source_header_diagnostics() {
 
 #[test]
 fn test_sqlite_requires_sql_feature_gate() {
-    let parsed = parse(
-        "Algraf(version: \"0.21\")\nChart(data: Sqlite(\"sales.db\", \"SELECT region FROM sales ORDER BY region\")) {}",
-    );
+    let parsed =
+        parse("Chart(data: Sqlite(\"sales.db\", \"SELECT region FROM sales ORDER BY region\")) {}");
     assert!(parsed.diagnostics().iter().any(|d| d.code == "E0025"));
 
-    let source = "Algraf(version: \"0.21\", features: [\"sql\"])\nChart(data: Sqlite(\"sales.db\", \"SELECT region FROM sales ORDER BY region\")) {}";
+    let source = "Algraf(features: [\"sql\"])\nChart(data: Sqlite(\"sales.db\", \"SELECT region FROM sales ORDER BY region\")) {}";
     no_errors(source);
 }
 
@@ -682,4 +679,17 @@ fn test_map_entry_missing_arrow_recovers() {
         "Chart(data: \"t.csv\") {\n  Scale(stroke: d, range: [\"A\" => \"x\", \"B\"])\n  Space(a) { Point() }\n}",
     );
     assert!(parsed.diagnostics().iter().any(|d| d.code == "E0021"));
+}
+
+#[test]
+fn headerless_documents_share_the_pinned_structural_mode() {
+    let chart = r#"Chart(data: "t.csv") { Space(day * lo .. hi by city) { Interval() } }"#;
+    no_errors(chart);
+    for version in ["1.0", "1.0.0"] {
+        no_errors(&format!("Algraf(version: \"{version}\")\n{chart}"));
+    }
+    for version in ["0.20", "0.21.0", "1.1"] {
+        let text = format!("Algraf(version: \"{version}\")\n{chart}");
+        assert!(parse(&text).diagnostics().iter().any(|d| d.code == "E0023"));
+    }
 }

@@ -15,7 +15,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.0.10"
+version = "1.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/williamcotton/algraf"
@@ -58,8 +58,6 @@ tower-lsp = "0.20"
 lsp-types = "0.94.1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "sync"] }
 dashmap = "6"
-insta = "1"
-pretty_assertions = "1"
 parquet = "53"
 arrow-array = "53"
 arrow-ipc = "53"

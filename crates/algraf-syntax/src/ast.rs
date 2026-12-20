@@ -70,23 +70,6 @@ impl Root {
         self.syntax.children().find_map(SourceHeader::cast)
     }
 
-    /// All charts in a document share the header's algebra convention.
-    pub fn structural_algebra(&self) -> bool {
-        self.source_header().is_some_and(|header| {
-            header.args().iter().any(|arg| {
-                let Some(ValueExpr::Literal(value)) = arg.value() else {
-                    return false;
-                };
-                arg.key().as_deref() == Some("version")
-                    && value.kind() == Some(LiteralKind::String)
-                    && matches!(
-                        crate::unescape_string_literal(&value.text().unwrap_or_default()).as_str(),
-                        "1.0" | "1.0.0"
-                    )
-            })
-        })
-    }
-
     /// The first chart block, if one was parsed.
     pub fn chart(&self) -> Option<ChartBlock> {
         self.syntax.children().find_map(ChartBlock::cast)

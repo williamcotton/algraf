@@ -1,9 +1,9 @@
 import React from "react";
+import { publicAssetUrl } from "../../publicAssets";
 
 import {
   CITY_MIX_CSV,
   DISTRIBUTION_CSV,
-  FORECAST_CSV,
   HEIGHTS_CSV,
   INSET_CITIES_CSV,
   PANELS_CSV,
@@ -39,7 +39,6 @@ export interface DocTopic {
 const PENGUIN_FILES = { "penguins.csv": PENGUINS_CSV };
 const SALES_FILES = { "sales.csv": SALES_CSV };
 const PROFIT_FILES = { "profit.csv": PROFIT_CSV };
-const FORECAST_FILES = { "forecast.csv": FORECAST_CSV };
 const REGION_FILES = { "regions.csv": REGIONS_CSV };
 const PANEL_FILES = { "panels.csv": PANELS_CSV };
 const HEIGHT_FILES = { "heights.csv": HEIGHTS_CSV };
@@ -76,7 +75,7 @@ export const DOC_TOPICS: DocTopic[] = [
               Every chart is three nested ideas. <Code>Chart(...)</Code> names the data source and canvas.
               Inside it, a <Code>Space(...)</Code> turns columns into a coordinate system using the{" "}
               <em>algebra</em>. Inside the space, <strong>geometries</strong> like <Code>Point</Code>,{" "}
-              <Code>Line</Code>, and <Code>Bar</Code> draw one mark per row.
+              <Code>Line</Code>, and <Code>Bar</Code> turn observations into marks.
             </p>
             <p>
               Aesthetics such as <Code>fill: species</Code> are <em>mappings</em>, not literal colors:
@@ -107,9 +106,8 @@ export const DOC_TOPICS: DocTopic[] = [
         body: (
           <>
             <p>
-              The <strong>Algebra</strong> page is the core idea: the operators <Code>*</Code>,{" "}
-              <Code>/</Code>, and <Code>+</Code> are how you build scatter plots, dodged bars, facets, and
-              ribbons from the same three rules. From there, the <strong>Bars</strong>,{" "}
+              Start with <strong>The algebra</strong> to see how the same four coordinates can describe
+              pairs of points, corners, rectangles, or arrows. Then the <strong>Bars</strong>,{" "}
               <strong>Facets</strong>, <strong>Glyphs</strong>, and <strong>Statistics</strong> pages each
               focus on one family of charts. <strong>Theming &amp; guides</strong> covers presentation, and{" "}
               <strong>Tooling</strong> shows the CLI, editor, and browser runtime.
@@ -123,142 +121,10 @@ export const DOC_TOPICS: DocTopic[] = [
   {
     slug: "algebra",
     nav: "The algebra",
-    title: "The algebra",
-    lede: (
-      <>
-        The space algebra is what makes Algraf more than a chart template. Three operators —{" "}
-        <Code>*</Code> (cross), <Code>/</Code> (nest), and <Code>+</Code> (blend) — combine columns into a
-        coordinate system. They are <em>structural</em>, not arithmetic: <Code>a * b</Code> does not
-        multiply values, it pairs their domains. The same handful of rules produce scatter plots, grouped
-        bars, facets, and ribbons.
-      </>
-    ),
-    sections: [
-      {
-        id: "cross",
-        title: "Cross: a * b",
-        body: (
-          <>
-            <p>
-              Cross forms a Cartesian product of two domains. The left operand is the physical{" "}
-              <strong>x</strong> axis and the right operand is the physical <strong>y</strong> axis, so{" "}
-              <Code>flipper_length_mm * body_mass_g</Code> is an ordinary scatter frame. Swapping the order
-              swaps the axes — that is also how you get horizontal bars later.
-            </p>
-          </>
-        ),
-        example: {
-          id: "algebra-cross",
-          files: PENGUIN_FILES,
-          source: `Chart(data: "penguins.csv", width: 620, height: 380, title: "Cross: x * y") {
-    Theme(name: "minimal")
-
-    Space(flipper_length_mm * body_mass_g) {
-        Point(fill: species, size: 5, alpha: 0.85)
-    }
-}
-`,
-        },
-      },
-      {
-        id: "nest",
-        title: "Nest: a / b",
-        body: (
-          <>
-            <p>
-              Nest conditions one domain inside another. In a position context, <Code>quarter / type</Code>{" "}
-              allocates a band per <Code>quarter</Code>, then a sub-band per <Code>type</Code> inside it.
-              That is exactly a dodged / grouped bar chart, with no special &ldquo;grouped bar&rdquo; mode —
-              it falls out of the algebra. The full frame <Code>(quarter / type) * amount</Code> then crosses
-              those banded slots with the measured value.
-            </p>
-          </>
-        ),
-        example: {
-          id: "algebra-nest",
-          files: SALES_FILES,
-          source: `Chart(data: "sales.csv", width: 660, height: 400, title: "Nest: dodged bars from (quarter / type)") {
-    Theme(name: "minimal")
-    Scale(fill: type, palette: "accent")
-
-    Space((quarter / type) * amount) {
-        Bar(fill: type)
-    }
-}
-`,
-        },
-      },
-      {
-        id: "blend",
-        title: "Blend: (a + b)",
-        body: (
-          <>
-            <p>
-              Blend unions two domains into one shared dimension. In a continuous context the union spans the
-              minimum and maximum of both columns, which is what a band geometry needs.{" "}
-              <Code>day * (lower + upper)</Code> trains a single y scale across both bounds so a{" "}
-              <Code>Ribbon</Code> can close the area between them. Blend must be parenthesized — bare{" "}
-              <Code>lower + upper</Code> is rejected so the structure stays explicit.
-            </p>
-          </>
-        ),
-        example: {
-          id: "algebra-blend",
-          files: FORECAST_FILES,
-          source: `Chart(data: "forecast.csv", width: 640, height: 380, marginRight: 24, title: "Blend: day * (lower + upper)") {
-    Theme(name: "minimal")
-
-    Space(day * (lower + upper)) {
-        Ribbon(ymin: lower, ymax: upper, fill: "#4E79A7", alpha: 0.3)
-    }
-}
-`,
-        },
-      },
-      {
-        id: "facet-frame",
-        title: "Nesting a whole plane: facets",
-        body: (
-          <>
-            <p>
-              When the left side of a nest is itself a Cartesian plane, the result is a facet layout:{" "}
-              <Code>(time * sales) / region</Code> draws one panel per region, each sharing the trained x and
-              y scales by default. Faceting is the same nest operator applied one level up — see the{" "}
-              <strong>Facets</strong> page for grids and per-panel scales.
-            </p>
-          </>
-        ),
-        example: {
-          id: "algebra-facet",
-          files: REGION_FILES,
-          source: `Chart(data: "regions.csv", width: 700, height: 380, title: "Facet: (time * sales) / region") {
-    Theme(name: "minimal")
-
-    Space((time * sales) / region) {
-        Line(stroke: product, strokeWidth: 2)
-    }
-}
-`,
-        },
-      },
-      {
-        id: "precedence",
-        title: "Precedence and parentheses",
-        body: (
-          <>
-            <p>
-              Nest binds tighter than cross, which binds tighter than blend, and every operator is
-              left-associative. So <Code>quarter / type * amount</Code> means{" "}
-              <Code>(quarter / type) * amount</Code>. Parentheses make intent explicit and are{" "}
-              <em>required</em> for blend. A 3-D Cartesian frame like <Code>x * y * z</Code> is rejected; when{" "}
-              <Code>z</Code> is categorical the analyzer suggests <Code>(x * y) / z</Code> instead.
-            </p>
-          </>
-        ),
-      },
-    ],
+    title: "The algebra of Algraf",
+    lede: "A space expression determines what each row contributes to a chart. Compare the programs, edit their data, and follow the mathematics from observations to marks.",
+    sections: [],
   },
-
   {
     slug: "bars",
     nav: "Bars & layouts",
@@ -276,7 +142,7 @@ export const DOC_TOPICS: DocTopic[] = [
         title: "Grouped / dodged bars",
         body: (
           <p>
-            Nest the group column inside the category band — <Code>(quarter / type) * amount</Code> — and
+            Nest the group column inside the category band — <Code>(type / quarter) * amount</Code> — and
             map <Code>fill: type</Code>. Each quarter becomes a cluster of side-by-side bars with no extra
             configuration.
           </p>
@@ -288,7 +154,7 @@ export const DOC_TOPICS: DocTopic[] = [
     Theme(name: "minimal")
     Scale(fill: type, palette: "accent")
 
-    Space((quarter / type) * amount) {
+    Space((type / quarter) * amount) {
         Bar(fill: type)
     }
 }
@@ -388,7 +254,7 @@ export const DOC_TOPICS: DocTopic[] = [
     Guide(axis: x, label: "Amount")
     Guide(axis: y, label: "Quarter")
 
-    Space(amount * (quarter / type)) {
+    Space(amount * (type / quarter)) {
         Bar(fill: type, alpha: 0.9)
     }
 }
@@ -426,7 +292,7 @@ export const DOC_TOPICS: DocTopic[] = [
           source: `Chart(data: "regions.csv", width: 700, height: 400, title: "One panel per region") {
     Theme(name: "minimal")
 
-    Space((time * sales) / region) {
+    Space((time * sales) / region by product) {
         Line(stroke: product, strokeWidth: 2)
     }
 }
@@ -438,7 +304,7 @@ export const DOC_TOPICS: DocTopic[] = [
         title: "Facet grids",
         body: (
           <p>
-            For a true two-way grid, name a row column and a column column with{" "}
+            Declare the family with <Code>(x * y) / col_band / row_band</Code> and arrange it with{" "}
             <Code>Layout(facetRows: ..., facetCols: ...)</Code>. Panels lay out row-major over the cross
             product of the two domains. <Code>facetLabel</Code> controls the strip text and{" "}
             <Code>panelSpacing</Code> the gaps.
@@ -452,7 +318,7 @@ export const DOC_TOPICS: DocTopic[] = [
     Layout(facetRows: row_band, facetCols: col_band,
            facetLabel: "name-value", panelSpacing: [24, 48])
 
-    Space(x * y) {
+    Space((x * y) / col_band / row_band) {
         Point(fill: series, size: 6)
     }
 }
@@ -477,7 +343,7 @@ export const DOC_TOPICS: DocTopic[] = [
     Theme(name: "minimal")
     Layout(facetCols: series, facetScales: "free")
 
-    Space(x * y) {
+    Space((x * y) / series) {
         Line(stroke: series, strokeWidth: 2)
         Point(fill: series, size: 5)
     }
@@ -593,8 +459,8 @@ export const DOC_TOPICS: DocTopic[] = [
           <p>
             A one-dimensional space <Code>Space(value)</Code> plus <Code>Histogram(...)</Code> bins the
             column and draws the counts. Control the bins with <Code>bins</Code>, <Code>binWidth</Code>, and{" "}
-            <Code>boundary</Code>. (Mapping <Code>fill</Code> to a category stacks the groups within each
-            bin.)
+            <Code>boundary</Code>. Add <Code>group: cohort</Code> to stack counts by cohort.
+            Map <Code>fill: cohort</Code> to color those groups.
           </p>
         ),
         example: {
@@ -612,12 +478,12 @@ export const DOC_TOPICS: DocTopic[] = [
       },
       {
         id: "dodged-histogram",
-        title: "Dodged histograms (the nest operator again)",
+        title: "Side-by-side histograms",
         body: (
           <p>
-            To place groups side-by-side instead of stacked, nest the group inside the binned value axis with{" "}
-            <Code>score / cohort</Code> — the same algebraic move that dodges bars. Each bin splits into one
-            sub-bar per cohort on a continuous axis.
+            Use <Code>group: cohort</Code> to count each cohort in every bin.
+            Try <Code>layout: "dodge"</Code> for adjacent bars, <Code>"overlay"</Code> for
+            full-width bars sharing a baseline, or <Code>"stack"</Code> for totals.
           </p>
         ),
         example: {
@@ -628,8 +494,8 @@ export const DOC_TOPICS: DocTopic[] = [
     Guide(axis: x, label: "Score")
     Guide(axis: y, label: "Count")
 
-    Space(score / cohort) {
-        Histogram(fill: cohort, binWidth: 5, boundary: 45)
+    Space(score) {
+        Histogram(group: cohort, layout: "dodge", fill: cohort, binWidth: 5, boundary: 45)
     }
 }
 `,
@@ -765,69 +631,99 @@ export const DOC_TOPICS: DocTopic[] = [
     title: "Tooling",
     lede: (
       <>
-        Algraf ships parser, analyzer, language server, renderer, and browser runtime as one binary, so the
-        same engine backs the CLI, your editor, and the previews on this site.
+        Try a chart in the browser, inspect its observations on the command line, and preview it in
+        VS Code or Cursor. All three use the same space algebra.
       </>
     ),
     sections: [
       {
-        id: "install",
-        title: "Install",
+        id: "browser",
+        title: "Start with a chart",
         body: (
           <>
-            <p>Install the packaged binary with Homebrew, then call `algraf` directly.</p>
-            <pre className="doc-codeblock">
-              <code>{`brew tap williamcotton/algraf
-brew install algraf`}</code>
-            </pre>
+            <p>
+              Open the <a href={publicAssetUrl("demos/#astronaut-ages")}>astronauts demo</a>.
+              The two age columns contribute a tagged observation each. Change <Code>layout: "overlay"</Code>{" "}
+              to <Code>layout: "dodge"</Code> to compare the same counts side by side. Select Astronauts
+              again to reset the chart and data.
+            </p>
+            <p>
+              The browser runs a WebAssembly build of Algraf with in-memory files. Use the native CLI for
+              local SQLite queries, Parquet files and Arrow streams. The{" "}
+              <a href={publicAssetUrl("docs/algebra/")}>interactive algebra guide</a> lets you compare
+              expressions on a shared dataset.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "install",
+        title: "Install and verify the CLI",
+        body: (
+          <>
+            <p>Install the Homebrew formula on macOS. Use <Code>brew upgrade williamcotton/algraf/algraf</Code> for an existing installation.</p>
+            <pre className="doc-codeblock"><code>{`brew install williamcotton/algraf/algraf
+type -a algraf
+algraf --version`}</code></pre>
+            <p>
+              For a development build, run <Code>cargo install --locked --path crates/algraf-cli</Code>{" "}
+              from the repository root. With both installs present, the first executable on your
+              PATH wins. Check for version 1.1.0 or later before trying the examples.
+            </p>
           </>
         ),
       },
       {
         id: "cli",
-        title: "Command line",
+        title: "Inspect the data and the algebra",
         body: (
           <>
+            <p>From a checkout, run these commands on the same chart as the demo.</p>
+            <pre className="doc-codeblock"><code>{`algraf schema examples/astronauts.ag --json
+algraf check examples/astronauts.ag
+algraf ir examples/astronauts.ag --json
+algraf render examples/astronauts.ag --output ages.svg`}</code></pre>
             <p>
-              <Code>check</Code> parses and analyzes without rendering, <Code>render</Code> emits SVG or PNG,
-              and <Code>schema</Code> prints the inferred column types. <Code>format</Code>, <Code>ast</Code>
-              , and <Code>ir</Code> round out the inspection commands.
+              The schema shows the two input columns. In the semantic IR, look for <Code>observations</Code>{" "}
+              and its generated <Code>series</Code> field. Use <Code>ast</Code> to inspect the parse tree
+              or <Code>format</Code> to print canonical source. For a PNG, change the output suffix to{" "}
+              <Code>.png</Code>.
             </p>
-            <pre className="doc-codeblock">
-              <code>{`algraf check chart.ag
-algraf render chart.ag --output chart.svg
-algraf render chart.ag --output chart.png
-algraf schema chart.ag --json`}</code>
-            </pre>
           </>
         ),
       },
       {
         id: "editor",
-        title: "Editor & language server",
-        body: (
-          <p>
-            <Code>algraf lsp</Code> is a language server with diagnostics, hover, completion, semantic
-            tokens, formatting, and code actions. The VS Code extension is a thin client that spawns it; the
-            live editors on this site call the same analysis compiled to WebAssembly.
-          </p>
-        ),
-      },
-      {
-        id: "browser",
-        title: "Browser runtime",
+        title: "Connect VS Code or Cursor",
         body: (
           <>
             <p>
-              The <Code>algraf-wasm</Code> crate exposes the driver and renderer to JavaScript with an
-              in-memory file system, which is what powers every preview here. To run this site locally:
+              Install the Algraf extension from the <a href="https://github.com/williamcotton/algraf/releases/latest">release assets</a>{" "}
+              using <strong>Extensions: Install from VSIX</strong>. Open an <Code>.ag</Code> file and
+              run <strong>Algraf: Open Preview</strong>. The extension starts <Code>algraf lsp</Code>{" "}
+              for diagnostics, completions, hover, formatting and live previews.
             </p>
-            <pre className="doc-codeblock">
-              <code>{`cd demo
-npm install
-npm run dev`}</code>
-            </pre>
+            <p>
+              If a chart works in the terminal but the editor flags its operators, set{" "}
+              <Code>algraf.server.path</Code> to the absolute path reported by <Code>command -v algraf</Code>,
+              then run <strong>Algraf: Restart Language Server</strong>. A workspace setting can override
+              the path from your shell.
+            </p>
           </>
+        ),
+      },
+      {
+        id: "migration",
+        title: "Move an older chart to v1",
+        body: (
+          <p>
+            Start with <Code>Chart</Code>. Remove old version pins and keep any required features.
+            Write <Code>by symbol</Code> for separate lines, <Code>low .. high</Code> for a range,
+            and <Code>inner / outer</Code> for nested bands. Check the resulting panels, groups and
+            counts against the original chart. The{" "}
+            <a href="https://github.com/williamcotton/algraf/blob/main/docs/ALGRAF_SPEC.md#398-migration">migration table</a>{" "}
+            includes histogram and glyph examples.
+          </p>
         ),
       },
     ],

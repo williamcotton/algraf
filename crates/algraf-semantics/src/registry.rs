@@ -1291,8 +1291,10 @@ const HISTOGRAM: &[PropSpec] = &[
     opt(PropertyKey::Closed, &[Accept::Enum(&["left", "right"])]),
     opt(PropertyKey::Interval, BIN_INTERVAL),
     opt(PropertyKey::Orientation, GENERATED_AXIS_ORIENTATION),
-    // A `fill` column groups the histogram (stacked); a color fills a single
-    // series (spec §15.6).
+    opt(
+        PropertyKey::Layout,
+        &[Accept::Enum(&["stack", "overlay", "dodge"])],
+    ),
     opt(PropertyKey::Fill, FILL),
     opt(PropertyKey::Stroke, &[Accept::Color]),
     opt(PropertyKey::StrokeWidth, STROKE_WIDTH),
@@ -1750,7 +1752,7 @@ pub fn property_doc(name: &str) -> &'static str {
         "shape" => "Point shape setting or data column mapping.",
         "src" => "Local image source path or string column mapping.",
         "group" => "Series grouping column, independent from color aesthetics.",
-        "layout" => "Bar collision layout: `\"identity\"`, `\"stack\"`, or `\"fill\"`.",
+        "layout" => "Placement of groups. Histograms support stack, overlay and dodge. Bars and areas support identity, stack and fill.",
         "format" => "Numeric text format: `.0f`, `.1f`, `.2f`, `$.2f`, `.0%`, `.1%`, or `.2%`.",
         "radius" => "Categorical column mapping selecting concentric rings for a polar radial bar chart (theta: \"y\").",
         "stat" => "Geometry statistic option.",

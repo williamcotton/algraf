@@ -204,7 +204,7 @@ pub fn completion_items(state: &DocumentState, context: CompletionContext) -> Ve
         CompletionContext::TopLevel => vec![
             snippet(
                 "Algraf",
-                "Algraf(version: \"0.21\")",
+                "Algraf(features: [\"$1\"])",
                 "Optional source language header",
             ),
             snippet("let", "let $1 = $2", "Document-scoped constant binding"),
@@ -253,22 +253,16 @@ pub fn completion_items(state: &DocumentState, context: CompletionContext) -> Ve
             if active_key.as_deref() == Some("data") {
                 return derived_table_items(state);
             }
-            let structural = state.structural_algebra();
-            if structural && active_key.as_deref() == Some("missing") {
+            if active_key.as_deref() == Some("missing") {
                 return declaration_value_items(state, "Space", "missing");
             }
-            if structural && active_key.as_deref() == Some("orderBy") {
+            if active_key.as_deref() == Some("orderBy") {
                 return column_items_matching(state, |_| true);
             }
             match last_kind {
-                LastTokenKind::Comma => declaration_arg_items("Space")
-                    .into_iter()
-                    .filter(|item| {
-                        structural || !matches!(item.label.as_str(), "missing" | "orderBy")
-                    })
-                    .collect(),
+                LastTokenKind::Comma => declaration_arg_items("Space"),
                 LastTokenKind::Partition => column_items_matching(state, |_| true),
-                LastTokenKind::Identifier => operator_items(structural),
+                LastTokenKind::Identifier => operator_items(),
                 LastTokenKind::Operator('/') => {
                     let mut categorical = column_items_matching(state, DataType::is_categorical);
                     categorical.extend(column_items_matching(state, |_| true));
@@ -283,9 +277,7 @@ pub fn completion_items(state: &DocumentState, context: CompletionContext) -> Ve
             }
         }
         CompletionContext::SpaceBody => {
-            let structural = state.structural_algebra();
             let mut items = registry::geometry_names()
-                .filter(|name| structural || !matches!(*name, "Arrow" | "Interval"))
                 .map(|name| function(name, registry::geometry_doc(name)))
                 .collect::<Vec<_>>();
             items.push(snippet(
@@ -571,10 +563,10 @@ fn declaration_value_items(
             .into_iter()
             .map(|s| value_item(&format!("\"{s}\""), "Algraf 1.0 missing-cell policy"))
             .collect(),
-        ("Algraf", "version") => vec![
-            value_item("\"1.0\"", "Structural algebra and explicit partitions"),
-            value_item("\"0.21\"", "Algraf v0.21 source version"),
-        ],
+        ("Algraf", "version") => vec![value_item(
+            "\"1.0\"",
+            "Structural algebra and explicit partitions",
+        )],
         ("Algraf", "features") => {
             vec![value_item(
                 "[\"sql\", \"network\", \"plugins\", \"experimental\"]",
@@ -775,57 +767,24 @@ fn declaration_value_items(
     }
 }
 
-fn sql_feature_enabled(text: &str) -> bool {
+pub(crate) fn sql_feature_enabled(text: &str) -> bool {
     let root = parse(text).syntax();
     let Some(header) = algraf_syntax::ast::Root::cast(root).and_then(|root| root.source_header())
     else {
         return false;
     };
-    let mut version_ok = false;
-    let mut feature_ok = false;
-    for arg in header.args() {
-        match arg.key().as_deref() {
-            Some("version") => {
-                version_ok = arg
-                    .value()
-                    .and_then(|value| match value {
-                        algraf_syntax::ast::ValueExpr::Literal(lit)
-                            if lit.kind() == Some(algraf_syntax::ast::LiteralKind::String) =>
-                        {
-                            Some(algraf_syntax::unescape_string_literal(
-                                &lit.text().unwrap_or_default(),
-                            ))
-                        }
-                        _ => None,
-                    })
-                    .is_some_and(|version| {
-                        matches!(version.as_str(), "0.21" | "0.21.0" | "1.0" | "1.0.0")
-                    });
-            }
-            Some("features") => {
-                feature_ok = arg
-                    .value()
-                    .and_then(|value| match value {
-                        algraf_syntax::ast::ValueExpr::Array(array) => Some(array),
-                        _ => None,
-                    })
-                    .is_some_and(|array| {
-                        array.values().iter().any(|value| match value {
-                            algraf_syntax::ast::ValueExpr::Literal(lit)
-                                if lit.kind() == Some(algraf_syntax::ast::LiteralKind::String) =>
-                            {
-                                algraf_syntax::unescape_string_literal(
-                                    &lit.text().unwrap_or_default(),
-                                ) == "sql"
-                            }
-                            _ => false,
-                        })
-                    });
-            }
-            _ => {}
+    header.args().iter().any(|arg| {
+        if arg.key().as_deref() != Some("features") {
+            return false;
         }
-    }
-    version_ok && feature_ok
+        let Some(algraf_syntax::ast::ValueExpr::Array(array)) = arg.value() else {
+            return false;
+        };
+        array.values().iter().any(|v| {
+            matches!(v, algraf_syntax::ast::ValueExpr::Literal(lit)
+            if algraf_syntax::unescape_string_literal(&lit.text().unwrap_or_default()) == "sql")
+        })
+    })
 }
 
 fn all_property_items() -> Vec<CompletionItem> {
@@ -844,24 +803,14 @@ fn all_property_items() -> Vec<CompletionItem> {
     items
 }
 
-fn operator_items(structural: bool) -> Vec<CompletionItem> {
-    if structural {
-        return vec![
-            operator("*", "Pair positions in the same row"),
-            operator("/", "Index the left space by the right key"),
-            operator("+", "Emit tagged alternatives"),
-            operator("..", "Supply a closed interval"),
-            operator("->", "Connect a start position to an end position"),
-            operator("by", "Keep series separate on shared axes"),
-        ];
-    }
+fn operator_items() -> Vec<CompletionItem> {
     vec![
-        operator("*", "Cross operator: builds Cartesian dimensions"),
-        operator(
-            "/",
-            "Nest operator: nests the right frame inside the left frame",
-        ),
-        operator("+", "Blend operator: unions compatible frame domains"),
+        operator("*", "Pair positions in the same row"),
+        operator("/", "Index the left space by the right key"),
+        operator("+", "Emit tagged alternatives"),
+        operator("..", "Supply a closed interval"),
+        operator("->", "Connect a start position to an end position"),
+        operator("by", "Keep series separate on shared axes"),
     ]
 }
 
@@ -1066,12 +1015,8 @@ mod tests {
     }
 
     #[test]
-    fn structural_completions_follow_the_source_mode() {
-        for (header, enabled) in [
-            ("", false),
-            ("Algraf(version: \"0.21\")", false),
-            ("Algraf(version: \"1.0\")", true),
-        ] {
+    fn structural_completions_work_without_a_header() {
+        for header in ["", "Algraf(features: [\"sql\"])"] {
             for (tail, expected) in [
                 ("x ", "by"),
                 ("x ", ".."),
@@ -1085,11 +1030,7 @@ mod tests {
                     &state_with_text(&text),
                     completion_context(&text, text.len()),
                 );
-                assert_eq!(
-                    labels(&items).contains(&expected),
-                    enabled,
-                    "{text} {expected}"
-                );
+                assert!(labels(&items).contains(&expected), "{text} {expected}");
             }
         }
     }
@@ -1194,7 +1135,7 @@ mod tests {
     #[test]
     fn data_arg_completion_offers_sqlite_when_sql_gate_is_enabled() {
         let mut state = empty_state();
-        state.text = "Algraf(version: \"0.21\", features: [\"sql\"])\nChart(data: )".to_string();
+        state.text = "Algraf(features: [\"sql\"])\nChart(data: )".to_string();
         let items = completion_items(
             &state,
             CompletionContext::ChartArgs {

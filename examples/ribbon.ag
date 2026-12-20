@@ -1,5 +1,6 @@
 Chart(data: "ribbon.csv", width: 760, height: 460, marginRight: 50) {
-    Space(day * (lower + upper)) {
-        Ribbon(ymin: lower, ymax: upper, fill: "steelblue", alpha: 0.25)
+    Guide(axis: y, label: "Range")
+    Space(day * (lower .. upper)) {
+        Ribbon(fill: "steelblue", alpha: 0.25)
     }
 }

@@ -218,7 +218,7 @@ Closed in plans 7–10. The [migration table](ALGRAF_SPEC.md#398-migration) list
 
 | Decision | Resolution | Validation |
 | --- | --- | --- |
-| Source opt-in | Opt in with `Algraf(version: "1.0")` or `"1.0.0"`. Keep unversioned files compatible. | Check parser, per-chart analysis, embedded and editor entry points with identical source. |
+| Source opt-in | The original release used an explicit 1.0 pin. [1.1.0](V1_1_0_PLAN.md) changes the default. | Check parser, per-chart analysis, embedded and editor entry points with identical source. |
 | Direction of `/` | In 1.0 the right key indexes the left object. Preserve outer-first band syntax in legacy mode. | Compare grouped bars, temporal bands, whole-plane facets and histogram dodging. |
 | Blend and ordering | Keep provenance and multiplicity. Protect authored traversal for order-sensitive consumers. | Test two independent choices versus paired alternatives, duplicate labels and a real column named `series`. |
 | Group and gap defaults | Use explicit structural groups in 1.0. Default to gaps for known missing cells, with explicit zero fill. | Compare monochrome series and stacks with known versus indeterminate grids. |

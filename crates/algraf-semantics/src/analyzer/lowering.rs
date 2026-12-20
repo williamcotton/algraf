@@ -15,6 +15,13 @@ use crate::planning::{
 };
 use algraf_core::{codes, Diagnostic};
 
+#[derive(Clone, Copy, PartialEq)]
+enum HistogramLayout {
+    Stack,
+    Overlay,
+    Dodge,
+}
+
 impl Analyzer<'_> {
     pub(super) fn desugar_histogram(
         &mut self,
@@ -38,107 +45,44 @@ impl Analyzer<'_> {
         }
         let orientation = generated_axis_orientation(histogram);
 
-        // Overlay: `Space((a + b)) { Histogram(...) }` blends multiple numeric
-        // columns onto one shared bin axis and draws full-width, alpha-blended
-        // bars colored by a synthetic `series` column (spec §14.7).
-        if let FrameIr::Union(members) = frame {
-            if members.len() < 2 {
+        let layout = histogram
+            .settings
+            .iter()
+            .find(|s| s.name == PropertyKey::Layout);
+        if let Some(setting) = layout {
+            if mapping_column(histogram, PropertyKey::Group).is_none() {
                 self.diag(Diagnostic::error(
-                    codes::E1302,
-                    "blended Histogram requires at least two numeric columns",
-                    histogram.span,
+                    codes::E1308,
+                    "Histogram layout needs a structural choice or an explicit group",
+                    setting.span,
                 ));
                 return None;
             }
-            let mut columns = Vec::new();
-            for member in members {
-                columns.push(
-                    self.require_numeric_vector(
-                        member,
-                        histogram.span,
-                        "blended Histogram",
-                        false,
-                    )?
-                    .clone(),
-                );
-            }
-            return Some(self.blended_histogram(
-                histogram,
-                columns,
-                orientation,
-                theme,
-                guides,
-                scales,
-                annotations,
-            ));
-        }
-
-        // Dodge: `Space(value / group)` nests the group inside the binned value
-        // axis, so each bin is split into side-by-side per-group sub-bars
-        // (spec §14.5). The nest is the trigger — no `layout` keyword.
-        if let FrameIr::Nested { outer, inner } = frame {
-            let value = self
-                .require_numeric_vector(outer, histogram.span, "Histogram", false)?
-                .clone();
-            let FrameIr::Vector(group) = inner.as_ref() else {
-                self.diag(Diagnostic::error(
-                    codes::E1302,
-                    "grouped Histogram requires `value / group` with a single group column",
-                    histogram.span,
-                ));
-                return None;
-            };
-            return Some(self.grouped_histogram(
-                histogram,
-                value,
-                group.clone(),
-                true,
-                orientation,
-                theme,
-                guides,
-                scales,
-                annotations,
-            ));
         }
 
         let input = self
             .require_numeric_vector(frame, histogram.span, "Histogram", true)?
             .clone();
 
-        // Stacked grouping: an explicit `group` mapping, else a `fill` column
-        // mapping (spec §15.6). A literal `fill: "color"` is a setting, not a
-        // mapping, so it does not trigger grouping.
-        let group = histogram
+        let group = mapping_column(histogram, PropertyKey::Group);
+        if let Some(fill) = histogram
             .mappings
             .iter()
-            .find(|m| m.aesthetic == PropertyKey::Group)
-            .or_else(|| {
-                histogram
-                    .mappings
+            .find(|m| m.aesthetic == PropertyKey::Fill)
+        {
+            if !group.as_ref().is_some_and(|g| g.name == fill.column.name)
+                && !histogram
+                    .traversal
+                    .groups
                     .iter()
-                    .find(|m| !self.structural && m.aesthetic == PropertyKey::Fill)
-            })
-            .map(|m| m.column.clone());
-        if self.structural {
-            if let Some(fill) = histogram
-                .mappings
-                .iter()
-                .find(|m| m.aesthetic == PropertyKey::Fill)
+                    .any(|g| g.name == fill.column.name)
             {
-                if !group.as_ref().is_some_and(|g| g.name == fill.column.name)
-                    && !histogram
-                        .traversal
-                        .groups
-                        .iter()
-                        .any(|g| g.name == fill.column.name)
-                {
-                    self.diag(Diagnostic::error(
-                        codes::E1308,
-                        "Histogram fill must use a grouping key. Add by or group first",
-                        fill.span,
-                    ));
-                    return None;
-                }
+                self.diag(Diagnostic::error(
+                    codes::E1308,
+                    "Histogram fill must use a grouping key. Add by or group first",
+                    fill.span,
+                ));
+                return None;
             }
         }
 
@@ -155,7 +99,11 @@ impl Analyzer<'_> {
                 histogram,
                 input,
                 group,
-                false,
+                match layout.map(|s| &s.value) {
+                    Some(SettingValue::String(s)) if s == "overlay" => HistogramLayout::Overlay,
+                    Some(SettingValue::String(s)) if s == "dodge" => HistogramLayout::Dodge,
+                    _ => HistogramLayout::Stack,
+                },
                 orientation,
                 theme,
                 guides,
@@ -389,9 +337,7 @@ impl Analyzer<'_> {
         let middle_x_dtype = schema_dtype(&middle_output, "x");
         let middle_y_dtype = schema_dtype(&middle_output, "y");
         let xmin = synthetic_column("xmin", xmin_dtype, geometry.span);
-        let xmax = synthetic_column("xmax", xmax_dtype, geometry.span);
         let ymin = synthetic_column("ymin", ymin_dtype, geometry.span);
-        let ymax = synthetic_column("ymax", ymax_dtype, geometry.span);
         let rect = GeometryIr {
             traversal: TraversalIr::default(),
             kind: GeometryKind::Rect,
@@ -410,10 +356,7 @@ impl Analyzer<'_> {
         };
         let rect_space = derived_space(
             rect_name,
-            FrameIr::Cartesian(vec![
-                FrameIr::Union(vec![FrameIr::Vector(xmin), FrameIr::Vector(xmax)]),
-                FrameIr::Union(vec![FrameIr::Vector(ymin), FrameIr::Vector(ymax)]),
-            ]),
+            FrameIr::Cartesian(vec![FrameIr::Vector(xmin), FrameIr::Vector(ymin)]),
             vec![rect],
             theme.clone(),
             guides.clone(),
@@ -639,83 +582,15 @@ impl Analyzer<'_> {
         Some((x.clone(), y.clone()))
     }
 
-    /// Desugar a blended `Histogram` into a `Bin` over a union of numeric
-    /// columns plus overlaid `Rect`s colored by synthetic `series`.
-    #[allow(clippy::too_many_arguments)]
-    fn blended_histogram(
-        &mut self,
-        histogram: &GeometryIr,
-        values: Vec<ColumnRef>,
-        orientation: IntervalOrientationIr,
-        theme: Option<ThemeIr>,
-        guides: GuideOverridesIr,
-        scales: Vec<ScaleIr>,
-        annotations: Vec<GeometryIr>,
-    ) -> (DeriveIr, SpaceIr) {
-        let span = histogram.span;
-        let name = self.next_synthetic("histogram");
-        let options = self.bin_options_from_geometry(histogram, DataType::Float);
-        let derive = stat_derive(
-            name.clone(),
-            StatKind::Bin,
-            FrameIr::Union(values.into_iter().map(FrameIr::Vector).collect()),
-            options,
-            crate::planning::blended_bin_output_schema(),
-            span,
-        );
-
-        let bin_start = synthetic_column("bin_start", DataType::Float, span);
-        let count = synthetic_column("count", DataType::Integer, span);
-        let series = synthetic_column("series", DataType::String, span);
-        let (mut mappings, mut settings) = histogram_rect_parts(
-            "bin_start",
-            "bin_end",
-            "count",
-            DataType::Float,
-            orientation,
-            histogram,
-        );
-        mappings.push(AestheticMapping {
-            aesthetic: PropertyKey::Fill,
-            column: series,
-            span,
-        });
-        settings.extend(passthrough_settings(histogram, GROUPED_RECT_SETTINGS));
-        let rect = GeometryIr {
-            traversal: TraversalIr::default(),
-            kind: GeometryKind::Rect,
-            mappings,
-            settings,
-            interaction: InteractionIr::default(),
-            span,
-        };
-        let space = derived_space(
-            name,
-            generated_axis_frame(bin_start, count, orientation),
-            with_annotations(rect, annotations),
-            theme,
-            guides,
-            scales,
-            span,
-        );
-        (derive, space)
-    }
-
-    /// Desugar a grouped `Histogram` into a grouped `Bin` plus `Rect`s colored by
-    /// the group column (spec §15.6). The `Bin` stat receives a two-column
-    /// `(value, group)` input and emits both pre-stacked y-bounds and per-group
-    /// dodge sub-slots. When `dodge` is set (the `value / group` nest form), each
-    /// bin is split into side-by-side sub-bars from a zero baseline; otherwise
-    /// the groups stack. The group column drives a categorical `fill` scale.
-    // Mirrors the other `desugar_*` signatures (geometry + space context) with
-    // the grouped extras `value`/`group`/`dodge`; the arity is inherent.
+    /// The bin reducer is identical for all three layouts. Only the
+    /// rectangle's horizontal and vertical bindings differ.
     #[allow(clippy::too_many_arguments)]
     fn grouped_histogram(
         &mut self,
         histogram: &GeometryIr,
         value: ColumnRef,
         group: ColumnRef,
-        dodge: bool,
+        layout: HistogramLayout,
         orientation: IntervalOrientationIr,
         theme: Option<ThemeIr>,
         guides: GuideOverridesIr,
@@ -742,37 +617,32 @@ impl Analyzer<'_> {
             dtype: DataType::String,
             span,
         };
-        // Dodge maps x to the sub-slot and y from a zero baseline to the group
-        // count; stack maps x to the full bin and y to the cumulative bounds.
-        let (mappings, mut settings) = if dodge {
-            grouped_histogram_mappings(
-                "dodge_start",
-                "dodge_end",
-                orientation,
-                true,
-                group_col,
-                span,
-            )
-        } else {
-            grouped_histogram_mappings("bin_start", "bin_end", orientation, false, group_col, span)
+        let (start, end) = match layout {
+            HistogramLayout::Dodge => ("dodge_start", "dodge_end"),
+            _ => ("bin_start", "bin_end"),
         };
-        let mut mappings = mappings;
-        if self.structural {
-            if let Some(fill) = mapping_column(histogram, PropertyKey::Fill) {
-                mappings.retain(|m| m.aesthetic != PropertyKey::Fill);
-                mappings.push(AestheticMapping {
-                    aesthetic: PropertyKey::Fill,
-                    column: fill,
-                    span,
-                });
-            } else if histogram
-                .settings
-                .iter()
-                .any(|s| s.name == PropertyKey::Fill)
-            {
-                mappings.retain(|m| m.aesthetic != PropertyKey::Fill);
-                settings.extend(passthrough_settings(histogram, &[PropertyKey::Fill]));
-            }
+        let (mut mappings, mut settings) = grouped_histogram_mappings(
+            start,
+            end,
+            orientation,
+            layout != HistogramLayout::Stack,
+            group_col,
+            span,
+        );
+        if let Some(fill) = mapping_column(histogram, PropertyKey::Fill) {
+            mappings.retain(|m| m.aesthetic != PropertyKey::Fill);
+            mappings.push(AestheticMapping {
+                aesthetic: PropertyKey::Fill,
+                column: fill,
+                span,
+            });
+        } else if histogram
+            .settings
+            .iter()
+            .any(|s| s.name == PropertyKey::Fill)
+        {
+            mappings.retain(|m| m.aesthetic != PropertyKey::Fill);
+            settings.extend(passthrough_settings(histogram, &[PropertyKey::Fill]));
         }
         // Pass through stroke/strokeWidth/alpha; `fill` is a mapping here.
         settings.extend(passthrough_settings(histogram, GROUPED_RECT_SETTINGS));
@@ -979,27 +849,6 @@ impl Analyzer<'_> {
         guides: GuideOverridesIr,
         scales: Vec<ScaleIr>,
     ) -> Option<(DeriveIr, SpaceIr)> {
-        // Overlay: `Space((a + b)) { Density(...) }` blends multiple numeric
-        // columns onto a shared density axis colored by synthetic `series` (spec §14.9).
-        if let FrameIr::Union(members) = frame {
-            if members.len() < 2 {
-                self.diag(Diagnostic::error(
-                    codes::E1302,
-                    "blended Density requires at least two numeric columns",
-                    density.span,
-                ));
-                return None;
-            }
-            let mut columns = Vec::new();
-            for member in members {
-                columns.push(
-                    self.require_numeric_vector(member, density.span, "blended Density", false)?
-                        .clone(),
-                );
-            }
-            return Some(self.blended_density(density, columns, theme, guides, scales));
-        }
-
         let input = self
             .require_numeric_vector(frame, density.span, "Density", false)?
             .clone();
@@ -1028,7 +877,12 @@ impl Analyzer<'_> {
         let area = GeometryIr {
             traversal: TraversalIr::default(),
             kind: GeometryKind::Area,
-            mappings: Vec::new(),
+            mappings: density
+                .mappings
+                .iter()
+                .filter(|m| m.aesthetic == PropertyKey::Fill)
+                .cloned()
+                .collect(),
             settings: density_area_settings(density),
             interaction: InteractionIr::default(),
             span: density.span,
@@ -1048,67 +902,6 @@ impl Analyzer<'_> {
             span: density.span,
         };
         Some((derive, space))
-    }
-
-    /// Desugar a blended `Density` into a `Density` over a union of numeric
-    /// columns plus an overlaid `Area` colored by synthetic `series`.
-    fn blended_density(
-        &mut self,
-        density: &GeometryIr,
-        values: Vec<ColumnRef>,
-        theme: Option<ThemeIr>,
-        guides: GuideOverridesIr,
-        scales: Vec<ScaleIr>,
-    ) -> (DeriveIr, SpaceIr) {
-        let span = density.span;
-        let name = self.next_synthetic("density");
-        let options = self.density_options(density);
-        let derive = DeriveIr {
-            groups: Vec::new(),
-            panel: None,
-            scope: StatScopeIr::Space,
-            name: name.clone(),
-            data: SpaceDataRef::Primary,
-            stat: StatCallIr {
-                kind: StatKind::Density,
-                input: FrameIr::Union(values.into_iter().map(FrameIr::Vector).collect()),
-                options,
-                span,
-            },
-            output_schema: crate::planning::blended_density_output_schema(),
-            span,
-        };
-
-        let density_x = synthetic_column("density_x", DataType::Float, span);
-        let density_y = synthetic_column("density", DataType::Float, span);
-        let series = synthetic_column("series", DataType::String, span);
-        let mappings = vec![AestheticMapping {
-            aesthetic: PropertyKey::Fill,
-            column: series,
-            span,
-        }];
-        let area = GeometryIr {
-            traversal: TraversalIr::default(),
-            kind: GeometryKind::Area,
-            mappings,
-            settings: density_area_settings(density),
-            interaction: InteractionIr::default(),
-            span,
-        };
-        let space = SpaceIr {
-            data: SpaceDataRef::Derived(name),
-            frame: FrameIr::Cartesian(vec![FrameIr::Vector(density_x), FrameIr::Vector(density_y)]),
-            layers: vec![SpaceLayerIr::Geometry(area.clone())],
-            geometries: vec![area],
-            guides,
-            scales,
-            theme,
-            projection: None,
-            coords: CoordsIr::Cartesian,
-            view: CoordinateViewIr::default(),
-            span,
-        };
-        (derive, space)
     }
 
     /// Require a single-column numeric vector space for a 1D lowering target,
@@ -1701,7 +1494,7 @@ fn grouped_histogram_mappings(
     bin_start: &str,
     bin_end: &str,
     orientation: IntervalOrientationIr,
-    dodge: bool,
+    zero_baseline: bool,
     group_col: ColumnRef,
     span: Span,
 ) -> (Vec<AestheticMapping>, Vec<GeometrySetting>) {
@@ -1715,7 +1508,7 @@ fn grouped_histogram_mappings(
             mapping(PropertyKey::Ymax, bin_end, DataType::Float, span),
         ],
     };
-    let (value_mappings, settings) = match (orientation, dodge) {
+    let (value_mappings, settings) = match (orientation, zero_baseline) {
         (IntervalOrientationIr::Vertical, true) => (
             vec![mapping(PropertyKey::Ymax, "count", DataType::Integer, span)],
             vec![fixed_setting(PropertyKey::Ymin, 0.0, span)],

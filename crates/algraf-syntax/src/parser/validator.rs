@@ -17,7 +17,6 @@ pub(super) fn validate_source_header(root: &SyntaxNode, diagnostics: &mut Vec<Di
     };
 
     let mut seen_args = HashSet::new();
-    let mut saw_version = false;
     for arg in header.args() {
         let arg_span = node_span(arg.syntax());
         let Some(key) = arg.key() else {
@@ -39,7 +38,6 @@ pub(super) fn validate_source_header(root: &SyntaxNode, diagnostics: &mut Vec<Di
 
         match key.as_str() {
             "version" => {
-                saw_version = true;
                 validate_header_version(&arg, diagnostics);
             }
             "features" => validate_header_features(&arg, diagnostics),
@@ -51,10 +49,10 @@ pub(super) fn validate_source_header(root: &SyntaxNode, diagnostics: &mut Vec<Di
         }
     }
 
-    if !saw_version {
+    if seen_args.is_empty() {
         diagnostics.push(Diagnostic::error(
             codes::E0022,
-            "`Algraf(...)` requires `version: \"0.21\"`",
+            "omit the header or provide a version or feature list",
             node_span(header.syntax()),
         ));
     }
@@ -67,7 +65,10 @@ fn validate_header_version(arg: &crate::ast::Arg, diagnostics: &mut Vec<Diagnost
             let span = node_span(lit.syntax());
             match parse_language_version(&raw) {
                 Some((1, 0, 0)) if matches!(raw.as_str(), "1.0" | "1.0.0") => {}
-                Some((major, minor, _patch)) if major == 0 && minor <= 21 => {}
+                Some((0, _, _)) => diagnostics.push(
+                    Diagnostic::error(codes::E0023, "Algraf 0.x syntax is no longer supported", span)
+                    .with_help("migrate band order, grouping and blends, then remove the version argument or the whole header (spec §39.8)"),
+                ),
                 Some(_) => diagnostics.push(Diagnostic::error(
                     codes::E0023,
                     format!("unsupported Algraf language version `{raw}`"),
@@ -75,7 +76,7 @@ fn validate_header_version(arg: &crate::ast::Arg, diagnostics: &mut Vec<Diagnost
                 )),
                 None => diagnostics.push(Diagnostic::error(
                     codes::E0022,
-                    "`version` expects a string like \"0.21\"",
+                    "`version` expects a string like \"1.0\"",
                     span,
                 )),
             }
@@ -159,33 +160,19 @@ pub(super) fn validate_gated_source_constructors(
     root: &SyntaxNode,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    let sql_enabled = source_version_at_least(root, 21) && source_has_feature(root, "sql");
+    let sql_enabled = source_has_feature(root, "sql");
     for call in root.descendants().filter_map(CallValue::cast) {
         if call.name().as_deref() == Some("Sqlite") && !sql_enabled {
             diagnostics.push(
                 Diagnostic::error(
                     codes::E0025,
-                    "`Sqlite(...)` requires Algraf version 0.21 and the `sql` feature gate",
+                    "`Sqlite(...)` requires the `sql` feature gate",
                     node_span(call.syntax()),
                 )
-                .with_help(r#"add `Algraf(version: "0.21", features: ["sql"])` before the chart"#),
+                .with_help(r#"add `Algraf(features: ["sql"])` before the chart"#),
             );
         }
     }
-}
-
-fn source_version_at_least(root: &SyntaxNode, minor: u64) -> bool {
-    source_header_arg(root, "version")
-        .and_then(|arg| match arg.value() {
-            Some(ValueExpr::Literal(lit)) if lit.kind() == Some(LiteralKind::String) => {
-                let raw = string_value(&lit.text().unwrap_or_default());
-                parse_language_version(&raw)
-            }
-            _ => None,
-        })
-        .is_some_and(|(major, declared_minor, _patch)| {
-            major == 1 || (major == 0 && declared_minor >= minor)
-        })
 }
 
 fn source_has_feature(root: &SyntaxNode, feature: &str) -> bool {

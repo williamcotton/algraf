@@ -1,7 +1,7 @@
 use algraf_data::Table;
 use algraf_semantics::{GeometryIr, PropertyKey, SettingValue};
 
-use crate::aes::{bin_index_for_value, ColorSpec};
+use crate::aes::ColorSpec;
 use crate::scale::{cell_category, cell_f64, cell_micros};
 use crate::sink::{Dash, MarkEventInteraction, MarkInteraction, MarkSink, Stroke};
 use crate::space::{AxisScale, ScaledSpace};
@@ -49,85 +49,6 @@ pub(super) fn mark_interaction(geo: &GeometryIr, table: &dyn Table, row: usize) 
         tooltip,
         highlight,
         event,
-    }
-}
-
-pub(super) fn row_category(spec: &ColorSpec, table: &dyn Table, row: usize) -> Option<String> {
-    match spec {
-        ColorSpec::Categorical { col, .. } => crate::scale::cell_category(table, col, row),
-        ColorSpec::Binned {
-            col,
-            breaks,
-            labels,
-            ..
-        } => {
-            let value = cell_f64(table, col, row)?;
-            let index = bin_index_for_value(value, breaks)?;
-            labels.get(index).cloned()
-        }
-        _ => None,
-    }
-}
-
-pub(super) fn grouped_rows(
-    geo: &GeometryIr,
-    stroke: &ColorSpec,
-    table: &dyn Table,
-    rows: Vec<usize>,
-) -> Vec<(String, Vec<usize>)> {
-    if geo.traversal.missing != algraf_semantics::ir::MissingIr::Legacy {
-        return partitions(geo, table, rows);
-    }
-    if let Some(mapping) = geo
-        .mappings
-        .iter()
-        .find(|mapping| mapping.aesthetic == PropertyKey::Group)
-    {
-        return crate::scale::categorical_domain(table, &mapping.column.name)
-            .into_iter()
-            .map(|cat| {
-                let group_rows = rows
-                    .iter()
-                    .copied()
-                    .filter(|&row| {
-                        cell_category(table, &mapping.column.name, row).as_deref()
-                            == Some(cat.as_str())
-                    })
-                    .collect();
-                (cat, group_rows)
-            })
-            .collect();
-    }
-    match stroke {
-        ColorSpec::Categorical { categories, .. } => categories
-            .iter()
-            .map(|cat| {
-                let group_rows = rows
-                    .iter()
-                    .copied()
-                    .filter(|&r| {
-                        stroke.resolve(table, r).is_some()
-                            && row_category(stroke, table, r).as_deref() == Some(cat)
-                    })
-                    .collect();
-                (cat.clone(), group_rows)
-            })
-            .collect(),
-        ColorSpec::Binned { labels, .. } => labels
-            .iter()
-            .map(|cat| {
-                let group_rows = rows
-                    .iter()
-                    .copied()
-                    .filter(|&r| {
-                        stroke.resolve(table, r).is_some()
-                            && row_category(stroke, table, r).as_deref() == Some(cat)
-                    })
-                    .collect();
-                (cat.clone(), group_rows)
-            })
-            .collect(),
-        _ => vec![(String::new(), rows)],
     }
 }
 
@@ -224,36 +145,6 @@ pub(super) fn map_value_axis(
     match orientation {
         Orientation::Vertical => space.map_y(value),
         Orientation::Horizontal => space.map_x(value),
-    }
-}
-
-pub(super) fn grouped_rows_by_color(
-    spec: &ColorSpec,
-    table: &dyn Table,
-    rows: Vec<usize>,
-) -> Vec<Vec<usize>> {
-    match spec {
-        ColorSpec::Categorical { categories, .. } => categories
-            .iter()
-            .map(|cat| {
-                rows.iter()
-                    .copied()
-                    .filter(|&row| row_category(spec, table, row).as_deref() == Some(cat))
-                    .collect::<Vec<_>>()
-            })
-            .filter(|group| !group.is_empty())
-            .collect(),
-        ColorSpec::Binned { labels, .. } => labels
-            .iter()
-            .map(|cat| {
-                rows.iter()
-                    .copied()
-                    .filter(|&row| row_category(spec, table, row).as_deref() == Some(cat))
-                    .collect::<Vec<_>>()
-            })
-            .filter(|group| !group.is_empty())
-            .collect(),
-        _ => vec![rows],
     }
 }
 

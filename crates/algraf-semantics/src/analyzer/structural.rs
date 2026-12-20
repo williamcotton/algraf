@@ -117,7 +117,12 @@ impl Analyzer<'_> {
                 .and_then(|s| s.parse::<f64>().ok())
                 .filter(|v| v.is_finite())
                 .map_or(P::Invalid, |v| P::Value(S::Literal(v, span))),
-            _ => self.build_frame(expr, table).position(),
+            AlgebraExpr::Name(name) => P::Value(S::Column(self.resolve_column(name, table))),
+            AlgebraExpr::Call(call) => {
+                self.build_frame_call(call);
+                P::Invalid
+            }
+            AlgebraExpr::Error(_) => P::Invalid,
         }
     }
 
@@ -157,11 +162,14 @@ impl Analyzer<'_> {
             return result;
         };
         if domains.len() > 2 {
-            self.diag(Diagnostic::error(
-                codes::E1306,
-                "at most two physical axes are supported",
-                node_span(expr.syntax()),
-            ));
+            self.diag(
+                Diagnostic::error(
+                    codes::E1306,
+                    "at most two physical axes are supported",
+                    node_span(expr.syntax()),
+                )
+                .with_help("use (x * y) / z for panels or x * y by z for series"),
+            );
             return result;
         }
         let Some(arms) = pos.alternatives(4096) else {

@@ -1,5 +1,5 @@
 Chart(data: "timeseries.csv") {
-    Space(time * value) {
+    Space(time * value by series) {
         // Renders the connecting lines first
         Line(stroke: series, strokeWidth: 2)
         // Renders the data points on top of the lines

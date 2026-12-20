@@ -5,7 +5,7 @@ Chart(data: "area_layouts.csv", width: 760, height: 420, title: "Trips by rider 
     Guide(axis: x, label: "Day")
     Guide(axis: y, label: "Trips")
 
-    Space(day * trips) {
+    Space(day * trips by rider_type, missing: "zero") {
         Area(fill: rider_type, layout: "stack", alpha: 0.42)
     }
 

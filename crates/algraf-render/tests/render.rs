@@ -1154,7 +1154,7 @@ fn grouped_temporal_bar_subdivides_each_elapsed_time_bucket() {
         r##"Chart(data: "p.csv", width: 640, height: 360) {
   Scale(axis: x, type: "temporal", tickInterval: "1 day")
   Guide(axis: x, timeFormat: "%b %d")
-  Space(day / group * value) { Bar(fill: "#2563eb", alpha: 0.86) }
+  Space(group / day * value) { Bar(fill: "#2563eb", alpha: 0.86) }
 }"##,
         "day,group,value\n2024-01-01,A,10\n2024-01-01,B,20\n2024-01-03,A,15\n2024-01-03,B,12\n",
     );
@@ -1334,7 +1334,7 @@ fn horizontal_stacked_bar_uses_numeric_categorical_y_axis() {
 #[test]
 fn area_stack_and_fill_train_domains_and_emit_group_paths() {
     let stack = render_result(
-        "Chart(data: \"p.csv\") { Space(x * y) { Area(fill: series, layout: \"stack\") } }",
+        "Chart(data: \"p.csv\") { Space(x * y by series) { Area(fill: series, layout: \"stack\") } }",
         "x,y,series\n1,2,A\n1,3,B\n2,4,A\n2,1,B\n",
     );
     assert!(stack.diagnostics.is_empty(), "{:?}", stack.diagnostics);
@@ -1347,7 +1347,7 @@ fn area_stack_and_fill_train_domains_and_emit_group_paths() {
     );
 
     let fill = render_result(
-        "Chart(data: \"p.csv\") { Space(x * y) { Area(fill: series, layout: \"fill\") } }",
+        "Chart(data: \"p.csv\") { Space(x * y by series) { Area(fill: series, layout: \"fill\") } }",
         "x,y,series\n1,2,A\n1,3,B\n2,4,A\n2,1,B\n",
     );
     assert!(fill.diagnostics.is_empty(), "{:?}", fill.diagnostics);
@@ -1365,7 +1365,7 @@ fn area_stack_and_fill_keep_sparse_groups_contiguous() {
     for layout in ["stack", "fill"] {
         let result = render_result(
             &format!(
-                "Chart(data: \"p.csv\") {{ Space(x * y) {{ Area(fill: series, layout: \"{layout}\") }} }}"
+                "Chart(data: \"p.csv\") {{ Space(x * y by series, missing: \"zero\") {{ Area(fill: series, layout: \"{layout}\") }} }}"
             ),
             csv,
         );
@@ -1491,9 +1491,9 @@ fn test_horizontal_stacked_bar_domain_uses_totals() {
 }
 
 #[test]
-fn test_line_groups_by_stroke() {
+fn line_uses_structural_series() {
     let svg = render_svg(
-        "Chart(data: \"t.csv\") { Space(time * value) { Line(stroke: series) } }",
+        "Chart(data: \"t.csv\") { Space(time * value by series) { Line(stroke: series) } }",
         "time,value,series\n1,2,a\n2,3,a\n1,5,b\n2,1,b\n",
     );
     assert!(svg.contains("algraf-geom-line"));
@@ -2035,9 +2035,9 @@ fn test_rect_renders_stroke_border() {
 }
 
 #[test]
-fn test_rect_supports_temporal_union_and_categorical_bounds() {
+fn rect_supports_temporal_intervals_and_categorical_bounds() {
     let result = render_result(
-        "Chart(data: \"g.csv\") { Space((start + end) * phase) { Rect(xmin: start, xmax: end, ymin: phase, ymax: phase, fill: phase) } }",
+        "Chart(data: \"g.csv\") { Space((start .. end) * phase) { Rect(fill: phase) } }",
         "start,end,phase\n2026-01-01,2026-01-05,Review\n2026-01-03,2026-01-07,Filing\n",
     );
     assert!(
@@ -2320,7 +2320,7 @@ fn test_grouped_histogram_stacks_and_legends() {
     // Two species across two bins: bars stack within each bin, and a fill
     // legend is emitted from the group column.
     let result = render_result(
-        "Chart(data: \"d.csv\") { Space(v) { Histogram(fill: g, bins: 2) } }",
+        "Chart(data: \"d.csv\") { Space(v) { Histogram(group: g, fill: g, bins: 2) } }",
         "v,g\n1,a\n1,b\n2,a\n2,a\n2,b\n",
     );
     assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
@@ -2337,11 +2337,11 @@ fn test_grouped_histogram_stacks_and_legends() {
 }
 
 #[test]
-fn test_dodged_histogram_splits_bins_into_subbars() {
-    // `Space(v / g)` dodges: within a bin the two groups sit in adjacent,
+fn dodged_histogram_splits_bins_into_subbars() {
+    // With dodge, within a bin the two groups sit in adjacent,
     // non-overlapping x sub-slots (both rising from y baseline).
     let result = render_result(
-        "Chart(data: \"d.csv\") { Space(v / g) { Histogram(fill: g, bins: 2) } }",
+        "Chart(data: \"d.csv\") { Space(v) { Histogram(group: g, layout: \"dodge\", bins: 2) } }",
         "v,g\n1,a\n1,b\n2,a\n2,a\n2,b\n",
     );
     assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
@@ -2370,7 +2370,7 @@ fn test_dodged_histogram_splits_bins_into_subbars() {
 #[test]
 fn test_blended_histogram_overlays_full_width_series_and_annotations() {
     let result = render_result(
-        "Chart(data: \"d.csv\") { Scale(fill: series, range: [\"a\" => \"#beaed4\", \"b\" => \"#7fc97f\"], labels: [\"a\" => \"A\", \"b\" => \"B\"], label: \"\") Space((a + b)) { Histogram(binWidth: 1, alpha: 0.8, stroke: \"#000000\") VLine(x: 1) Text(x: 2, y: 2, label: \"Mean\") } }",
+        "Chart(data: \"d.csv\") { Scale(fill: series, range: [\"a\" => \"#beaed4\", \"b\" => \"#7fc97f\"], labels: [\"a\" => \"A\", \"b\" => \"B\"], label: \"\") Space((a + b)) { Histogram(layout: \"overlay\", binWidth: 1, alpha: 0.8, stroke: \"#000000\") VLine(x: 1) Text(x: 2, y: 2, label: \"Mean\") } }",
         "a,b\n0,1\n0,1\n1,2\n1,2\n",
     );
     assert!(result.diagnostics.is_empty(), "{:?}", result.diagnostics);
@@ -3828,7 +3828,7 @@ fn grouped_stacked_histogram_legend_lists_top_band_first() {
     // The grouped histogram desugars to pre-stacked Rects; group `grp_a`
     // accumulates first (baseline), so `grp_b` reads first in the legend.
     let svg = render_svg(
-        "Chart(data: \"d.csv\") { Space(v) { Histogram(fill: g, bins: 2) } }",
+        "Chart(data: \"d.csv\") { Space(v) { Histogram(group: g, fill: g, bins: 2) } }",
         "v,g\n1,grp_a\n1,grp_b\n2,grp_a\n2,grp_a\n2,grp_b\n",
     );
     let legend = legend_region(&svg);

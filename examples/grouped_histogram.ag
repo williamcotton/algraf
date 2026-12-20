@@ -3,6 +3,6 @@ Chart(data: "exam_scores.csv", width: 720, height: 460, title: "Exam scores by c
     Guide(axis: y, label: "Count")
 
     Space(score) {
-        Histogram(fill: cohort, bins: 16, alpha: 0.9)
+        Histogram(group: cohort, fill: cohort, bins: 16, alpha: 0.9)
     }
 }

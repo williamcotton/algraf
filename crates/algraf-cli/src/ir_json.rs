@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 
 pub(crate) fn ir_to_json(ir: &ChartIr) -> Value {
     json!({
-        "structural":ir.structural,
+        "structural":true,
         "observations":ir.observations.iter().map(|p|json!({"name":p.name,"source":space_data_json(&p.source),"armMajor":p.arm_major,"series":p.series.as_ref().map(column_json),"labels":p.labels})).collect::<Vec<_>>(),
         "dataSource": data_source_json(&ir.data_source),
         "width": ir.width,

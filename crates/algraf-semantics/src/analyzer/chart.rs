@@ -41,11 +41,6 @@ impl Analyzer<'_> {
     // --- Chart (spec §13.17 phases 2, 6–8) ---
 
     pub(super) fn chart(&mut self, chart: &ChartBlock) -> Option<ChartIr> {
-        self.structural = chart
-            .syntax()
-            .ancestors()
-            .find_map(Root::cast)
-            .is_some_and(|root| root.structural_algebra());
         self.reserved_derived_names = chart_derived_names(chart);
         self.collect_document_let_decls(&document_lets_for_chart(chart));
 
@@ -139,31 +134,51 @@ impl Analyzer<'_> {
         if let Some(grid) = &layout.facet_grid {
             for space in &spaces {
                 let Some((_, key)) = space.frame.facet() else {
-                    if self.structural {
-                        self.diag(
-                            Diagnostic::error(
-                                codes::E1307,
-                                "a 1.0 grid must arrange an existing space family",
-                                space.span,
-                            )
-                            .with_help("nest the complete plane under the grid key using /"),
-                        );
-                    }
+                    self.diag(
+                        Diagnostic::error(
+                            codes::E1307,
+                            "a 1.0 grid must arrange an existing space family",
+                            space.span,
+                        )
+                        .with_help("nest the complete plane under the grid key using /"),
+                    );
                     continue;
                 };
-                for other in grid.rows.iter().chain(grid.columns.iter()) {
-                    if key.name != other.name {
-                        self.diag(Diagnostic::error(codes::E1307,
-                            format!("grid key `{}` conflicts with space facet `{}`",other.name,key.name),other.span)
-                            .with_related(key.span,"space membership selected here")
-                            .with_help("use Layout(facetColumns: 3) to change wrapping without changing the facet key"));
-                    }
+                // A multi-key family stores its ordered columns on the projection.
+                // A grid may rearrange those keys, but may not drop or add one.
+                let keys = self
+                    .observations
+                    .iter()
+                    .filter_map(|o| o.family.as_ref())
+                    .find(|(generated, _)| generated.span == key.span && generated.name == key.name)
+                    .map_or(std::slice::from_ref(key), |(_, members)| members.as_slice());
+                let grid_keys = grid
+                    .rows
+                    .iter()
+                    .chain(grid.columns.iter())
+                    .collect::<Vec<_>>();
+                if let Some(other) = grid_keys
+                    .iter()
+                    .find(|k| !keys.iter().any(|f| f.name == k.name))
+                {
+                    self.diag(Diagnostic::error(codes::E1307,
+                        format!("grid key `{}` conflicts with space facet `{}`", other.name, key.name),other.span)
+                        .with_related(key.span,"space membership selected here")
+                        .with_help("use Layout(facetColumns: 3) to change wrapping without changing the facet key"));
+                } else if keys
+                    .iter()
+                    .any(|f| !grid_keys.iter().any(|k| k.name == f.name))
+                {
+                    self.diag(Diagnostic::error(
+                        codes::E1307,
+                        "grid must arrange every family key",
+                        key.span,
+                    ));
                 }
             }
         }
 
         Some(ChartIr {
-            structural: self.structural,
             observations: std::mem::take(&mut self.observations),
             data_source,
             tables,
@@ -188,10 +203,8 @@ impl Analyzer<'_> {
         })
     }
 
-    /// Collect chart-scoped `Glyph` declarations into the analyzer registry.
     pub(super) fn builtin_geometry(&self, name: &str) -> bool {
         registry::geometry(name).is_some()
-            && (self.structural || !matches!(name, "Arrow" | "Interval"))
     }
 
     /// A glyph name that shadows a built-in geometry is rejected (`E2201`,

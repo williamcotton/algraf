@@ -1,7 +1,7 @@
-# Algraf 1.0 architecture changes
+# Algraf v1 architecture changes
 
 This document traces the [1.0 changes](V1_0_0_PLAN.md) from v0.100.0
-(`31d97e8`) through v1.0.10. The baseline descriptions and transition
+(`31d97e8`) through v1.0.10 and the [1.1.0 cutover](V1_1_0_SPEC.md). The baseline descriptions and transition
 steps explain the original design decisions. [§39 of the spec](ALGRAF_SPEC.md#39-structural-algebra-in-10)
 defines the shipped language. [§7](#7-algebraic-data-types) gives a
 conceptual type catalogue. The table below maps the distinctions to
@@ -14,11 +14,25 @@ roles.
 [Cases](#6-worked-cases) · [ADTs](#7-algebraic-data-types) ·
 [Tests](#8-verification-by-boundary)
 
-## Implementation map at 1.0.10
+## Implementation map at 1.1.0
+
+Every host uses the same semantic analysis. Header validation checks feature
+gates and optional language pins. It never selects a second lowering or render
+path. The CLI inspection field `structural` is always true. The workspace
+retains the generated boundaries used by Bin2D. Source choices expand to
+tagged observations before scale training.
+
+For a grouped histogram, the analyzer resolves the explicit group or generated
+series, validates paint against the available keys and selects a
+`HistogramLayout`. One grouped bin reduction supplies stack bounds, adjacent
+slots and raw counts. [Lowering](../crates/algraf-semantics/src/analyzer/lowering.rs)
+chooses rectangle bounds and exchanges the physical roles for horizontal bins.
+Facets and `by` affect the population before that choice.
+
 
 | Boundary | Implemented representation | Where to follow a row |
 | --- | --- | --- |
-| Syntax and mode | `AlgebraExpr`, `AlgebraOp`, document header and `ChartIr.structural` | [Pratt parser](../crates/algraf-syntax/src/parser/algebra.rs) → [chart analysis](../crates/algraf-semantics/src/analyzer/chart.rs). The lossless tree preserves the written association. |
+| Syntax | `AlgebraExpr`, `AlgebraOp` and optional document header | [Pratt parser](../crates/algraf-syntax/src/parser/algebra.rs) → [chart analysis](../crates/algraf-semantics/src/analyzer/chart.rs). The lossless tree preserves the written association. |
 | Logical position | `DomainIr`, `ScalarIr`, `PositionIr`, `AlternativeIr`, `AxisIr`, `ConsumerIr` | [Position types](../crates/algraf-semantics/src/position.rs) → [role binding](../crates/algraf-semantics/src/analyzer/structural.rs). Existing kernels still take `FrameIr` with checked axis accessors. |
 | Observation and traversal | `ObservationIr`, `TraversalIr`, `MissingIr` | [Expansion](../crates/algraf-render/src/render/observations.rs) tracks original row indices separately from generated values. [Grouping](../crates/algraf-render/src/geom/common.rs) compares typed keys and sorts within groups. |
 | Sources and reductions | `SpaceDataRef`, `StatScopeIr`, `DeriveIr`, `RowSubsetTable`, `Partitioned`, `BinGrid` | [Selection](../crates/algraf-render/src/render/derived.rs) evaluates declared derives first. Matched rows address generated outputs. A [bin grid](../crates/algraf-render/src/stats/bin.rs) caches bounds by input column within one training population. |
@@ -109,7 +123,7 @@ No additional crates or dependency cycles are required.
 | [algraf-syntax](../crates/algraf-syntax/src) | core | Add source forms last. Keep contextual names, recovery and formatting lossless. |
 | [algraf-data](../crates/algraf-data/src) | core | Keep schema, typed values, views and scans portable. Retain ownership of loaders. |
 | [algraf-semantics](../crates/algraf-semantics/src) | core, syntax, data | Own resolution, spatial typing, capabilities, evaluation context and ordered lowering. |
-| [algraf-driver](../crates/algraf-driver/src) | core, syntax, data, semantics | Carry document mode and schema identity through preparation and diagnostics. |
+| [algraf-driver](../crates/algraf-driver/src) | core, syntax, data, semantics | Carry feature gates and schema identity through preparation and diagnostics. |
 | [algraf-render](../crates/algraf-render/src) | core, semantics, data, driver | Evaluate scoped plans, train encodings and recursively lay out graphics. Retain sinks. |
 | [algraf-editor-services](../crates/algraf-editor-services/src) | core, syntax, semantics, driver, data | Expose checked kinds, partitions and migration information even during partial edits. |
 | [algraf-lsp](../crates/algraf-lsp/src) | core, syntax, semantics, driver, data, editor-services, render | Transport and cache shared analyses. Use the same planner for previews. |
@@ -127,7 +141,7 @@ storage engine, a producer language or a file-format-specific query.
 | Current pressure point | First safe change | End state and removal criterion |
 | --- | --- | --- |
 | `FrameIr` also represents multi-input statistics | Normalize products and unions symmetrically at the space boundary. | Separate stat input from renderable axes. Delete frame-shape tests in stat dispatch once all option variants use typed inputs. |
-| One `Nested` means a band, panel or histogram dodge | Classify the legacy expression once with its source role. | Consumers receive `AxisIr`, a partition/placement edge or a bin layout. Remove `facet_frame` and related probes. |
+| Nesting can mean a band or panel | Classify the role of the expression. Histogram dodge is explicit. | Consumers receive `AxisIr`, a partition/placement edge or a bin layout. Remove `facet_frame` and related probes. |
 | Synthetic derives default to the primary table | Carry the evaluated source and partition into every lowering. | Declared and scoped work have distinct identities and dependencies. Remove the primary fallback. |
 | `SpaceIr.layers` and `geometries` can diverge | Expand layers at their source slots. Expose a read-only geometry projection. | One ordered layer list feeds training, guides, metadata and paint. Retire the stored duplicate after callers migrate. |
 | Root and child spaces have different planning paths | Extract one panel request with a bounded viewport. | The same planner handles wrap, grid, Cartesian, polar and supported spatial children. |
@@ -166,7 +180,7 @@ for unsupported high-dimensional positions. See [§39](ALGRAF_SPEC.md#39-structu
 for diagnostic allocation. No backend decides that a valid connection
 suddenly means a pair of unrelated points.
 
-### 2.2 Syntax and document mode
+### 2.2 Syntax and headers
 
 #### Lexing and CST
 
@@ -181,7 +195,7 @@ Leave `@` out of the spatial token grammar.
 
 Keep [parser/algebra.rs](../crates/algraf-syntax/src/parser/algebra.rs)
 as the sole binding-power table for algebra. The order is
-`/ .. * + -> by` from tightest to loosest. See §39 for source gating
+`/ .. * + -> by` from tightest to loosest. See §39 for precedence
 and non-associative cases. Do not use the Pratt parser's left
 association as a substitute for normalization. Keep map values, stat
 arguments and glyph key maps in their existing grammars.
@@ -199,14 +213,11 @@ Extend `ast.rs` and `ast_json.rs` together. Keep the original spelling and
 tree, including redundant groups and operator spans. `format.rs` can adjust
 whitespace. It cannot distribute a product, remove significant groups,
 change band direction, add a header or turn an existing blend into an
-interval. Test parse → format → parse under the same mode.
+interval. Test parse → format → parse for stable expression trees.
 
-Select a document mode once. Header validation alone is insufficient.
-`analyze_chart_with_tables` and driver preparation can start with an
-individual chart. Carry the selected mode through those paths, including
-multi-chart documents and editor snapshots. Keep an explicit legacy
-default for callers without a document. Never infer a mode from a crate
-or npm version.
+Standalone analysis and whole-document preparation use identical semantics.
+A features-only header is valid. Reject unsupported pins during syntax validation
+and report the same diagnostic in multi-chart documents and editor snapshots.
 
 ### 2.3 Input and preparation
 
@@ -219,7 +230,7 @@ reader construction, unsupported-format diagnostics and `DriverIo` here.
 A changed named child table must invalidate its dependent analysis or
 render even when the primary source is unchanged.
 
-`prepare.rs` carries source mode, schemas, data handles and analysis into
+`prepare.rs` carries schemas, data handles and analysis into
 the prepared chart. `report.rs` keeps deterministic phase ordering and
 partial results. A missing table or failed load cannot masquerade as
 an empty, valid partition. Keep invocation substitution before parsing.
@@ -270,7 +281,7 @@ coordinate checks and lowering. Split the decisions into these passes.
 3. Infer positional shape, alternative structure, dimensionality and key
    requirements. Validate compatible leaves recursively. Keep a logical
    three-axis product representable.
-4. Resolve source-mode conventions. Classify nested bands, facets,
+4. Classify nested bands, facets,
    partition keys, bin slots, overlay and glyph placement once. Check
    conflicting grid declarations here, with both spans.
 5. Validate the realization against the coordinate system, layer and
@@ -287,7 +298,7 @@ Use `registry.rs` for accepted properties, required shape and coordinate
 capabilities. `analyzer/properties.rs` checks the resolved shape and
 validates any property supplying a positional role. Reject conflicting
 sources of the same endpoint. A required property can become unnecessary
-when that role is provided by a typed axis. Preserve the legacy property
+when that role is provided by a typed axis. Preserve the explicit property
 requirements when the axis supplies only a domain.
 
 | Family | Required input or explicit construction | Downstream responsibilities |
@@ -298,13 +309,12 @@ requirements when the axis supplies only a domain.
 | Boxplot, Violin, Sina | Distribution samples and category keys | Compute summaries per partition and preserve bandwidth safeguards. |
 | Interval, Ribbon, Rect | One ordered extent at a position, or two for a rectangle | Use both bounds. Ribbon interpolation belongs to the ordered layer. |
 | ErrorBar, LineRange, PointRange, CrossBar | Bounds and optional middle plus orientation | Produce ordered segment, rectangle and point primitives with shared provenance. |
-| Segment, Arrow, endpoint Point | Compatible directed pair or explicit legacy endpoints | Retain direction through transforms. Directional styling belongs to the mark. |
+| Segment, Arrow, endpoint Point | Compatible directed pair or explicit endpoint properties | Retain direction through transforms. Directional styling belongs to the mark. |
 | HLine, VLine and annotations | Constant or resolved positional role | Include domain contributions and keep the intended source context. |
 | Geo, Graticule, projected positions | Geometry or compatible longitude/latitude roles | Use the projection fitted for the overlay group. |
 | Glyph | Graphic family, matching rule and host anchor | Produce an edge to a child graphic with bounded placement and local policies. |
 
-Interval and Arrow require typed positions under a 1.0 header.
-Unversioned programs can still use either name for a declared glyph.
+Interval and Arrow require typed positions. Both names are reserved for geometries.
 
 #### Coordinates, scales and guides
 
@@ -536,7 +546,7 @@ bounds and inherited policies.
 | Grid | Declared row and column domains | Row-major cells, including empty combinations |
 | Keyed graphic | Child matches for each host context | Position, projected centroid or resolved mark center with offsets |
 
-Translate the two legacy grid columns to key declarations during analysis.
+Translate the two grid columns to key declarations during analysis.
 Validate them against each eligible source. Keep `facetColumns` a count.
 For a matching duplicate key, coalesce it once. Reject incompatible
 declarations with a related location. An independent grouping key may
@@ -614,14 +624,14 @@ polygons. No new executable SVG content is necessary.
 
 ### 4.2 Editor services and LSP
 
-- `document.rs`, `analysis.rs` and `service.rs` keep parse state, mode,
+- `document.rs`, `analysis.rs` and `service.rs` keep parse state,
   schema resolution and partial semantic facts together. Bind hovered
   source nodes to normalized occurrences, including the right-hand arm
   of a blend. Invalidate dependent previews after named-source edits.
 - `completion.rs`, `signature.rs`, `hover.rs` and `inlay.rs` read the
   checked shape and registry. Explain whether a space has values, extents
   or endpoints, which keys group it and how many positions one row emits.
-  Avoid recommending an unavailable construct in an older mode.
+  Offer the same operators in every document.
 - `navigation.rs`, `symbols.rs`, `semantic_tokens.rs` and
   `code_actions.rs` distinguish synthetic and authored fields. Never
   rename a real column when selecting its generated namesake. Offer
@@ -843,7 +853,7 @@ references. No constructors below imply additional public syntax.
 
 | Start here | Type families | Related plans |
 | --- | --- | --- |
-| [Source](#71-source-diagnostics-and-provenance) and [syntax](#72-syntax) | Locations, recovery, origins, source mode and operators | [0](V1_0_0_PLAN.md), [7](V1_0_7_PLAN.md) |
+| [Source](#71-source-diagnostics-and-provenance) and [syntax](#72-syntax) | Locations, recovery, origins, feature gates and operators | [0](V1_0_0_PLAN.md), [7](V1_0_7_PLAN.md) |
 | [Data](#73-sources-fields-and-row-identities) and [derivations](#78-derivations-and-lowerings) | Fields, row views, scoped stat inputs and outputs | [1](V1_0_1_PLAN.md) |
 | [Graphics](#79-graphics-layers-and-placement) and [marks](#710-geometry-properties-and-interactions) | Ordered expansion, keyed edges, viewports and events | [2](V1_0_2_PLAN.md), [9](V1_0_9_PLAN.md) |
 | [Panels](#712-panel-plans-scenes-and-outputs) and [scales](#711-scale-requests-domains-transforms-and-legends) | Ancestry, clips, training pools and units | [3](V1_0_3_PLAN.md), [4](V1_0_4_PLAN.md) |
@@ -865,7 +875,6 @@ Diagnostic        = { code, severity, message, span, related:[RelatedSpan], help
 ReportPhase       = Parse | Load | Semantic | Render
 Located<T>        = { value:T, span:Span }
 Resolution<T>     = Known(T) | PendingSchema(Span) | Invalid(DiagnosticCode, Span)
-SourceMode        = Legacy | V1
 SourceOccurrence  = { id:Id<Occurrence>, node:Id<Syntax>, span:Span }
 Origin            = Authored(SourceOccurrence)
                   | Generated { from:SourceOccurrence, role:GeneratedRole, ordinal }
@@ -895,7 +904,7 @@ LayerSyntax       = MarkCall | GlyphCall | PlaceCall | EventAttachment
 SpaceItem         = Layer(LayerSyntax) | Scale | Guide | Theme | Let | Error
 ChartItem         = Space | Table | Derive | Glyph | Layout | Scale | Guide
                   | Theme | Let | Error
-DocumentMode      = { header:SourceHeader?, effective:SourceMode }
+SourceHeader      = { version:LanguageVersion?, features:[FeatureName]? }
 ```
 
 ### 7.3 Sources, fields and row identities
@@ -986,9 +995,8 @@ Use the following lifting rules to keep intermediate values composable.
 
 ### 7.5 Physical frame, coordinate system and capability
 
-**Revise** `FrameIr`. The existing
-`Vector | Cartesian | Nested | Union | Invalid` form can remain behind the
-legacy adapter while consumers migrate. A checked frame contains ordered
+`FrameIr` exposes `Vector | Cartesian | Nested | Union | Invalid`
+to rendering kernels. Union is internal to generated domains. A checked frame contains ordered
 axes. Recovery states belong to `Resolution`.
 
 ```text
@@ -1059,8 +1067,8 @@ of steps preserves the nesting hierarchy.
 
 ```text
 KeyRef            = Field(FieldRef) | Series(Id<Occurrence>) | ChoiceTuple
-KeyOrigin         = Structural | LayerGroup | StatBy | LegacyAesthetic
-                  | LegacyFacet | GlyphKey | GeneratedSeries
+KeyOrigin         = Structural | LayerGroup | StatBy | Facet | GlyphKey | GeneratedSeries
+HistogramLayout   = Stack | Overlay | Dodge
 GroupIr           = { keys:KeyRef+, origin:KeyOrigin, span }
 PartitionStep     = Group(GroupIr) | Family(GroupIr) | Match(GlyphKeyIr+)
 PartitionIr       = { steps:[PartitionStep] }
@@ -1246,7 +1254,7 @@ LegendCandidate   = { kind:LegendKind, scale:Id<TrainedScale>, policy:LegendPoli
                       title, labels, origin:Origin }
 ```
 
-`AxisScale.Union` and `TemporalUnion` describe the legacy common mapping.
+`AxisScale.Union` and `TemporalUnion` describe a shared mapping for generated bounds.
 Their typed replacements use a common trained position with an explicit
 observation value. Disk area pairs only with the zero-origin square-root
 radius transform. A radius swatch receives the resulting radius once.
@@ -1326,7 +1334,7 @@ and where the new assertions belong.
 | Scoped stats | Direct kernel tests plus render fixtures. Compare selected views and grouped results for C3, duplicate rows, empty groups, key collisions, two calls and nested matches. Assert occupied bin edges and counts. |
 | Panels and sizing | `render.rs`, `intervals.rs`, `geo.rs`, glyph planner unit tests and C4–C9, C12. Verify hierarchy, scale handles, rows, guides, clips, mark budgets and legend radii. |
 | Backend parity | `determinism.rs`, `draw_list.rs`, `parity.rs` and `raster.rs`. Compare primitives, sidecars and clip scopes on repeated runs and alternative backends. Inspect affected example PNGs. |
-| Tools | CLI integration tests, editor-service tests, LSP document edits and previews, WASM in-memory tests, demo and VS Code checks. Compare codes, spans, source-mode selection and portable output. |
+| Tools | CLI integration tests, editor-service tests, LSP document edits and previews, WASM in-memory tests, demo and VS Code checks. Compare codes, spans, header validation and portable output. |
 | Compatibility | Inventory existing examples by nested bands, facets, unions, explicit stats, projection, polar and mixed layers. Exercise old and migrated sources in pairs. Record every intentional difference before snapshot updates. |
 
 Start with C1 and C2 in semantic analysis. Introduce the new context with

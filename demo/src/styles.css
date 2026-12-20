@@ -975,8 +975,22 @@ button {
 
 .preset-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(176px, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 8px;
+}
+
+.preset-note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: #46555c;
+}
+
+.preset-note a {
+  color: #206653;
+  font-weight: 650;
 }
 
 .preset-card {

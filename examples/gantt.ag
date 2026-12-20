@@ -4,7 +4,7 @@ Chart(data: "gantt.csv", width: 760, height: 420, title: "Project Schedule") {
     Guide(axis: x, label: "Timeline")
     Guide(axis: y, label: "Attorney / phase")
 
-    Space((start_date + end_date) * (attorney / phase)) {
+    Space(start_date * (phase / attorney)) {
         Rect(
             xmin: start_date,
             xmax: end_date,

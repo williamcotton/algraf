@@ -294,7 +294,7 @@ fn missing_cells_are_distinct_from_observed_zeros() {
 
 const WEATHER:&str="day,team,zone,lo,hi,series\n1,A,X,1,20,s\n2,A,X,2,30,s\n1,B,X,3,25,s\n2,B,X,4,35,s\n1,C,Y,5,22,t\n2,C,Y,6,24,t\n1,D,Y,7,30,t\n2,D,Y,8,36,t\n";
 fn structural(body: &str) -> algraf_render::DrawList {
-    let src = format!("Algraf(version: \"1.0\")\nChart(data: \"weather.csv\") {{ Space({body} }}");
+    let src = format!("Chart(data: \"weather.csv\") {{ Space({body} }}");
     let fmt = algraf_syntax::format(&src);
     assert_eq!(fmt, algraf_syntax::format(&fmt));
     draw_list(&src, WEATHER)
@@ -390,8 +390,7 @@ fn intervals_connections_and_endpoint_validation() {
         )),
         24
     );
-    let source =
-        r#"Algraf(version: "1.0") Chart(data: "d.csv") { Space(day * lo .. hi) { Interval() } }"#;
+    let source = r#"Chart(data: "d.csv") { Space(day * lo .. hi) { Interval() } }"#;
     let result = render_result_with_tables(source, "day,lo,hi\n1,8,2\n2,1,9\n3,,10\n4,0,0\n", &[]);
     assert_eq!(
         result
@@ -426,8 +425,7 @@ fn intervals_connections_and_endpoint_validation() {
 
 #[test]
 fn area_sizing_is_proportional_and_padding_cannot_change_the_disk() {
-    let source = r#"Algraf(version: "1.0")
-    Chart(data: "h.csv") {
+    let source = r#"    Chart(data: "h.csv") {
         Table counts = "c.csv"
         Scale(area: v, domain: [0, 40], range: [0, 20], breaks: [10, 40])
         Glyph pie(data: counts, key: city) {
@@ -568,7 +566,7 @@ fn generated_statistics_keep_all_structural_keys_and_repeated_arms() {
         ("lo + lo by team by zone", 8),
     ] {
         let src = format!(
-            r#"Algraf(version: "1.0") Chart(data: "weather.csv") {{ Space({expr}) {{ Histogram(binWidth: 10, boundary: 0) }} }}"#
+            r#"Chart(data: "weather.csv") {{ Space({expr}) {{ Histogram(binWidth: 10, boundary: 0) }} }}"#
         );
         let d = draw_list(&src, rows);
         let heights = d
@@ -587,9 +585,8 @@ fn generated_statistics_keep_all_structural_keys_and_repeated_arms() {
         assert!(heights.iter().all(|h| (h - heights[0]).abs() < 1e-6));
     }
     for mark in ["Density()", "FreqPoly(binWidth: 1)"] {
-        let src = format!(
-            r#"Algraf(version: "1.0") Chart(data: "weather.csv") {{ Space(lo + hi by team) {{ {mark} }} }}"#
-        );
+        let src =
+            format!(r#"Chart(data: "weather.csv") {{ Space(lo + hi by team) {{ {mark} }} }}"#);
         let d = draw_list(&src, rows);
         let paths = d
             .ops
@@ -605,13 +602,5 @@ fn generated_statistics_keep_all_structural_keys_and_repeated_arms() {
             })
             .count();
         assert_eq!(paths, 4, "{mark}");
-    }
-}
-
-#[test]
-fn legacy_glyphs_named_like_structural_marks_keep_their_meaning() {
-    for name in ["Arrow", "Interval"] {
-        let src = HIST.replace("hist", name);
-        assert_eq!(occupied(&src, HOST, SAMPLES), occupied(HIST, HOST, SAMPLES));
     }
 }

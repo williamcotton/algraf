@@ -183,8 +183,8 @@ fn cross_bar_sugar_matches_explicit_rect_and_middle_layers() {
     let explicit = r##"Chart(data: "d.csv", width: 320, height: 220) {
   Derive boxes = IntervalRects(x, low, high, orientation: "vertical", width: 0.6)
   Derive middles = IntervalMiddles(x, mid, orientation: "vertical", width: 0.6)
-  Space((xmin + xmax) * (ymin + ymax), data: boxes) {
-    Rect(xmin: xmin, xmax: xmax, ymin: ymin, ymax: ymax, fill: "#8ecae6", stroke: "#222222", strokeWidth: 1)
+  Space((xmin .. xmax) * (ymin .. ymax), data: boxes) {
+    Rect(fill: "#8ecae6", stroke: "#222222", strokeWidth: 1)
   }
   Space(x * y, data: middles) {
     Segment(x: x, y: y, xend: xend, yend: yend, stroke: "#222222", strokeWidth: 1)

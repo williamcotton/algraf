@@ -1,5 +1,5 @@
 Chart(data: "series.csv", width: 760, height: 460) {
-    Space(day * value) {
+    Space(day * value by series) {
         Line(stroke: series, strokeWidth: 2)
     }
 }

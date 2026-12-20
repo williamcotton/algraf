@@ -10,7 +10,6 @@ use algraf_data::DataType;
 /// The root of the analyzed chart (spec §13.2).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChartIr {
-    pub structural: bool,
     pub observations: Vec<crate::position::ObservationIr>,
     pub data_source: DataSourceIr,
     /// Chart-scoped named CSV tables declared with `Table name = "..."`
@@ -1954,7 +1953,6 @@ pub struct TraversalIr {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum MissingIr {
     #[default]
-    Legacy,
     Gap,
     Omit,
     Zero,

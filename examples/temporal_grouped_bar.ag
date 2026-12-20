@@ -12,7 +12,7 @@ Chart(
     Guide(axis: y, label: "Lines added")
     Scale(fill: author, palette: "accent", label: "Author")
 
-    Space(day / author * lines_added) {
+    Space(author / day * lines_added) {
         Bar(fill: author, alpha: 0.86, tooltip: [day, author, lines_added])
     }
 }

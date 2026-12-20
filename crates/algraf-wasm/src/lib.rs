@@ -776,7 +776,7 @@ mod tests {
 
     #[test]
     fn structural_sources_preserve_byte_offsets_and_virtual_file_marks() {
-        let source = r#"Algraf(version: "1.0") Chart(data: "penguins.csv", title: "🌡️") { Space(flipper_length * (0 -> body_mass)) { Arrow() Point(tooltip: [species]) } }"#;
+        let source = r#"Chart(data: "penguins.csv", title: "🌡️") { Space(flipper_length * (0 -> body_mass)) { Arrow() Point(tooltip: [species]) } }"#;
         let outcome = render_to_svg(source, files());
         assert!(outcome.error.is_none(), "{:?}", outcome.error);
         let svg = outcome.svg.unwrap();

@@ -5,8 +5,8 @@ Chart(data: "flights.csv", width: 760, height: 440, title: "Flight Ticket Prices
     Guide(axis: x, label: "Ticket Price ($)")
     Guide(axis: y, label: "Airline")
 
-    Space(price * airline) {
-        Line(group: airline, stroke: "#cccccc", strokeWidth: 4)
+    Space(price * airline by airline, missing: "omit") {
+        Line(stroke: "#cccccc", strokeWidth: 4)
         Point(fill: class, size: 7)
     }
 }

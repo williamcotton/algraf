@@ -1,4 +1,4 @@
-//! Checked roles for legacy frames and the observation algebra. A position
+//! Checked roles for frames and the observation algebra. A position
 //! describes a *single input row*. Only a caller with a row selection can
 //! turn its alternatives into observations.
 use crate::{ColumnRef, FrameIr, GeometryKind};
@@ -158,7 +158,7 @@ fn unify(axes: &mut [DomainIr], other: Vec<DomainIr>) -> Option<()> {
 }
 
 /// A physical scale consumes one of these, never an entire panel family.
-/// Legacy domain unions describe training inputs without expanding rows.
+/// Internal domain unions describe training inputs without expanding rows.
 pub enum AxisIr<'a> {
     Column(&'a ColumnRef),
     Band(&'a ColumnRef, &'a ColumnRef),

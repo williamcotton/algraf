@@ -4,6 +4,8 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { DOC_TOPICS, type DocTopic, topicForSlug } from "./docs/content";
 import { LiveExample } from "./docs/LiveExample";
 
+const AlgebraGuide = React.lazy(() => import("./docs/AlgebraGuide"));
+
 interface DocsPageProps {
   slug: string;
   navigate: (path: string, event?: React.MouseEvent<HTMLAnchorElement>) => void;
@@ -47,6 +49,12 @@ export function DocsPage({ slug, navigate, routeHref }: DocsPageProps): React.Re
           <h1>{topic.title}</h1>
           <p className="docs-lede">{topic.lede}</p>
         </header>
+
+        {topic.slug === "algebra" && (
+          <React.Suspense fallback={<p>Loading the algebra guide…</p>}>
+            <AlgebraGuide />
+          </React.Suspense>
+        )}
 
         {topic.sections.map((section) => (
           <section className="docs-topic-section" id={section.id} key={section.id}>

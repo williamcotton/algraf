@@ -19,11 +19,14 @@ The complete visual gallery lives in [`examples/README.md`](examples/README.md).
 Live site: [`https://williamcotton.github.io/algraf/`](https://williamcotton.github.io/algraf/)
 Full demos: [`https://williamcotton.github.io/algraf/demos`](https://williamcotton.github.io/algraf/demos)
 
-## Choosing a language version
+## The v1 language
 
-Start a file with `Algraf(version: "1.0")` to use structural grouping,
-tagged alternatives, intervals and connections. Existing files keep their
-legacy interpretation. Compare [grouped lines](examples/weekly_groups.ag)
+[Read the mathematical specification](docs/ALGRAF_ALGEBRA.md) or
+[try the algebra interactively](https://williamcotton.github.io/algraf/docs/algebra/).
+
+**Breaking change in [1.1.0](docs/V1_1_0_SPEC.md).** Start with `Chart`.
+All files use structural algebra. Remove 0.x pins, retain required feature gates
+and check the group and panel keys in older charts. Compare [grouped lines](examples/weekly_groups.ag)
 with [panels](examples/weekly_facets.ag), or see the
 [migration table](docs/ALGRAF_SPEC.md#398-migration) before converting a chart.
 The [architecture guide](docs/V1_ARCHITECTURE_CHANGES.md) maps these features
@@ -84,7 +87,7 @@ Chart(data: "penguins.csv", width: 760, height: 500) {
 ## 3. Facets: split one chart into panels
 
 The `/` algebra operator facets a frame. `(time * sales) / region` builds one
-line chart per region while `stroke: product` keeps the product grouping inside
+line chart per region while `by product` keeps the product grouping inside
 each panel. Faceting is part of the frame expression, so the panel layout is
 declared beside the x/y mapping instead of as a separate layout mode.
 
@@ -95,7 +98,7 @@ trained from the faceted structure.
 ```algraf
 Chart(data: "regional_sales.csv") {
     // This creates a separate line chart for each 'region'
-    Space((time * sales) / region) {
+    Space((time * sales) / region by product) {
         Line(stroke: product)
     }
 }
@@ -199,7 +202,15 @@ legend, and a derived `Cut(...)` class to switch label color over the continuous
 passenger fill scale.
 
 ```algraf
-Chart(data: "annotated_heatmap.csv", width: 1280, height: 900) {
+Chart(
+    data: "annotated_heatmap.csv",
+    width: 1280,
+    height: 900,
+    marginTop: 24,
+    marginRight: 160,
+    marginBottom: 58,
+    marginLeft: 150
+) {
     Derive annotated = Cut(
         passengers,
         breaks: [0, 300],
@@ -207,13 +218,36 @@ Chart(data: "annotated_heatmap.csv", width: 1280, height: 900) {
         output: "p_group"
     )
 
+    Theme(
+        background: "#ffffff",
+        plotBackground: "#ffffff",
+        panelBackground: Rect(fill: "#ffffff", stroke: "#ffffff", strokeWidth: 0),
+        axisTitle: Text(hidden: true),
+        axisText: Text(size: 24, fill: "#555555"),
+        axisLine: Line(strokeWidth: 0),
+        axisTicks: Line(strokeWidth: 0),
+        legendTitle: Text(size: 30, fill: "#000000"),
+        legendText: Text(size: 22, fill: "#000000"),
+        legendPosition: "right"
+    )
+
     Space(year * month, data: annotated, aspect: 1) {
         Scale(axis: x, type: "categorical", expand: [0, 0])
-        Scale(axis: y, domain: [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December",
-        ], reverse: true, expand: [0, 0])
-        Scale(fill: passengers, gradient: "viridis", breaks: [200, 300, 400, 500, 600], label: "passengers")
+        Scale(
+            axis: y,
+            domain: [
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December",
+            ],
+            reverse: true,
+            expand: [0, 0]
+        )
+        Scale(
+            fill: passengers,
+            gradient: "viridis",
+            breaks: [200, 300, 400, 500, 600],
+            label: "passengers"
+        )
         Scale(fill: p_group, range: ["low" => "#ffffff", "high" => "#000000"])
         Guide(grid: false)
 
@@ -225,18 +259,14 @@ Chart(data: "annotated_heatmap.csv", width: 1280, height: 900) {
 
 ![annotated_heatmap](examples/annotated_heatmap.svg)
 
-## 5. Astronauts: blend fields, annotate the result
+## 5. Comparing astronaut ages
 
-`mission_age + selection_age` blends two numeric columns into one frame. The
-histogram layer uses that derived series, then reference lines and text annotate
-the distribution directly in data coordinates. This chart is still a single
-space, but it now combines a derived distribution, custom scales, theme
-overrides, and hand-placed explanatory annotations.
-
-New features: blended fields, histogram bins, reference marks, and text. The `+`
-operator stacks two columns into one series for comparison; `Histogram` bins the
-values; `VLine` pins reference values; and `Text` can use literal x/y positions
-for chart annotations.
+Each astronaut supplies a mission age and a selection age. The expression
+`mission_age + selection_age` tags them as two series, and `Histogram`
+counts them on the same one-year grid. With `layout: "overlay"`, both
+distributions start at zero. Transparency makes their overlap visible.
+`VLine` and `Text` use the resulting age and count axes.
+[Try the chart](https://williamcotton.github.io/algraf/demos/#astronaut-ages).
 
 ```algraf
 Chart(
@@ -263,7 +293,7 @@ Chart(
     Guide(axis: y, label: "count")
 
     Space((mission_age + selection_age)) {
-        Histogram(binWidth: 1, alpha: 0.8, stroke: "#000000")
+        Histogram(layout: "overlay", binWidth: 1, alpha: 0.8, stroke: "#000000")
         VLine(x: 34, stroke: "#000000", strokeWidth: 1, dash: "dotted")
         VLine(x: 44, stroke: "#000000", strokeWidth: 1, dash: "dotted")
         Text(x: 34, y: 66, label: "Mean age at selection = 34", anchor: "start", dx: 15, dy: 10, size: 14)
@@ -282,18 +312,43 @@ Chart(
 
 ![astronauts](examples/astronauts.svg)
 
-### Three temperature distributions
+### Horizontal counts by exam session
 
-A nested blend gives all three measurements the same bin boundaries. Each measurement keeps its own series.
+Each five-point interval contains one slot per session. `group: cohort`
+selects the students to count and `layout: "dodge"` keeps the counts
+separate. Horizontal orientation puts the counts on x and scores on y.
+
+```algraf
+Chart(data: "exam_scores.csv", width: 690, height: 460,
+      title: "Exam scores by cohort", subtitle: "Students in each five-point score interval") {
+    Theme(name: "minimal")
+    Guide(axis: x, label: "Students")
+    Guide(axis: y, label: "Score")
+    Scale(fill: cohort, palette: "accent", label: "Exam session")
+
+    Space(score) {
+        Histogram(group: cohort, layout: "dodge", orientation: "horizontal",
+                  binWidth: 5, boundary: 45, fill: cohort)
+    }
+}
+```
+
+![Exam scores by cohort](examples/horizontal_dodged_histogram.svg)
+
+### Noon temperatures in three cities
+
+`noon / city` gives each city its own histogram. Each panel uses the same
+five-degree bins so the distributions are easy to compare.
 
 ```algraf
 Chart(data: "temperature_readings.csv", width: 700, height: 380,
-      title: "Three readings across a week") {
+      title: "Noon temperatures by city") {
     Theme(name: "minimal")
     Guide(axis: x, label: "Temperature (°F)")
     Guide(axis: y, label: "Readings")
-    Space((low + (noon + high))) {
-        Histogram(binWidth: 5, boundary: 0, alpha: 0.65)
+    Layout(facetColumns: 3)
+    Space(noon / city) {
+        Histogram(binWidth: 5, boundary: 0, fill: "#217b76")
     }
 }
 ```
@@ -355,7 +410,6 @@ Chart(data: "city_ranges.csv", width: 700, height: 390,
 The host supplies population in people. The pie normalizes counts in thousands within each city. The largest disk has a radius of 25 pixels.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: GeoJson("us_counties.geojson"), width: 860, height: 520,
       title: "Population and age mix by city", marginTop: 82,
       subtitle: "Disk area represents population. Each slice shows an age group.") {
@@ -393,7 +447,6 @@ Chart(data: GeoJson("us_counties.geojson"), width: 860, height: 520,
 The same key, counts, scale and zero padding put the eight pies on a grid. Compare the oldest groups in Seattle and Miami. Both represent 90,000 people.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "city_grid.csv", width: 860, height: 340,
       title: "Comparing the same cities in a grid",
       subtitle: "Disk area represents population. Each slice shows an age group.") {
@@ -467,7 +520,6 @@ Chart(data: "temperature_readings.csv", width: 760, height: 300,
 Compare this chart with the panels above. The same fifteen noon readings now share one pair of axes. `by city` keeps the three traces separate even if you replace `stroke: city` with a single color. Hover over a point for its city, day and temperature.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "temperature_readings.csv", width: 710, height: 340,
       title: "Noon temperatures on the same axes") {
     Theme(name: "minimal")
@@ -488,7 +540,6 @@ Chart(data: "temperature_readings.csv", width: 710, height: 340,
 Every row contributes two positions. The generated series key keeps the high and low lines separate inside each city panel.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "temperature_readings.csv", width: 800, height: 330,
       title: "Highs and lows by city") {
     Theme(name: "minimal")
@@ -509,7 +560,6 @@ Chart(data: "temperature_readings.csv", width: 800, height: 330,
 The Ribbon and the five vertical intervals per city read the same ordered bounds.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "temperature_readings.csv", width: 810, height: 320,
       title: "Each day’s temperature range") {
     Theme(name: "minimal")
@@ -529,7 +579,6 @@ Chart(data: "temperature_readings.csv", width: 810, height: 320,
 Each row in `project_timeline.csv` supplies a closed date interval and a task. Rect uses the start and finish dates as its horizontal bounds and the task band as its height. Writing and illustration overlap even though they belong to different teams.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "project_timeline.csv", width: 830, height: 335,
       title: "From research to launch", subtitle: "Production schedule for the May issue") {
     Theme(name: "minimal")
@@ -549,7 +598,6 @@ Chart(data: "project_timeline.csv", width: 830, height: 335,
 The category stays fixed while the arrow connects the lowest and highest readings. Swapping the endpoints reverses its direction.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "city_ranges.csv", width: 690, height: 300,
       title: "From weekly low to weekly high") {
     Theme(name: "minimal")
@@ -567,7 +615,6 @@ Chart(data: "city_ranges.csv", width: 690, height: 300,
 A connection supplies the two endpoints to both layers. Segment draws the line between them, and Point draws two pickable markers for each city. For Denver, check the dots at −5 °C and 33 °C.
 
 ```algraf
-Algraf(version: "1.0")
 Chart(data: "temperature_range.csv", width: 710, height: 355,
       title: "Annual lows and highs in six cities") {
     Theme(name: "minimal")

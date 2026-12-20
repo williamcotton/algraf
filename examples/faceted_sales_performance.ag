@@ -6,7 +6,7 @@ Chart(data: "regional_sales.csv", width: 800, height: 480, title: "Regional Sale
     Guide(axis: y, grid: true, label: "Sales (k$)")
     Guide(axis: x, label: "Date")
 
-    Space((time * sales) / region) {
+    Space((time * sales) / region by product) {
         Line(stroke: product, strokeWidth: 2.5)
         Point(fill: product, size: 5)
         HLine(y: 150, stroke: "#ff4444", strokeWidth: 1.5, label: "Daily Target")

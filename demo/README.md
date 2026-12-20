@@ -17,11 +17,14 @@ Routes:
 - `/` - light-themed language landing page with a small live Monaco editor and
   WASM-rendered chart.
 - `/docs` - guided quickstart with Monaco editor services and a live preview.
+- `/docs/algebra/` builds the mathematical reference in [ALGRAF_ALGEBRA.md](../docs/ALGRAF_ALGEBRA.md)
+  into seven editable experiments. `npm run check:algebra` renders those programs, every live lesson and all demo presets against local WASM.
+- `/docs/tooling/` covers installation, CLI inspection, editor setup and migration.
 - `/demos` - full demo gallery with chart presets, Monaco editor services,
   editable data, diagnostics, and interactive SVG preview.
 
 The app ships a small gallery of chart presets backed by public CSV datasets in
-`public/data/`, and passes the selected dataset files to the WASM runtime as
+`public/data/` and [examples](../examples), and passes the selected dataset files to the WASM runtime as
 in-memory Algraf data sources.
 
 Included gallery data:
@@ -31,7 +34,10 @@ Included gallery data:
 - `iris.csv` - Iris flower measurements, 150 rows.
 - `stocks.csv` - example stock prices, 559 rows.
 - `seattle-weather.csv` - daily Seattle weather, 1,461 rows.
-- `astronauts.csv` - astronaut age measurements, 564 rows.
+- `astronauts.csv` - astronaut age measurements, 564 rows. Link to `/demos/#astronaut-ages` to open the overlay.
+- `temperature_readings.csv` and `city_ranges.csv` come from the gallery. Compare
+  tagged values, intervals and directed endpoints. These presets and the
+  astronauts program import their `.ag` files directly from `examples/`.
 - `minard_troops.csv` - Minard campaign troop positions, 50 rows.
 - `minard_cities.csv` - Minard campaign city labels, 19 rows.
 - `homepage-starter.csv` - small homepage chart fixture, 12 rows.

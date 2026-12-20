@@ -14,7 +14,6 @@ pub fn stat_output_schema(kind: StatKind, input: &FrameIr) -> Vec<ColumnDefIr> {
     match kind {
         StatKind::Bin => match input {
             FrameIr::Vector(column) => bin_output_schema(column.dtype),
-            FrameIr::Union(_) => blended_bin_output_schema(),
             _ => bin_output_schema(DataType::Float),
         },
         StatKind::Bin2D => bin2d_output_schema(),
@@ -60,11 +59,7 @@ pub fn stat_output_schema(kind: StatKind, input: &FrameIr) -> Vec<ColumnDefIr> {
         StatKind::IntervalMiddles => {
             interval_middles_output_schema(input, IntervalOrientationIr::Vertical)
         }
-        StatKind::Density => match input {
-            FrameIr::Vector(_) => density_output_schema(),
-            FrameIr::Union(_) => blended_density_output_schema(),
-            _ => density_output_schema(),
-        },
+        StatKind::Density => density_output_schema(),
         StatKind::Count => count_output_schema(&frame_group_columns(input)),
         StatKind::Boxplot => Vec::new(),
         // Geometry-producing stats pass scalar columns through, so their real
@@ -283,37 +278,6 @@ pub fn grouped_bin_output_schema(group_name: &str) -> Vec<ColumnDefIr> {
         ColumnDefIr {
             name: "dodge_end".into(),
             dtype: DataType::Float,
-        },
-    ]
-}
-
-/// Output schema for a blended histogram bin (spec §15.6): the per-bin columns
-/// plus a synthetic `series` key naming the source column for each member.
-pub fn blended_bin_output_schema() -> Vec<ColumnDefIr> {
-    vec![
-        ColumnDefIr {
-            name: "bin_start".into(),
-            dtype: DataType::Float,
-        },
-        ColumnDefIr {
-            name: "bin_end".into(),
-            dtype: DataType::Float,
-        },
-        ColumnDefIr {
-            name: "bin_center".into(),
-            dtype: DataType::Float,
-        },
-        ColumnDefIr {
-            name: "count".into(),
-            dtype: DataType::Integer,
-        },
-        ColumnDefIr {
-            name: "density".into(),
-            dtype: DataType::Float,
-        },
-        ColumnDefIr {
-            name: "series".into(),
-            dtype: DataType::String,
         },
     ]
 }
@@ -777,24 +741,6 @@ pub fn density_output_schema() -> Vec<ColumnDefIr> {
         ColumnDefIr {
             name: "density".into(),
             dtype: DataType::Float,
-        },
-    ]
-}
-
-/// Output schema for blended kernel density estimation.
-pub fn blended_density_output_schema() -> Vec<ColumnDefIr> {
-    vec![
-        ColumnDefIr {
-            name: "density_x".into(),
-            dtype: DataType::Float,
-        },
-        ColumnDefIr {
-            name: "density".into(),
-            dtype: DataType::Float,
-        },
-        ColumnDefIr {
-            name: "series".into(),
-            dtype: DataType::String,
         },
     ]
 }

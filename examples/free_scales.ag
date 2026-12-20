@@ -4,7 +4,7 @@ Chart(data: "layout_controls.csv", width: 760, height: 360,
     Guide(axis: x, label: "Panel-local x")
     Guide(axis: y, label: "Panel-local y")
 
-    Space(x * y) {
+    Space((x * y) / series) {
         Line(stroke: series, strokeWidth: 2)
         Point(fill: series, size: 4)
     }
