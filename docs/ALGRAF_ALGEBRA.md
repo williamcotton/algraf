@@ -3,7 +3,7 @@
 [Interactive edition](https://williamcotton.github.io/algraf/docs/algebra/) · [Language specification, §39](ALGRAF_SPEC.md#39-structural-algebra-in-10) · [Example gallery](../examples/README.md)
 
 This is the mathematical specification of the space algebra used by
-Algraf 1.1.0. A file beginning with `Chart` uses this algebra directly.
+Algraf 1.2.0. A file beginning with `Chart` uses this algebra directly.
 Each experiment below is self-contained. Save the CSV under the name in
 the chart and run one program at a time. The interactive edition supplies
 the files and lets you edit them.
@@ -798,3 +798,159 @@ observations per row, check groups and missing cells, and compare
 the two endpoints of each interval. Recheck the intended placement
 of each histogram. A chart that looks plausible can still be counting
 the wrong thing.
+
+
+## Does a vote keep its area?
+
+Suppose A wins 54 of 100 votes. Lake contributes 28 of 30 and Hill 26 of 70.
+Switch between the two programs. The **only** change is the argument that
+sizes the host disk. Within each county the angle representing A is unchanged.
+
+```csv election_counties.csv
+county,x,y,total
+Lake,1,1,30
+Hill,3,1,70
+```
+
+```csv election_votes.csv
+county,candidate,votes
+Lake,A,28
+Lake,B,2
+Hill,A,26
+Hill,B,44
+```
+
+```ag
+// Area per voter
+Chart(data: "election_counties.csv", width: 650, height: 320,
+      title: "One election, two counties", subtitle: "Candidate A in teal, B in orange · Lake has 30 voters and Hill has 70") {
+    Theme(name: "void")
+    Table ballots = "election_votes.csv"
+    Glyph pie(data: ballots, key: county, scales: "shared") {
+        Space(votes, coords: "polar", theta: "y") {
+            Scale(fill: candidate, range: ["A" => "#126a67", "B" => "#e99842"], label: "Candidate")
+            Bar(layout: "fill", fill: candidate)
+        }
+    }
+    Scale(area: total, domain: [0, 100], range: [0, 90])
+    Scale(size: total, domain: [0, 100], range: [0, 180])
+    Space(x * y) {
+        Scale(axis: x, domain: [0, 4])
+        Scale(axis: y, domain: [0, 2])
+        pie(area: total, padding: 0, clip: "circle", legend: false)
+        Text(label: county, dy: 98, size: 14, anchor: "middle")
+    }
+}
+```
+
+```ag
+// Diameter per voter
+Chart(data: "election_counties.csv", width: 650, height: 320,
+      title: "One election, two counties", subtitle: "Candidate A in teal, B in orange · Lake has 30 voters and Hill has 70") {
+    Theme(name: "void")
+    Table ballots = "election_votes.csv"
+    Glyph pie(data: ballots, key: county, scales: "shared") {
+        Space(votes, coords: "polar", theta: "y") {
+            Scale(fill: candidate, range: ["A" => "#126a67", "B" => "#e99842"], label: "Candidate")
+            Bar(layout: "fill", fill: candidate)
+        }
+    }
+    Scale(area: total, domain: [0, 100], range: [0, 90])
+    Scale(size: total, domain: [0, 100], range: [0, 180])
+    Space(x * y) {
+        Scale(axis: x, domain: [0, 4])
+        Scale(axis: y, domain: [0, 2])
+        pie(size: total, padding: 0, clip: "circle", legend: false)
+        Text(label: county, dy: 98, size: 14, anchor: "middle")
+    }
+}
+```
+
+### Derive the scale from a requirement
+
+Merging two counties should leave their total area unchanged. For a common
+calibration write $A(x+y)=A(x)+A(y)$ whenever the merged count fits.
+Then $A(0)=0$. Let $k=A(1)>0$. Induction on the number of votes forces
+
+$$
+A(n)=kn,\qquad r(n)=\sqrt{kn/\pi}.
+$$
+
+This is the unique additive map on natural counts for that value of $k$.
+A full pie for a positive total $n$ assigns $a$ votes the area
+$kn(a/n)=ka$. Sum over counties and A occupies 54% of the ideal area.
+With diameter proportional to count, area is quadratic. The same votes give
+
+$$
+\frac{30\cdot28+70\cdot26}{30^2+70^2}=\frac{133}{290}\approx 45.86\%.
+$$
+
+Try combining the counties into a single row with 100 votes. Replace both
+sets of child rows with 54 and 46 and use the same county key throughout.
+Only the area encoding preserves the total area and each category's area.
+Keep the scale fixed, use consistent units and ensure every child is assigned
+once. The visible-area interpretation also needs unobscured sectors.
+
+## When identical charts disagree
+
+The three complete rows give six points either way. In the data editor,
+remove just the first `after` value, leaving the comma. Switch programs.
+Which observations should remain visible for an unmatched patient?
+
+```csv paired_measurements.csv
+day,before,after
+1,15,12
+2,9,13
+3,18,11
+```
+
+```ag
+// Independent observations
+Chart(data: "paired_measurements.csv", width: 540, height: 270) {
+    Theme(name: "void")
+    Space(day * (before + after)) {
+        Point(fill: "#176e61", size: 5)
+    }
+}
+```
+
+```ag
+// Complete pairs
+Chart(data: "paired_measurements.csv", width: 540, height: 270) {
+    Theme(name: "void")
+    Space(day * (before -> after)) {
+        Point(fill: "#176e61", size: 5)
+    }
+}
+```
+
+Assume each day is valid. Let $b_i,a_i$ be the validity indicators of the
+before and after measurements. The independent count is $\sum_i(b_i+a_i)$.
+The paired count is $2\sum_i b_i a_i$. Their difference is
+
+$$
+\sum_i(b_i+a_i-2b_i a_i)=\sum_i |b_i-a_i|.
+$$
+
+Each unmatched row accounts for exactly one extra independent point. A row
+missing its day contributes zero to both sides and should be excluded from
+this sum. With just one unmatched endpoint a one-row witness is minimal.
+
+### Check the two claims
+
+With the native 1.2.0 CLI, run these commands from the repository root.
+
+```sh
+algraf compare examples/independent_measurements.ag examples/connected_measurements.ag --relation svg
+algraf counterexample examples/independent_measurements.ag examples/connected_measurements.ag --relation points
+algraf explain examples/election_area.ag
+algraf verify examples/election_area.ag --require category-area
+algraf counterexample examples/election_diameter.ag --require additive-area
+```
+
+SVG equality is a measurement on these inputs. A generated typed row
+refutes an all-input equality. The area law remains conditional on how the
+data are regrouped and how the sectors are displayed. A verification exits
+with an unmet requirement until you explicitly accept those conditions.
+The [reasoning specification](https://github.com/williamcotton/algraf/blob/main/docs/V1_2_0_SPEC.md)
+lists the supported proofs and limits.

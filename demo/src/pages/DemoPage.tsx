@@ -157,6 +157,15 @@ export function DemoPage(): React.ReactElement {
     setDataRevision((revision) => revision + 1);
   }, []);
 
+  React.useEffect(() => {
+    const followPreset = () => {
+      const preset = CHART_PRESETS.find((item) => item.id === location.hash.slice(1));
+      if (preset) selectPreset(preset);
+    };
+    window.addEventListener("hashchange", followPreset);
+    return () => window.removeEventListener("hashchange", followPreset);
+  }, [selectPreset]);
+
   const result = renderSnapshot?.result ?? null;
   const diagnosticsAreCurrent = Boolean(
     renderSnapshot &&

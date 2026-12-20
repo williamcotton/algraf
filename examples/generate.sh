@@ -36,6 +36,10 @@ charts=(
     city_histograms
     city_ranges
     city_area_map
+    election_area
+    election_diameter
+    independent_measurements
+    connected_measurements
     city_area_grid
     weekly_band
     weekly_facets

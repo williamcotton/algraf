@@ -21,6 +21,11 @@ Full demos: [`https://williamcotton.github.io/algraf/demos`](https://williamcott
 
 ## The v1 language
 
+The [1.2.0 CLI](docs/V1_2_0_SPEC.md) can explain a chart, compare two
+programs, verify a requirement, construct a counterexample and simplify a
+program. Try [paired measurements](#which-measurements-count) or
+[the two-county election](#how-much-area-represents-a-vote).
+
 [Read the mathematical specification](docs/ALGRAF_ALGEBRA.md) or
 [try the algebra interactively](https://williamcotton.github.io/algraf/docs/algebra/).
 
@@ -334,6 +339,132 @@ Chart(data: "exam_scores.csv", width: 690, height: 460,
 ```
 
 ![Exam scores by cohort](examples/horizontal_dodged_histogram.svg)
+
+### Which measurements count?
+
+One day has two measurements. With `+` each valid measurement contributes
+a point. With `->` both measurements must be present for either point to
+appear. On [the complete input](examples/paired_measurements.csv) these charts
+produce byte-for-byte identical SVG.
+
+[`independent_measurements.ag`](examples/independent_measurements.ag)
+
+```algraf
+Chart(data: "paired_measurements.csv", width: 540, height: 270) {
+    Theme(name: "void")
+    Space(day * (before + after)) {
+        Point(fill: "#176e61", size: 5)
+    }
+}
+```
+
+![Six independently valid measurements](examples/independent_measurements.svg)
+
+[`connected_measurements.ag`](examples/connected_measurements.ag)
+
+```algraf
+Chart(data: "paired_measurements.csv", width: 540, height: 270) {
+    Theme(name: "void")
+    Space(day * (before -> after)) {
+        Point(fill: "#176e61", size: 5)
+    }
+}
+```
+
+![Three complete pairs of measurements](examples/connected_measurements.svg)
+
+Clear a cell in the first row, keeping the day and both other rows intact.
+
+| Missing in row one | Independent | Paired |
+| --- | ---: | ---: |
+| Neither | 6 | 6 |
+| After | 5 | 4 |
+| Before | 5 | 4 |
+| Both | 4 | 4 |
+
+Run these commands from the repository root with the original data. The first
+checks the image. The second constructs one typed row that distinguishes the
+programs. The third prints a certified source simplification for review.
+
+```sh
+algraf compare examples/independent_measurements.ag examples/connected_measurements.ag --relation svg
+algraf counterexample examples/independent_measurements.ag examples/connected_measurements.ag --relation points
+algraf optimize examples/astronauts.ag --json
+```
+
+### How much area represents a vote?
+
+In this synthetic election A wins 28 of 30 votes in Lake and 26 of 70 in Hill.
+Both programs use the same [counties](examples/election_counties.csv) and
+[votes](examples/election_votes.csv). Change just `area` to `size` in the call to `pie`.
+
+[`election_area.ag`](examples/election_area.ag)
+
+```algraf
+Chart(data: "election_counties.csv", width: 650, height: 320,
+      title: "One election, two counties", subtitle: "Candidate A in teal, B in orange · Lake has 30 voters and Hill has 70") {
+    Theme(name: "void")
+    Table ballots = "election_votes.csv"
+    Glyph pie(data: ballots, key: county, scales: "shared") {
+        Space(votes, coords: "polar", theta: "y") {
+            Scale(fill: candidate, range: ["A" => "#126a67", "B" => "#e99842"], label: "Candidate")
+            Bar(layout: "fill", fill: candidate)
+        }
+    }
+    Scale(area: total, domain: [0, 100], range: [0, 90])
+    Scale(size: total, domain: [0, 100], range: [0, 180])
+    Space(x * y) {
+        Scale(axis: x, domain: [0, 4])
+        Scale(axis: y, domain: [0, 2])
+        pie(area: total, padding: 0, clip: "circle", legend: false)
+        Text(label: county, dy: 98, size: 14, anchor: "middle")
+    }
+}
+```
+
+![A receives 54 percent of the votes and 54 percent of the sector area](examples/election_area.svg)
+
+[`election_diameter.ag`](examples/election_diameter.ag)
+
+```algraf
+Chart(data: "election_counties.csv", width: 650, height: 320,
+      title: "One election, two counties", subtitle: "Candidate A in teal, B in orange · Lake has 30 voters and Hill has 70") {
+    Theme(name: "void")
+    Table ballots = "election_votes.csv"
+    Glyph pie(data: ballots, key: county, scales: "shared") {
+        Space(votes, coords: "polar", theta: "y") {
+            Scale(fill: candidate, range: ["A" => "#126a67", "B" => "#e99842"], label: "Candidate")
+            Bar(layout: "fill", fill: candidate)
+        }
+    }
+    Scale(area: total, domain: [0, 100], range: [0, 90])
+    Scale(size: total, domain: [0, 100], range: [0, 180])
+    Space(x * y) {
+        Scale(axis: x, domain: [0, 4])
+        Scale(axis: y, domain: [0, 2])
+        pie(size: total, padding: 0, clip: "circle", legend: false)
+        Text(label: county, dy: 98, size: 14, anchor: "middle")
+    }
+}
+```
+
+![A receives 54 percent of votes and only 45.86 percent of sector area](examples/election_diameter.svg)
+
+The first encoding assigns the same area to each vote. The second weights
+the counties by the square of their totals. A's share of the area falls from
+54% to (30 × 28 + 70 × 26) / (30² + 70²), or 45.86%.
+
+```sh
+algraf explain examples/election_area.ag
+algraf verify examples/election_area.ag --require matching-totals --require unsaturated-scale
+algraf verify examples/election_area.ag --require category-area --json
+algraf counterexample examples/election_diameter.ag --require additive-area
+```
+
+The category claim is conditional. Keep the calibration fixed across
+regroupings, use consistent units and keep all sectors visible. Read the
+premises before using `--accept-conditions`. See the [reasoning specification](docs/V1_2_0_SPEC.md)
+for the distinction between proofs, input checks and counterexamples.
 
 ### Noon temperatures in three cities
 
@@ -872,6 +1003,8 @@ From a checkout, build the native binary:
 cargo build -p algraf-cli
 target/debug/algraf render examples/scatter.ag --output /tmp/scatter.svg
 target/debug/algraf check examples/scatter.ag
+target/debug/algraf explain examples/election_area.ag
+target/debug/algraf counterexample examples/independent_measurements.ag examples/connected_measurements.ag
 ```
 
 Install the packaged binary with Homebrew:

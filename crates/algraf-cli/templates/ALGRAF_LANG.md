@@ -1029,6 +1029,43 @@ cat data.csv | algraf render chart.ag --data - --output chart.svg
 pdl run prep.pdl --stdout-format arrow-stream | algraf render chart.ag --data - --data-format arrow-stream --output chart.svg
 ```
 
+### Reasoning about graphical correctness
+
+The native CLI in 1.2.0 can test analytical requirements outside chart syntax.
+
+```bash
+algraf explain chart.ag --json
+algraf compare original.ag revised.ag --relation points
+algraf verify chart.ag --space 1 --require dimensions=2 --require complete-pairs
+algraf counterexample original.ag revised.ag
+algraf counterexample chart.ag --require category-area
+algraf optimize chart.ag --json
+```
+
+- `explain` shows source positions, traversal, statistical scope, valid Point
+  positions and supported glyph laws. Use `--chart N` to select a chart in a
+  document. Space and chart numbers start at one.
+- `compare` defaults to `semantic` under common inputs. Use `points` for
+  positional multisets or `multiplicity` for their counts on a single ordinary
+  Cartesian Point layer. Use `svg` for byte equality on the supplied inputs.
+- `verify` combines all `--require` assertions. With no requirements it audits
+  applicable Point, pair and pie properties. Options include `dimensions=N`,
+  `multiplicity=N`, `grouped-by=FIELD`, `faceted-by=FIELD`, `point-count=N`,
+  `complete-observations`, `complete-pairs`, `independent-observations`,
+  `matching-totals`, `unsaturated-scale`, `local-normalization`, `additive-area`
+  and `category-area`. Set `--unit-factor 1000` only when a unit of child mass
+  represents 1,000 host units.
+- `counterexample` returns a witness for a failed requirement or comparison.
+  A generated logical row uses typed nulls. Preserve the schema when replaying it.
+- `optimize` prints a certified simplification of one chart to stdout. With
+  `--json` it reports source and edits. Keep the original for review.
+
+All five accept `--json`. Distinguish `proven` laws from `checked` facts on
+supplied data. Read every `conditional` premise before passing
+`--accept-conditions` to verify. `refuted` has a witness. `unknown` withholds
+a conclusion. Unmet verification and comparison requests exit 1. A counterexample
+exits 0 only when a witness exists. An SVG match alone cannot prove equivalence.
+
 ## Common Agent Pitfalls
 
 - Do not write JSON chart specs. Algraf uses block syntax, not Vega-Lite JSON.

@@ -10,6 +10,7 @@ use algraf_data::DataType;
 /// The root of the analyzed chart (spec §13.2).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ChartIr {
+    pub source_spaces: Vec<crate::position::SourceSpaceIr>,
     pub observations: Vec<crate::position::ObservationIr>,
     pub data_source: DataSourceIr,
     /// Chart-scoped named CSV tables declared with `Table name = "..."`

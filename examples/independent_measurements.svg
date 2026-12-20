@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="540" height="270" viewBox="0 0 540 270" role="img">
+<rect class="algraf-background" x="0" y="0" width="540" height="270" fill="#ffffff" />
+<rect class="algraf-plot-area" x="10" y="10" width="520" height="250" fill="#ffffff" />
+<g class="algraf-layer algraf-geom-point">
+  <circle cx="45.862" cy="99.08" r="5" fill="#176e61" opacity="1" />
+  <circle cx="45.862" cy="170.92" r="5" fill="#176e61" opacity="1" />
+  <circle cx="270" cy="242.759" r="5" fill="#176e61" opacity="1" />
+  <circle cx="270" cy="146.973" r="5" fill="#176e61" opacity="1" />
+  <circle cx="494.138" cy="27.241" r="5" fill="#176e61" opacity="1" />
+  <circle cx="494.138" cy="194.866" r="5" fill="#176e61" opacity="1" />
+</g>
+</svg>

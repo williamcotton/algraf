@@ -264,6 +264,11 @@ export function HomePage({ navigate, routeHref }: RoutedPageProps): React.ReactE
           <div className="cli-chip-row">
             <span className="cli-chip"><code>algraf render</code><small>SVG/PNG/JSON</small></span>
             <span className="cli-chip"><code>algraf check</code><small>parse + analyze</small></span>
+            <span className="cli-chip"><code>algraf explain</code><small>observations and scales</small></span>
+            <span className="cli-chip"><code>algraf compare</code><small>equivalence</small></span>
+            <span className="cli-chip"><code>algraf verify</code><small>check a property</small></span>
+            <span className="cli-chip"><code>algraf counterexample</code><small>find a witness</small></span>
+            <span className="cli-chip"><code>algraf optimize</code><small>certified rewrites</small></span>
             <span className="cli-chip"><code>algraf format</code><small>canonical format</small></span>
             <span className="cli-chip"><code>algraf schema</code><small>resolved schema</small></span>
             <span className="cli-chip"><code>algraf ast</code><small>parse tree</small></span>

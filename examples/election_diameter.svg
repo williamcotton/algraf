@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="650" height="320" viewBox="0 0 650 320" role="img" aria-label="One election, two counties">
+<title>One election, two counties</title>
+<desc>Candidate A in teal, B in orange · Lake has 30 voters and Hill has 70</desc>
+<rect class="algraf-background" x="0" y="0" width="650" height="320" fill="#ffffff" />
+<text class="algraf-title" x="10" y="24" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#222222">One election, two counties</text>
+<text class="algraf-subtitle" x="10" y="50" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Candidate A in teal, B in orange · Lake has 30 voters and Hill has 70</text>
+<rect class="algraf-plot-area" x="10" y="52" width="630" height="258" fill="#ffffff" />
+<defs>
+<clipPath id="algraf-clip-0"><rect x="0" y="0" width="650" height="320" /></clipPath>
+</defs>
+<g clip-path="url(#algraf-clip-0)">
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-1"><circle cx="167.5" cy="181" r="27" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-1)">
+      <g class="algraf-layer algraf-geom-bar">
+        <path d="M 167.5 154 A 27 27 0 1 1 156.518 156.334 L 167.5 181 Z" fill="#126a67" opacity="1" />
+        <path d="M 156.518 156.334 A 27 27 0 0 1 167.5 154 L 167.5 181 Z" fill="#e99842" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-glyph">
+    <defs>
+    <clipPath id="algraf-clip-2"><circle cx="482.5" cy="181" r="63" /></clipPath>
+    </defs>
+    <g clip-path="url(#algraf-clip-2)">
+      <g class="algraf-layer algraf-geom-bar">
+        <path d="M 482.5 118 A 63 63 0 0 1 528.036 224.537 L 482.5 181 Z" fill="#126a67" opacity="1" />
+        <path d="M 528.036 224.537 A 63 63 0 1 1 482.5 118 L 482.5 181 Z" fill="#e99842" opacity="1" />
+      </g>
+    </g>
+  </g>
+  <g class="algraf-layer algraf-geom-text">
+    <text x="167.5" y="279" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#222222" opacity="1">Lake</text>
+    <text x="482.5" y="279" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#222222" opacity="1">Hill</text>
+  </g>
+</g>
+</svg>

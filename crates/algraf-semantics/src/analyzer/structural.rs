@@ -180,6 +180,7 @@ impl Analyzer<'_> {
             ));
             return result;
         };
+        let source = data.clone();
         let mut projection = ObservationIr {
             checks: Vec::new(),
             span,
@@ -197,7 +198,7 @@ impl Analyzer<'_> {
             [key] => Some(key.clone()),
             _ => {
                 let key = generated(table, "family", DataType::String, span);
-                projection.family = Some((key.clone(), family));
+                projection.family = Some((key.clone(), family.clone()));
                 Some(key)
             }
         };
@@ -374,6 +375,23 @@ impl Analyzer<'_> {
                 _ => {}
             }
         }
+        self.source_spaces.push(crate::position::SourceSpaceIr {
+            span,
+            expression: node_span(expr.syntax()),
+            position: pos,
+            data: source,
+            traversal: result.traversal.clone(),
+            family,
+            calls: space
+                .items()
+                .into_iter()
+                .filter_map(|item| match item {
+                    algraf_syntax::ast::SpaceItem::Geometry(call) => call.name(),
+                    _ => None,
+                })
+                .collect(),
+            nested: self.row_context_tables.len() > 1,
+        });
         result
     }
 }

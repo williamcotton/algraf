@@ -1,0 +1,19 @@
+Chart(data: "election_counties.csv", width: 650, height: 320,
+      title: "One election, two counties", subtitle: "Candidate A in teal, B in orange · Lake has 30 voters and Hill has 70") {
+    Theme(name: "void")
+    Table ballots = "election_votes.csv"
+    Glyph pie(data: ballots, key: county, scales: "shared") {
+        Space(votes, coords: "polar", theta: "y") {
+            Scale(fill: candidate, range: ["A" => "#126a67", "B" => "#e99842"], label: "Candidate")
+            Bar(layout: "fill", fill: candidate)
+        }
+    }
+    Scale(area: total, domain: [0, 100], range: [0, 90])
+    Scale(size: total, domain: [0, 100], range: [0, 180])
+    Space(x * y) {
+        Scale(axis: x, domain: [0, 4])
+        Scale(axis: y, domain: [0, 2])
+        pie(size: total, padding: 0, clip: "circle", legend: false)
+        Text(label: county, dy: 98, size: 14, anchor: "middle")
+    }
+}

@@ -668,7 +668,7 @@ algraf --version`}</code></pre>
             <p>
               For a development build, run <Code>cargo install --locked --path crates/algraf-cli</Code>{" "}
               from the repository root. With both installs present, the first executable on your
-              PATH wins. Check for version 1.1.0 or later before trying the examples.
+              PATH wins. The reasoning commands require version 1.2.0 or later.
             </p>
           </>
         ),
@@ -688,6 +688,42 @@ algraf render examples/astronauts.ag --output ages.svg`}</code></pre>
               and its generated <Code>series</Code> field. Use <Code>ast</Code> to inspect the parse tree
               or <Code>format</Code> to print canonical source. For a PNG, change the output suffix to{" "}
               <Code>.png</Code>.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: "reasoning",
+        title: "Which properties survive rendering?",
+        body: (
+          <>
+            <p>
+              Try <a href={publicAssetUrl("docs/algebra/#when-identical-charts-disagree")}>the paired measurements experiment</a>.
+              The two charts have identical SVG on the complete table. Delete one measurement
+              and the independent points keep its partner. The connection drops both.
+            </p>
+            <pre className="doc-codeblock"><code>{`algraf compare examples/independent_measurements.ag examples/connected_measurements.ag --relation svg
+algraf counterexample examples/independent_measurements.ag examples/connected_measurements.ag --relation points --json`}</code></pre>
+            <p>
+              The first command checks one rendering. The second finds a single typed row
+              with different point counts. Omit <Code>--relation</Code> to compare ordered
+              program semantics. Use <Code>multiplicity</Code> to compare point counts alone.
+            </p>
+            <p>
+              In <a href={publicAssetUrl("docs/algebra/#does-a-vote-keep-its-area")}>the two-county election</a>,
+              a candidate wins 54% of votes and occupies 54% of the area. Change the sizing
+              argument to <Code>size</Code> and that share drops to 45.86%.
+            </p>
+            <pre className="doc-codeblock"><code>{`algraf explain examples/election_area.ag
+algraf verify examples/election_area.ag --require category-area
+algraf counterexample examples/election_diameter.ag --require additive-area
+algraf optimize examples/astronauts.ag --json`}</code></pre>
+            <p>
+              Verification exits 1 for a conditional result. Check the units, common calibration
+              and sector visibility before accepting the premises with <Code>--accept-conditions</Code>.
+              An unknown result leaves the question open. The optimizer prints certified source
+              edits for review and leaves your file untouched. See the{" "}
+              <a href="https://github.com/williamcotton/algraf/blob/main/docs/V1_2_0_SPEC.md">reasoning specification</a>.
             </p>
           </>
         ),

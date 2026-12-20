@@ -253,6 +253,20 @@ impl GeometryKind {
     }
 }
 
+/// Source-level meaning before expansion and statistical lowering. A glyph
+/// declaration can be analyzed more than once under different host contexts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceSpaceIr {
+    pub span: Span,
+    pub expression: Span,
+    pub position: PositionIr,
+    pub data: crate::SpaceDataRef,
+    pub traversal: crate::ir::TraversalIr,
+    pub family: Vec<ColumnRef>,
+    pub calls: Vec<String>,
+    pub nested: bool,
+}
+
 /// A projection retains the original row, each occurrence's label and a
 /// scalar recipe per generated column. All names are allocated in the
 /// source schema, so a generated value can never replace an authored one.

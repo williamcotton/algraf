@@ -1,0 +1,16 @@
+[package]
+name = "algraf-reason"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+algraf-core = { workspace = true }
+algraf-data = { workspace = true }
+algraf-semantics = { workspace = true }
+algraf-syntax = { workspace = true }
+algraf-render = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

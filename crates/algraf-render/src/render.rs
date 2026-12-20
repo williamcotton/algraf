@@ -25,6 +25,7 @@ mod document;
 mod draw_list;
 mod glyph_paint;
 mod glyph_plan;
+pub use glyph_plan::{glyph_measurements, GlyphMeasurements};
 mod legend;
 mod metadata;
 mod observations;

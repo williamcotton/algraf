@@ -179,6 +179,7 @@ impl Analyzer<'_> {
         }
 
         Some(ChartIr {
+            source_spaces: std::mem::take(&mut self.source_spaces),
             observations: std::mem::take(&mut self.observations),
             data_source,
             tables,

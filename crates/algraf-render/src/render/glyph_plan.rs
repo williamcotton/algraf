@@ -574,6 +574,73 @@ fn train_glyph_size(
     })
 }
 
+/// Pre-occlusion disk radii and child membership for a single, unfaceted
+/// host population. Uses the exact matching, training and padding of planning.
+pub struct GlyphMeasurements {
+    pub domain: Option<(f64, f64)>,
+    pub inferred_maximum: bool,
+    pub radii: Vec<f64>,
+    pub children: Vec<Vec<usize>>,
+}
+
+/// Returns None for ancestor references or an excessive number of matches.
+pub fn glyph_measurements(
+    glyph: &GlyphCallIr,
+    scales: &[ScaleIr],
+    hosts: &dyn Table,
+    children: &dyn Table,
+) -> Option<GlyphMeasurements> {
+    if glyph
+        .key
+        .iter()
+        .any(|k| matches!(k.host, GlyphHostRefIr::Outer(_)))
+    {
+        return None;
+    }
+    let rows = render_rows(hosts, None);
+    let index = GlyphMatchIndex::build(glyph, children);
+    let mapping = train_glyph_size(glyph, scales, hosts, &rows);
+    let domain = match mapping.as_ref().map(|m| &m.diameter) {
+        Some(NumberSpec::Scaled { domain, .. }) => Some(*domain),
+        _ => None,
+    };
+    let inferred_maximum = size_scale(glyph, &glyph.body_scales, scales)
+        .and_then(|s| s.domain)
+        .and_then(|d| d[1])
+        .is_none();
+    let mut result = GlyphMeasurements {
+        domain,
+        inferred_maximum,
+        radii: Vec::new(),
+        children: Vec::new(),
+    };
+    let mut remaining = 1_000_000usize;
+    for row in rows {
+        let matched = index.matched_rows(glyph, children, hosts, row, &[]);
+        remaining = remaining.checked_sub(matched.len())?;
+        result.children.push(matched);
+        let (width, height) = glyph_size(glyph, hosts, row, mapping.as_ref());
+        let radius = if width <= 0. || height <= 0. {
+            0.
+        } else if matches!(glyph.size, GlyphSizeIr::Area { .. }) {
+            width / 2. - glyph.padding
+        } else {
+            let plot = glyph_plot(
+                Rect {
+                    x: 0.,
+                    y: 0.,
+                    width,
+                    height,
+                },
+                glyph.padding,
+            );
+            plot.width.min(plot.height) / 2.
+        };
+        result.radii.push(radius);
+    }
+    Some(result)
+}
+
 pub(super) fn glyph_anchor(
     glyph: &GlyphCallIr,
     scaled: &ScaledSpace,

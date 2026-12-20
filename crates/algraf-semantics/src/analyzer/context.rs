@@ -137,6 +137,7 @@ pub(super) enum StyleFragmentLookup {
 }
 
 pub(super) struct Analyzer<'a> {
+    pub(super) source_spaces: Vec<crate::position::SourceSpaceIr>,
     pub(super) observations: Vec<crate::position::ObservationIr>,
     pub(super) primary: &'a [ColumnDef],
     pub(super) allow_unknown_primary_columns: bool,
@@ -177,6 +178,7 @@ impl<'a> Analyzer<'a> {
         allow_unknown_primary_columns: bool,
     ) -> Self {
         Analyzer {
+            source_spaces: Vec::new(),
             observations: Vec::new(),
             primary,
             allow_unknown_primary_columns,

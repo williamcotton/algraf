@@ -113,7 +113,7 @@ belong to it much earlier.
 
 ### 1.3 Workspace map
 
-Use the eleven members of [Cargo.toml](../Cargo.toml). Names in the middle
+Use the twelve members of [Cargo.toml](../Cargo.toml). Names in the middle
 column omit `algraf-` and list direct internal production dependencies.
 No additional crates or dependency cycles are required.
 
@@ -127,7 +127,8 @@ No additional crates or dependency cycles are required.
 | [algraf-render](../crates/algraf-render/src) | core, semantics, data, driver | Evaluate scoped plans, train encodings and recursively lay out graphics. Retain sinks. |
 | [algraf-editor-services](../crates/algraf-editor-services/src) | core, syntax, semantics, driver, data | Expose checked kinds, partitions and migration information even during partial edits. |
 | [algraf-lsp](../crates/algraf-lsp/src) | core, syntax, semantics, driver, data, editor-services, render | Transport and cache shared analyses. Use the same planner for previews. |
-| [algraf-cli](../crates/algraf-cli/src) | core, syntax, semantics, driver, data, render, lsp | Preserve check, debug, render and initialization workflows. |
+| [algraf-reason](../crates/algraf-reason/src) | core, data, syntax, semantics, render | Inspect typed source spaces and renderer measurements. Construct findings, witnesses and rewrite certificates under the [1.2 contract](V1_2_0_SPEC.md). |
+| [algraf-cli](../crates/algraf-cli/src) | core, syntax, semantics, driver, data, render, reason, lsp | Preserve check, debug, render and initialization workflows. |
 | [algraf-wasm](../crates/algraf-wasm/src) | core, syntax, data, semantics, driver, render, editor-services | Carry the same model over in-memory files and portable APIs. |
 | [algraf-bench](../crates/algraf-bench/src) | core, data | Supply deterministic input workloads. Measure render planning in render or CLI harnesses. |
 

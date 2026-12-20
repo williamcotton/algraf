@@ -10,12 +10,13 @@ members = [
     "crates/algraf-editor-services",
     "crates/algraf-lsp",
     "crates/algraf-cli",
+    "crates/algraf-reason",
     "crates/algraf-bench",
     "crates/algraf-wasm",
 ]
 
 [workspace.package]
-version = "1.1.0"
+version = "1.2.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/williamcotton/algraf"
@@ -23,6 +24,7 @@ rust-version = "1.80"
 
 [workspace.dependencies]
 # Internal crates
+algraf-reason = { path = "crates/algraf-reason" }
 algraf-core = { path = "crates/algraf-core" }
 algraf-syntax = { path = "crates/algraf-syntax" }
 # Feature-bearing crates have defaults disabled here so consumers (notably the

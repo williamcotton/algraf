@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.1.0 (structural algebra by default)
+Status: 1.2.0 (reasoning about graphics)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -30,7 +30,8 @@ The specification is intentionally detailed.
 
 It is written to support implementation without relying on the original chat conversation.
 
-[Algraf 1.1.0](V1_1_0_SPEC.md) uses one language across all front ends.
+[Algraf 1.2.0](V1_2_0_SPEC.md) adds five native commands for reasoning
+about graphics. It retains the [1.1.0 language](V1_1_0_SPEC.md) across all front ends.
 Start a chart directly with `Chart`. A source header (§30.1) can declare
 features or confirm the language version. The release number and language
 version are independent. Earlier releases are available at their Git tags.
@@ -38,7 +39,7 @@ version are independent. Earlier releases are available at their Git tags.
 [§39](#39-structural-algebra-in-10) defines the structural algebra and
 includes a [migration table](#398-migration). See the [mathematical
 reference](ALGRAF_ALGEBRA.md), [architecture and ADTs](V1_ARCHITECTURE_CHANGES.md)
-and [release plan](V1_1_0_PLAN.md).
+and [release plan](V1_2_0_PLAN.md).
 
 The keyword `MUST` means required behavior.
 
@@ -9444,6 +9445,11 @@ Recommended commands:
 
 `algraf init`
 
+The five analysis commands `explain`, `compare`, `verify`, `counterexample`
+and `optimize` MUST follow the [reasoning specification](V1_2_0_SPEC.md).
+Their evidence statuses and exit codes extend §22.10. They share existing
+source checks. They MUST NOT change the semantics of any drawing operation.
+
 ### 22.3 Render Command
 
 Usage:
@@ -9776,7 +9782,7 @@ The human diagnostic renderer SHOULD use the same diagnostic data model as JSON 
 
 ### 23.1 Workspace Layout
 
-The workspace contains eleven crates. The [1.0 architecture map](V1_ARCHITECTURE_CHANGES.md#13-workspace-map)
+The workspace contains twelve crates. The [1.0 architecture map](V1_ARCHITECTURE_CHANGES.md#13-workspace-map)
 shows their dependencies and the mapping from design roles to code.
 
 ```text
@@ -9791,6 +9797,7 @@ algraf/
     algraf-editor-services/
     algraf-lsp/
     algraf-render/
+    algraf-reason/
     algraf-semantics/
     algraf-syntax/
     algraf-wasm/
@@ -9803,6 +9810,12 @@ algraf/
 It is outside the language and browser dependency paths.
 
 ### 23.2 Module Boundaries
+
+`algraf-reason` consumes the checked position retained on `ChartIr`,
+read-only tables and renderer calibration. It owns property evaluation,
+equivalence relations, witnesses and optimization certificates. The CLI
+owns input, rendering for SVG comparison, display and exit status. Neither
+analysis nor rendering depends on the reasoning crate.
 
 `syntax`:
 
@@ -10401,7 +10414,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11642,7 +11655,7 @@ Render command SHOULD offer user-visible errors for files that are too large if 
 
 ### 30.1 Language Version
 
-The workspace release is 1.1.0. Every accepted file MUST use the 1.0
+The workspace release is 1.2.0. Every accepted file MUST use the 1.0
 structural algebra, including when the header is absent. The only accepted
 `version` strings are `"1.0"` and `"1.0.0"`. A syntactically valid unsupported
 version, including any 0.x pin, emits E0023. An empty header, malformed
@@ -11824,6 +11837,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.9 | [V1_0_9_PLAN.md](V1_0_9_PLAN.md) | Glyph area and keyed placement | Implemented |
 | 1.0.10 | [V1_0_10_PLAN.md](V1_0_10_PLAN.md) | Compatibility and release verification | Implemented |
 | 1.1.0 | [V1_1_0_PLAN.md](V1_1_0_PLAN.md) | Structural algebra throughout and interactive mathematical reference | Implemented |
+| 1.2.0 | [V1_2_0_PLAN.md](V1_2_0_PLAN.md) | Reasoning about graphical correctness | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

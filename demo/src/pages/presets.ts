@@ -1,3 +1,10 @@
+import electionArea from "../../../examples/election_area.ag?raw";
+import electionDiameter from "../../../examples/election_diameter.ag?raw";
+import electionCountiesUrl from "../../../examples/election_counties.csv?url";
+import electionVotesUrl from "../../../examples/election_votes.csv?url";
+import independentMeasurements from "../../../examples/independent_measurements.ag?raw";
+import connectedMeasurements from "../../../examples/connected_measurements.ag?raw";
+import measurementsUrl from "../../../examples/paired_measurements.csv?url";
 import astronauts from "../../../examples/astronauts.ag?raw";
 import taggedTemperatures from "../../../examples/tagged_temperatures.ag?raw";
 import temperatureIntervals from "../../../examples/temperature_intervals.ag?raw";
@@ -61,6 +68,23 @@ export const DATASETS: Record<string, DemoDataset> = {
     rows: 1461,
     columns: 6,
     url: publicAssetUrl("data/seattle-weather.csv"),
+  },
+  election: {
+    file: "election_counties.csv",
+    label: "County totals",
+    rows: 2,
+    columns: 4,
+    url: electionCountiesUrl,
+    auxiliaryFiles: [
+      { file: "election_votes.csv", label: "Votes", rows: 4, columns: 3, url: electionVotesUrl },
+    ],
+  },
+  measurements: {
+    file: "paired_measurements.csv",
+    label: "Before and after",
+    rows: 3,
+    columns: 3,
+    url: measurementsUrl,
   },
   astronauts: {
     file: "astronauts.csv",
@@ -234,6 +258,34 @@ export const CHART_PRESETS: ChartPreset[] = [
     dataset: "astronauts",
     summary: "Tagged ages, overlaid bins",
     source: astronauts,
+  },
+  {
+    id: "election-area",
+    title: "Area per vote",
+    dataset: "election",
+    summary: "A wins 54% of the votes and area",
+    source: electionArea,
+  },
+  {
+    id: "election-diameter",
+    title: "Diameter per vote",
+    dataset: "election",
+    summary: "Same votes, 45.86% of area for A",
+    source: electionDiameter,
+  },
+  {
+    id: "independent-measurements",
+    title: "Independent readings",
+    dataset: "measurements",
+    summary: "Keep an unmatched measurement",
+    source: independentMeasurements,
+  },
+  {
+    id: "connected-measurements",
+    title: "Complete pairs",
+    dataset: "measurements",
+    summary: "Require both endpoints",
+    source: connectedMeasurements,
   },
   {
     id: "tagged-temperatures",

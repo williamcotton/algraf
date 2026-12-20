@@ -23,6 +23,7 @@ mod cmd_format;
 mod cmd_init;
 mod cmd_ir;
 mod cmd_lsp;
+mod cmd_reason;
 mod cmd_render;
 mod cmd_schema;
 mod cmd_source;
@@ -61,6 +62,16 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Explain positions, partitions, statistics and glyph area laws.
+    Explain(cmd_reason::Common),
+    /// Compare program semantics, positions, counts or rendered SVG.
+    Compare(cmd_reason::Comparison),
+    /// Check declared graphical requirements and their premises.
+    Verify(cmd_reason::Verify),
+    /// Produce a distinguishing row or a failed property's witness.
+    Counterexample(cmd_reason::Counterexample),
+    /// Write a certified source simplification to stdout.
+    Optimize(cmd_reason::Common),
     /// Render a chart to SVG, PNG, or a draw-list JSON.
     Render(RenderArgs),
     /// Parse and analyze without rendering.
@@ -97,6 +108,11 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<(), CliError> {
     match cli.command {
+        Command::Explain(a) => cmd_reason::explain_cmd(a),
+        Command::Compare(a) => cmd_reason::compare_cmd(a, false),
+        Command::Verify(a) => cmd_reason::verify_cmd(a),
+        Command::Counterexample(a) => cmd_reason::counter_cmd(a),
+        Command::Optimize(a) => cmd_reason::optimize_cmd(a),
         Command::Render(args) => render_cmd(args),
         Command::Check(args) => check_cmd(args),
         Command::Format(args) => format_cmd(args),
