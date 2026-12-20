@@ -28,6 +28,11 @@ use crate::symbols::document_symbols;
     rename_all_fields = "camelCase"
 )]
 pub enum EditorFeatureRequest {
+    Describe {
+        topic: Option<String>,
+        search: Option<String>,
+        limit: Option<usize>,
+    },
     Diagnostics,
     Hover {
         position: Position,
@@ -80,6 +85,19 @@ pub struct EditorFeatureResponse {
 }
 
 impl EditorFeatureResponse {
+    /// Discovery has no document. Keep unrelated parse diagnostics out of the response.
+    pub fn describe(topic: Option<&str>, search: Option<&str>, limit: Option<usize>) -> Self {
+        let report = crate::describe::describe(topic, search, limit);
+        match serde_json::to_value(report) {
+            Ok(result) => Self {
+                diagnostics: vec![],
+                result,
+                error: None,
+            },
+            Err(error) => Self::error(error.to_string()),
+        }
+    }
+
     pub fn ok<T: Serialize>(state: &DocumentState, uri: &Url, result: &T) -> EditorFeatureResponse {
         let result = serde_json::to_value(result).unwrap_or_else(|err| {
             serde_json::json!({
@@ -116,6 +134,11 @@ pub fn handle_feature_request(
     request: EditorFeatureRequest,
 ) -> EditorFeatureResponse {
     match request {
+        EditorFeatureRequest::Describe {
+            topic,
+            search,
+            limit,
+        } => EditorFeatureResponse::describe(topic.as_deref(), search.as_deref(), limit),
         EditorFeatureRequest::Diagnostics => EditorFeatureResponse::ok(state, uri, &()),
         EditorFeatureRequest::Hover { position } => {
             let offset = position_to_offset(&state.text, position);

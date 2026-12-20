@@ -19,6 +19,7 @@
 
 mod cmd_ast;
 mod cmd_check;
+mod cmd_describe;
 mod cmd_format;
 mod cmd_init;
 mod cmd_ir;
@@ -62,6 +63,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Explore the language, search by intent, or export a runnable example.
+    Describe(cmd_describe::Args),
     /// Explain positions, partitions, statistics and glyph area laws.
     Explain(cmd_reason::Common),
     /// Compare program semantics, positions, counts or rendered SVG.
@@ -108,6 +111,7 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<(), CliError> {
     match cli.command {
+        Command::Describe(a) => cmd_describe::run(a),
         Command::Explain(a) => cmd_reason::explain_cmd(a),
         Command::Compare(a) => cmd_reason::compare_cmd(a, false),
         Command::Verify(a) => cmd_reason::verify_cmd(a),

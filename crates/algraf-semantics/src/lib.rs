@@ -6,6 +6,7 @@
 //! schema, producing [`ir::ChartIr`] and diagnostics.
 
 pub mod analyzer;
+pub mod discovery;
 pub mod ir;
 pub mod planning;
 pub mod position;

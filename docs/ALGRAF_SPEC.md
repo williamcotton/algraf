@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.2.0 (reasoning about graphics)
+Status: 1.3.0 (offline language discovery)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -30,7 +30,8 @@ The specification is intentionally detailed.
 
 It is written to support implementation without relying on the original chat conversation.
 
-[Algraf 1.2.0](V1_2_0_SPEC.md) adds five native commands for reasoning
+[Algraf 1.3.0](V1_3_0_PLAN.md) adds [offline language discovery](#2212-describe-command)
+and a small project skill. [Algraf 1.2.0](V1_2_0_SPEC.md) adds five native commands for reasoning
 about graphics. It retains the [1.1.0 language](V1_1_0_SPEC.md) across all front ends.
 Start a chart directly with `Chart`. A source header (§30.1) can declare
 features or confirm the language version. The release number and language
@@ -39,7 +40,7 @@ version are independent. Earlier releases are available at their Git tags.
 [§39](#39-structural-algebra-in-10) defines the structural algebra and
 includes a [migration table](#398-migration). See the [mathematical
 reference](ALGRAF_ALGEBRA.md), [architecture and ADTs](V1_ARCHITECTURE_CHANGES.md)
-and [release plan](V1_2_0_PLAN.md).
+and [release plan](V1_3_0_PLAN.md).
 
 The keyword `MUST` means required behavior.
 
@@ -9445,6 +9446,8 @@ Recommended commands:
 
 `algraf init`
 
+`algraf describe`
+
 The five analysis commands `explain`, `compare`, `verify`, `counterexample`
 and `optimize` MUST follow the [reasoning specification](V1_2_0_SPEC.md).
 Their evidence statuses and exit codes extend §22.10. They share existing
@@ -9687,7 +9690,7 @@ Requires schema resolution.
 `algraf init --codex`, `algraf init --claude`, and `algraf init --agy` create
 project root guidance for LLM coding agents.
 
-The command MUST write an `ALGRAF_LANG.md` full language+tooling reference in
+These three agent targets MUST write an `ALGRAF_LANG.md` full language+tooling reference in
 the target directory. That file MUST be composed, in deterministic order, from
 the maintained language template
 `crates/algraf-cli/templates/ALGRAF_LANGUAGE.md` followed by the maintained
@@ -9703,7 +9706,13 @@ a short section that points agents at `ALGRAF_LANG.md`.
 
 The command MAY accept a positional target directory. If no directory is
 provided, it uses the current directory. At least one of `--codex`, `--claude`,
-or `--agy` is required.
+`--agy` or `--skill` is required.
+
+`algraf init --skill [DIR]` MUST install `.agents/skills/algraf/SKILL.md`
+under the target directory. Alone it writes only that compact bootstrap.
+Adding an agent target also requests the existing full-reference workflow.
+Repeated identical installs are no-ops. A differing skill MUST be preserved
+and reported as a usage error.
 
 ### 22.10 Exit Codes
 
@@ -9778,6 +9787,35 @@ JSON diagnostic output MUST use a stable object shape:
 
 The human diagnostic renderer SHOULD use the same diagnostic data model as JSON output and LSP diagnostics.
 
+### 22.12 Describe Command
+
+`algraf describe [TOPIC] [--json]` MUST list the top-level subjects or
+return a focused page with child topics, applicable syntax, semantics,
+examples and related links. Dotted identifiers are case-insensitive. Topic names and search queries
+MUST be nonempty after trimming and at most 512 UTF-8 bytes long.
+Operator symbols, unambiguous call names and diagnostic codes can be
+looked up directly. Unknown topics give suggestions when available.
+
+`algraf describe --search TEXT [--limit N] [--json]` MUST rank topics by
+exact name, phrases, task vocabulary and relevant text. Break ties
+deterministically. Return at most ten hits by default and accept limits
+from 1 through 50. Search and topic lookup are mutually exclusive.
+No match returns exit 1, invalid requests return exit 2. No command
+requires network access, repository files, chart input or logging.
+
+JSON responses carry `version`, `kind`, `items`, optional `topic` details
+and an optional `error`. Search and index items are summaries. A runnable
+example includes its `source`, `filename` and `files` map of text inputs.
+Only an explicit `--write DIR` on an example may export a bundle.
+DIR must be new. The CLI MUST NOT overwrite existing files.
+
+The shared editor service request `{ "kind": "describe" }` accepts optional
+`topic`, `search` and `limit` and returns the same read-only result through
+`result`. The native CLI owns all writes. Browser clients pass the request to
+`editorService("", {}, request)`. Use the semantic registries for
+operators, marks, properties, declarations and verification names, §26 for
+diagnostic headings and checked-in examples for runnable bundles.
+
 ## 23. Rust Crate Architecture
 
 ### 23.1 Workspace Layout
@@ -9810,6 +9848,13 @@ algraf/
 It is outside the language and browser dependency paths.
 
 ### 23.2 Module Boundaries
+
+`algraf-editor-services::describe` owns the read-only catalog and bounded
+search. The CLI and browser editor service call the same query function.
+The semantic registry shares operator descriptions with hover and completion
+and stat names with the analyzer. Geometry properties and verification
+requirements come from their compiler registries. The editor services
+build extracts §26 titles and embeds selected gallery sources with fixtures.
 
 `algraf-reason` consumes the checked position retained on `ChartIr`,
 read-only tables and renderer calibration. It owns property evaluation,
@@ -10414,7 +10459,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11655,7 +11700,7 @@ Render command SHOULD offer user-visible errors for files that are too large if 
 
 ### 30.1 Language Version
 
-The workspace release is 1.2.0. Every accepted file MUST use the 1.0
+The workspace release is 1.3.0. Every accepted file MUST use the 1.0
 structural algebra, including when the header is absent. The only accepted
 `version` strings are `"1.0"` and `"1.0.0"`. A syntactically valid unsupported
 version, including any 0.x pin, emits E0023. An empty header, malformed
@@ -11838,6 +11883,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.0.10 | [V1_0_10_PLAN.md](V1_0_10_PLAN.md) | Compatibility and release verification | Implemented |
 | 1.1.0 | [V1_1_0_PLAN.md](V1_1_0_PLAN.md) | Structural algebra throughout and interactive mathematical reference | Implemented |
 | 1.2.0 | [V1_2_0_PLAN.md](V1_2_0_PLAN.md) | Reasoning about graphical correctness | Implemented |
+| 1.3.0 | [V1_3_0_PLAN.md](V1_3_0_PLAN.md) | Offline language discovery | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

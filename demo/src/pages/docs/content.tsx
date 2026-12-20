@@ -1,4 +1,5 @@
 import React from "react";
+
 import { publicAssetUrl } from "../../publicAssets";
 
 import {
@@ -13,6 +14,9 @@ import {
   SALES_CSV,
   SCORES_CSV,
 } from "./datasets";
+
+// Keep the Monaco-backed explorer out of the metadata-only SSR checks.
+const Discovery = React.lazy(() => import("./Discovery"));
 
 export interface DocExample {
   id: string;
@@ -689,6 +693,30 @@ algraf render examples/astronauts.ag --output ages.svg`}</code></pre>
               or <Code>format</Code> to print canonical source. For a PNG, change the output suffix to{" "}
               <Code>.png</Code>.
             </p>
+          </>
+        ),
+      },
+      {
+        id: "discovery",
+        title: "Discover the language",
+        body: (
+          <>
+            <p>
+              Search by what you want to draw, then open a topic or edit an example.
+              This page uses the same offline catalog as <Code>algraf describe</Code> in 1.3.0.
+            </p>
+            <React.Suspense fallback={<p>Loading topics…</p>}>
+              <Discovery />
+            </React.Suspense>
+            <p>
+              From your project directory, install a small skill for coding agents with{" "}
+              <Code>algraf init --skill</Code>. It writes <Code>.agents/skills/algraf/SKILL.md</Code>.
+              Use <Code>--codex</Code>, <Code>--claude</Code> or <Code>--agy</Code> for the full reference.
+            </p>
+            <pre className="doc-codeblock"><code>{`algraf describe --search "pie charts on a map"
+algraf describe examples.election --write election-demo
+algraf check election-demo/election_map.ag
+algraf render election-demo/election_map.ag --output election.svg`}</code></pre>
           </>
         ),
       },

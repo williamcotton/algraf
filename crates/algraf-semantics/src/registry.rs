@@ -840,7 +840,7 @@ pub fn declaration_doc(name: &str) -> Option<CallDoc> {
             kind: "Declaration",
             description: "Chart-scoped, chart-valued mark template invoked like a geometry.",
             args: GLYPH_DOC_ARGS,
-            example: "Glyph pie(data: mix, key: store) {\n    Space(share, coords: polar, theta: y) { Bar(fill: category, layout: \"fill\") }\n}",
+            example: "Glyph pie(data: mix, key: store) {\n    Space(share, coords: \"polar\", theta: \"y\") { Bar(fill: category, layout: \"fill\") }\n}",
         }),
         "Theme" => Some(CallDoc {
             name: "Theme",

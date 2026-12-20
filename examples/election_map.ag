@@ -1,0 +1,21 @@
+Chart(data: "election_counties.csv", width: 680, height: 400,
+      title: "One vote, one share of area",
+      subtitle: "Two fictional counties · Candidate A in teal, B in orange") {
+    Theme(name: "void")
+    Table regions = GeoJson("election_regions.geojson")
+    Table ballots = "election_votes.csv"
+    Glyph pie(data: ballots, key: county, scales: "shared") {
+        Space(votes, coords: "polar", theta: "y") {
+            Scale(fill: candidate, range: ["A" => "#126a67", "B" => "#e99842"])
+            Bar(layout: "fill", fill: candidate)
+        }
+    }
+    Scale(area: total, domain: [0, 100], range: [0, 90])
+    Space(geom, projection: "mercator", data: regions) {
+        Geo(fill: "#edf2ef", stroke: "#869f97", strokeWidth: 1.5)
+    }
+    Space(x * y, projection: "mercator") {
+        pie(area: total, padding: 0, clip: "circle", legend: false)
+        Text(label: county, dy: 98, size: 14, anchor: "middle")
+    }
+}

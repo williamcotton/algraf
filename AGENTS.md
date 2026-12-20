@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Guidance for working in the Algraf repository.
 
@@ -33,6 +33,22 @@ Native performance features are CLI/native concerns unless a plan explicitly
 says otherwise. Do not enable Arrow stream, Parquet, Polars, SQLite, native
 filesystem, or similar data-engine support in `algraf-wasm`; browser callers
 should receive stable unsupported-format diagnostics for native-only formats.
+
+## Keep discovery and docs current
+
+Every new or changed feature must be discoverable through `algraf describe`
+in the same change. Update the shared registry first, then the relevant
+topics in `crates/algraf-editor-services/src/describe/`. Include ordinary
+chart names, synonyms for the analytical intent, related topics and a
+runnable example where appropriate. Keep diagnostic headings in spec §26
+and repair guidance aligned. Keep the skill small and point it to the CLI.
+
+Update the spec, release plan, split agent references, README, examples,
+editor help and website where applicable. Run `cargo test -p algraf-cli
+--test describe` and the workspace checks below. Test both direct lookup
+and a natural-language search. Check links and compile every bundled example
+with its embedded data. When changing the catalog or browser adapter, also
+run the demo build to test the WASM consumer.
 
 ## Spec and versioned plans
 
@@ -150,7 +166,7 @@ from the Rust/CLI release.
 
 ## Workspace layout
 
-Cargo workspace with ten crates under `crates/` (see spec §23):
+Cargo workspace with twelve crates under `crates/` (see spec §23):
 
 | Crate              | Responsibility                                              |
 | ------------------ | ----------------------------------------------------------- |
@@ -160,7 +176,9 @@ Cargo workspace with ten crates under `crates/` (see spec §23):
 | `algraf-semantics` | Name resolution, validation, IR, geometry registry          |
 | `algraf-driver`    | Shared source resolution, data/schema loading, analysis prep|
 | `algraf-render`    | Scale training, layout, stats, geometries, SVG emission     |
-| `algraf-editor-services` | Shared editor features: completion, hover, tokens, actions |
+| `algraf-editor-services` | Shared discovery, completion, hover, tokens and actions |
+| `algraf-reason` | Verification, equivalence, witnesses and optimization |
+| `algraf-bench` | Deterministic performance workloads |
 | `algraf-lsp`       | tower-lsp backend, document cache, LSP transport             |
 | `algraf-cli`       | The `algraf` binary: arg parsing, command dispatch, I/O     |
 | `algraf-wasm`      | Browser/WASM runtime: in-memory `DriverIo`, reuses driver→render|
@@ -181,7 +199,7 @@ cargo run -p algraf-cli -- render examples/scatter.ag --output /tmp/out.svg
 cargo run -p algraf-cli -- check examples/scatter.ag      # parse + analyze, no render
 ```
 
-Other subcommands: `format`, `schema`, `ast`, `ir`, and `lsp` (see spec §22).
+Use `algraf describe` for discovery and `algraf --help` for the complete command list (spec §22).
 `./examples/generate.sh` builds the CLI and re-renders every example.
 
 ## Required checks before finishing any change

@@ -515,6 +515,14 @@ pub fn editor_service_response(
     uri: lsp_types::Url,
     request: EditorFeatureRequest,
 ) -> EditorFeatureResponse {
+    if let EditorFeatureRequest::Describe {
+        topic,
+        search,
+        limit,
+    } = request
+    {
+        return EditorFeatureResponse::describe(topic.as_deref(), search.as_deref(), limit);
+    }
     let io = MemoryIo::new(
         files
             .iter()

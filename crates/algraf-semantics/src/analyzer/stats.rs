@@ -170,42 +170,18 @@ impl Analyzer<'_> {
         let stat = derive.stat()?;
         let stat_name = stat.name().unwrap_or_default();
         let stat_span = node_span(stat.syntax());
-        let kind = match stat_name.as_str() {
-            "Bin" => StatKind::Bin,
-            "Smooth" => StatKind::Smooth,
-            "StepVertices" => StatKind::StepVertices,
-            "JitterPoints" => StatKind::JitterPoints,
-            "VectorEndpoints" => StatKind::VectorEndpoints,
-            "CurveSample" => StatKind::CurveSample,
-            "IntervalSegments" => StatKind::IntervalSegments,
-            "IntervalRects" => StatKind::IntervalRects,
-            "IntervalMiddles" => StatKind::IntervalMiddles,
-            "Bin2D" => StatKind::Bin2D,
-            "HexBin" => StatKind::HexBin,
-            "Summary2D" => StatKind::Summary2D,
-            "SummaryHex" => StatKind::SummaryHex,
-            "ContourLines" => StatKind::ContourLines,
-            "ContourBands" => StatKind::ContourBands,
-            "Density2D" => StatKind::Density2D,
-            "Density2DContours" => StatKind::Density2DContours,
-            "Density2DBands" => StatKind::Density2DBands,
-            "Distinct" => StatKind::Distinct,
-            "Ecdf" => StatKind::Ecdf,
-            "Qq" => StatKind::Qq,
-            "Summary" => StatKind::Summary,
-            "SummaryBin" => StatKind::SummaryBin,
-            "Cut" => StatKind::Cut,
-            "Centroid" => StatKind::Centroid,
-            "Simplify" => StatKind::Simplify,
-            "SpatialJoin" => StatKind::SpatialJoin,
-            _ => {
-                self.diag(Diagnostic::error(
-                    codes::E1403,
-                    format!("unknown stat `{stat_name}`; supported stats are `Bin`, `Smooth`, `StepVertices`, `JitterPoints`, `VectorEndpoints`, `CurveSample`, `IntervalSegments`, `IntervalRects`, `IntervalMiddles`, `Bin2D`, `HexBin`, `Summary2D`, `SummaryHex`, `ContourLines`, `ContourBands`, `Density2D`, `Density2DContours`, `Density2DBands`, `Distinct`, `Ecdf`, `Qq`, `Summary`, `SummaryBin`, `Cut`, `Centroid`, `Simplify`, and `SpatialJoin`"),
-                    stat_span,
-                ));
-                return None;
-            }
+        let Some(kind) = crate::discovery::derive_stat(&stat_name) else {
+            let supported = crate::discovery::DERIVE_STATS
+                .iter()
+                .map(|s| format!("`{}`", s.display_name()))
+                .collect::<Vec<_>>()
+                .join(", ");
+            self.diag(Diagnostic::error(
+                codes::E1403,
+                format!("unknown stat `{stat_name}`; supported stats are {supported}"),
+                stat_span,
+            ));
+            return None;
         };
 
         let inputs = stat.inputs();

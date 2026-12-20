@@ -1,6 +1,21 @@
 # algraf-wasm
 
-Browser runtime loader and structural TypeScript ABI types for Algraf `0.87.x`.
+Browser runtime loader and structural TypeScript ABI types for Algraf.
+
+### Offline discovery
+
+With a **1.3.0 or newer WASM binary**, request the same read-only catalog
+as `algraf describe`. The workspace loader types include `describe`. Published
+npm loader versions have independent release numbers and may predate it.
+
+```ts
+const hits = runtime.editorService("", {}, { kind: "describe", search: "pie charts on a map", limit: 5 });
+const page = runtime.editorService("", {}, { kind: "describe", topic: "examples.election" });
+```
+
+Read `hits.result.items` for summaries. The example in `page.result.topic.example`
+supplies source and files suitable for `runtime.render`. The browser makes no
+filesystem writes.
 
 Published packages expose `dist/index.mjs`, `dist/index.cjs`, and
 `dist/index.d.ts`, and package tarballs include `dist/algraf.wasm`. During

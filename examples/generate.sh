@@ -37,6 +37,7 @@ charts=(
     city_ranges
     city_area_map
     election_area
+    election_map
     election_diameter
     independent_measurements
     connected_measurements

@@ -300,17 +300,9 @@ impl std::str::FromStr for Requirement {
             Some(("point-count", n)) => Ok(Self::Count(n.parse().map_err(|_| invalid())?)),
             Some(("grouped-by", n)) if !n.is_empty() => Ok(Self::Group(n.into())),
             Some(("faceted-by", n)) if !n.is_empty() => Ok(Self::Panel(n.into())),
-            None if matches!(
-                s,
-                "independent-observations"
-                    | "complete-observations"
-                    | "complete-pairs"
-                    | "additive-area"
-                    | "category-area"
-                    | "matching-totals"
-                    | "local-normalization"
-                    | "unsaturated-scale"
-            ) =>
+            None if algraf_semantics::discovery::REQUIREMENTS
+                .iter()
+                .any(|(name, arg, _)| *name == s && arg.is_empty()) =>
             {
                 Ok(Self::Named(s.into()))
             }

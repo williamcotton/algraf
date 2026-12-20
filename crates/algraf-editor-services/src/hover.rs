@@ -45,29 +45,15 @@ pub fn hover_at(state: &DocumentState, offset: usize) -> Option<Hover> {
 
     use algraf_syntax::TokenKind;
     let contents = match &token.kind {
-        TokenKind::Star => Some(operator_hover(
-            "Cross operator",
-            "`*` builds a Cartesian product between algebraic frames.",
-        )),
-        TokenKind::Slash => Some(operator_hover(
-            "Nest operator", "The right key indexes panels or outer bands for the left operand."
-        )),
-        TokenKind::Plus => Some(operator_hover(
-            "Blend operator", "Emit tagged alternatives, including repeated occurrences. Map the generated series column to distinguish them."
-        )),
-        TokenKind::DotDot => Some(operator_hover(
-            "Closed interval", "In 1.0, both bounds train the axis. Reversed bounds are omitted."
-        )),
-        TokenKind::Arrow => Some(operator_hover(
-            "Directed connection", "In 1.0, connect compatible positions in order. Point marks both endpoints."
-        )),
-        TokenKind::Ident(word) if word == "by"
-            && is_partition_operator(&state.text, token.span.start) =>
+        TokenKind::Star => operator_hover("*"),
+        TokenKind::Slash => operator_hover("/"),
+        TokenKind::Plus => operator_hover("+"),
+        TokenKind::DotDot => operator_hover(".."),
+        TokenKind::Arrow => operator_hover("->"),
+        TokenKind::Ident(word)
+            if word == "by" && is_partition_operator(&state.text, token.span.start) =>
         {
-            Some(operator_hover(
-                "Partition operator",
-                "Keep series separate on shared axes. Repeat by to refine the grouping tuple.",
-            ))
+            operator_hover("by")
         }
         TokenKind::Ident(name) => hover_for_ident(state, &tokens, idx, name),
         TokenKind::QuotedIdent(raw) => {
@@ -215,37 +201,7 @@ fn caller_input_hover(name: &str) -> String {
 }
 
 fn is_stat_name(name: &str) -> bool {
-    matches!(
-        name,
-        "Bin"
-            | "Smooth"
-            | "Bin2D"
-            | "HexBin"
-            | "ContourLines"
-            | "ContourBands"
-            | "Density2D"
-            | "Density2DContours"
-            | "Density2DBands"
-            | "Distinct"
-            | "Ecdf"
-            | "Qq"
-            | "Summary"
-            | "SummaryBin"
-            | "Cut"
-            | "Summary2D"
-            | "SummaryHex"
-            | "StepVertices"
-            | "JitterPoints"
-            | "VectorEndpoints"
-            | "CurveSample"
-            | "IntervalSegments"
-            | "IntervalRects"
-            | "IntervalMiddles"
-            | "Centroid"
-            | "Simplify"
-            | "SpatialJoin"
-            | "Count"
-    )
+    algraf_semantics::discovery::derive_stat(name).is_some()
 }
 
 enum CallNameContext {
@@ -1127,8 +1083,14 @@ fn next_significant_is_lparen(tokens: &[algraf_syntax::TokenWithSpan], idx: usiz
         .is_some_and(|token| matches!(token.kind, TokenKind::LParen))
 }
 
-fn operator_hover(title: &str, body: &str) -> String {
-    format!("**{title}**\n\n{body}")
+fn operator_hover(symbol: &str) -> Option<String> {
+    let op = algraf_semantics::discovery::OPERATORS
+        .iter()
+        .find(|op| op.op.symbol() == symbol)?;
+    Some(format!(
+        "**{}** `{}`\n\n{}\n\n{}\n\n`algraf describe {}`",
+        op.title, symbol, op.description, op.missing, op.topic
+    ))
 }
 
 fn let_binding_hover(binding: &crate::navigation::LetBindingInfo) -> String {

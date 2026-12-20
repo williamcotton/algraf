@@ -11,6 +11,7 @@ name = "algraf"
 path = "src/main.rs"
 
 [dependencies]
+algraf-editor-services = { workspace = true }
 algraf-reason = { workspace = true }
 algraf-core = { workspace = true }
 algraf-syntax = { workspace = true }

@@ -19,6 +19,23 @@ function render(name, source, files) {
   return result;
 }
 
+function describe(request) {
+  const { result, diagnostics, error } = runtime.editorService("", {}, { kind: "describe", ...request });
+  assert.equal(error, null);
+  assert.deepEqual(diagnostics, []);
+  assert.equal(result.error, undefined);
+  return result;
+}
+const matches = describe({ search: "pie charts on a map" });
+assert.equal(matches.items[0].id, "examples.election");
+const examples = describe({ topic: "examples" }).items;
+assert.ok(examples.length > 0);
+for (const { id } of examples) {
+  const { source, files } = describe({ topic: id }).topic.example;
+  render(id, source, files);
+}
+console.log(`Rendered ${examples.length} discovery bundles from local WASM.`);
+
 let count = 0;
 for (const chapter of readAlgebraGuide()) {
   for (const example of chapter.examples) {

@@ -4,6 +4,29 @@ This directory contains the complete visual example gallery for Algraf. Each sec
 
 For a shorter feature tour, see the root [`README.md`](../README.md).
 
+## Discover Algraf offline
+
+With the [1.3.0 CLI](../docs/ALGRAF_SPEC.md#2212-describe-command), start with
+a question or look up a known operator. The installed compiler includes the
+examples and their input files. No checkout is needed.
+
+```sh
+algraf describe
+algraf describe --search "pie charts on a map"
+algraf describe algebra.choice
+algraf describe E1101
+algraf describe examples.election --write election-demo
+algraf check election-demo/election_map.ag
+algraf explain election-demo/election_map.ag
+algraf render election-demo/election_map.ag --output election.svg
+```
+
+Choose a new directory for `--write`. For structured results add `--json`.
+To bootstrap a coding agent, run `algraf init --skill` in your project.
+It writes a small `.agents/skills/algraf/SKILL.md` that points to the
+executable. The existing `--codex`, `--claude` and `--agy` targets install the
+full reference. Try the [interactive topic browser](https://williamcotton.github.io/algraf/docs/tooling/#discovery).
+
 ## Exploring v1
 
 The [1.2.0 CLI](../docs/V1_2_0_SPEC.md) can explain a chart, compare two
@@ -1132,6 +1155,42 @@ algraf compare examples/independent_measurements.ag examples/connected_measureme
 algraf counterexample examples/independent_measurements.ag examples/connected_measurements.ag --relation points
 algraf optimize examples/astronauts.ag --json
 ```
+
+## Proportional pie charts on a map
+
+The `examples.election` discovery bundle combines two fictional
+[county boundaries](election_regions.geojson), [host locations and totals](election_counties.csv)
+and [vote counts](election_votes.csv). The layers share a projection.
+The key selects the votes for each pie. The area scale gives every voter
+the same amount of disk area.
+
+[`election_map.ag`](election_map.ag)
+
+```algraf
+Chart(data: "election_counties.csv", width: 680, height: 400,
+      title: "One vote, one share of area",
+      subtitle: "Two fictional counties · Candidate A in teal, B in orange") {
+    Theme(name: "void")
+    Table regions = GeoJson("election_regions.geojson")
+    Table ballots = "election_votes.csv"
+    Glyph pie(data: ballots, key: county, scales: "shared") {
+        Space(votes, coords: "polar", theta: "y") {
+            Scale(fill: candidate, range: ["A" => "#126a67", "B" => "#e99842"])
+            Bar(layout: "fill", fill: candidate)
+        }
+    }
+    Scale(area: total, domain: [0, 100], range: [0, 90])
+    Space(geom, projection: "mercator", data: regions) {
+        Geo(fill: "#edf2ef", stroke: "#869f97", strokeWidth: 1.5)
+    }
+    Space(x * y, projection: "mercator") {
+        pie(area: total, padding: 0, clip: "circle", legend: false)
+        Text(label: county, dy: 98, size: 14, anchor: "middle")
+    }
+}
+```
+
+![Two fictional counties with proportional pie charts](election_map.svg)
 
 ## How much area represents a vote?
 

@@ -32,6 +32,15 @@ pub(crate) struct Common {
     #[arg(long, default_value_t = 1.)]
     unit_factor: f64,
 }
+fn requirement_help() -> String {
+    let names = algraf_semantics::discovery::REQUIREMENTS
+        .iter()
+        .map(|(name, arg, _)| format!("{name}{arg}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("Require a property. Repeat for conjunction. See `algraf describe verification`.\nValues: {names}.")
+}
+
 #[derive(Args)]
 pub(crate) struct Assertions {
     /// Require a property. Repeat for conjunction.
@@ -39,7 +48,7 @@ pub(crate) struct Assertions {
         long = "require",
         alias = "property",
         value_name = "PROPERTY",
-        long_help = "Require a property. Repeat for conjunction.\nValues: dimensions=N, multiplicity=N, grouped-by=FIELD, faceted-by=FIELD, point-count=N, complete-observations, complete-pairs, independent-observations, matching-totals, unsaturated-scale, local-normalization, additive-area, category-area."
+        long_help = requirement_help()
     )]
     require: Vec<Requirement>,
     /// Limit verification to an authored space number from explain.

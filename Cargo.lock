@@ -24,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "algraf-bench"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "algraf-core",
  "algraf-data",
@@ -38,11 +38,12 @@ dependencies = [
 
 [[package]]
 name = "algraf-cli"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "algraf-core",
  "algraf-data",
  "algraf-driver",
+ "algraf-editor-services",
  "algraf-lsp",
  "algraf-reason",
  "algraf-render",
@@ -61,14 +62,14 @@ dependencies = [
 
 [[package]]
 name = "algraf-core"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "algraf-data"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "arrow-array",
  "arrow-ipc",
@@ -89,7 +90,7 @@ dependencies = [
 
 [[package]]
 name = "algraf-driver"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "algraf-core",
  "algraf-data",
@@ -101,7 +102,7 @@ dependencies = [
 
 [[package]]
 name = "algraf-editor-services"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "algraf-core",
  "algraf-data",
@@ -115,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "algraf-lsp"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "algraf-core",
  "algraf-data",
@@ -135,7 +136,7 @@ dependencies = [
 
 [[package]]
 name = "algraf-reason"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "algraf-core",
  "algraf-data",
@@ -148,7 +149,7 @@ dependencies = [
 
 [[package]]
 name = "algraf-render"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "algraf-core",
  "algraf-data",
@@ -170,7 +171,7 @@ dependencies = [
 
 [[package]]
 name = "algraf-semantics"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "algraf-core",
  "algraf-data",
@@ -179,7 +180,7 @@ dependencies = [
 
 [[package]]
 name = "algraf-syntax"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "algraf-core",
  "logos",
@@ -189,7 +190,7 @@ dependencies = [
 
 [[package]]
 name = "algraf-wasm"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "algraf-core",
  "algraf-data",

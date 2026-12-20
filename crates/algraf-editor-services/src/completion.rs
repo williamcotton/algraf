@@ -804,14 +804,10 @@ fn all_property_items() -> Vec<CompletionItem> {
 }
 
 fn operator_items() -> Vec<CompletionItem> {
-    vec![
-        operator("*", "Pair positions in the same row"),
-        operator("/", "Index the left space by the right key"),
-        operator("+", "Emit tagged alternatives"),
-        operator("..", "Supply a closed interval"),
-        operator("->", "Connect a start position to an end position"),
-        operator("by", "Keep series separate on shared axes"),
-    ]
+    algraf_semantics::discovery::OPERATORS
+        .iter()
+        .map(|doc| operator(doc.op.symbol(), doc.description))
+        .collect()
 }
 
 fn dedupe_by_label(items: Vec<CompletionItem>) -> Vec<CompletionItem> {

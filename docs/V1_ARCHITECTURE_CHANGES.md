@@ -125,10 +125,10 @@ No additional crates or dependency cycles are required.
 | [algraf-semantics](../crates/algraf-semantics/src) | core, syntax, data | Own resolution, spatial typing, capabilities, evaluation context and ordered lowering. |
 | [algraf-driver](../crates/algraf-driver/src) | core, syntax, data, semantics | Carry feature gates and schema identity through preparation and diagnostics. |
 | [algraf-render](../crates/algraf-render/src) | core, semantics, data, driver | Evaluate scoped plans, train encodings and recursively lay out graphics. Retain sinks. |
-| [algraf-editor-services](../crates/algraf-editor-services/src) | core, syntax, semantics, driver, data | Expose checked kinds, partitions and migration information even during partial edits. |
+| [algraf-editor-services](../crates/algraf-editor-services/src) | core, syntax, semantics, driver, data | Expose checked kinds and partitions during partial edits. Build the offline discovery catalog for native and browser clients. |
 | [algraf-lsp](../crates/algraf-lsp/src) | core, syntax, semantics, driver, data, editor-services, render | Transport and cache shared analyses. Use the same planner for previews. |
 | [algraf-reason](../crates/algraf-reason/src) | core, data, syntax, semantics, render | Inspect typed source spaces and renderer measurements. Construct findings, witnesses and rewrite certificates under the [1.2 contract](V1_2_0_SPEC.md). |
-| [algraf-cli](../crates/algraf-cli/src) | core, syntax, semantics, driver, data, render, reason, lsp | Preserve check, debug, render and initialization workflows. |
+| [algraf-cli](../crates/algraf-cli/src) | core, syntax, semantics, driver, data, render, reason, lsp, editor-services | Present discovery results, export bundled examples and install the project skill alongside existing workflows. |
 | [algraf-wasm](../crates/algraf-wasm/src) | core, syntax, data, semantics, driver, render, editor-services | Carry the same model over in-memory files and portable APIs. |
 | [algraf-bench](../crates/algraf-bench/src) | core, data | Supply deterministic input workloads. Measure render planning in render or CLI harnesses. |
 

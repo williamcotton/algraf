@@ -22,10 +22,13 @@ pub(crate) struct InitArgs {
     pub(crate) claude: bool,
     #[arg(long)]
     pub(crate) agy: bool,
+    /// Install a small project skill in .agents/skills/algraf/SKILL.md.
+    #[arg(long)]
+    pub(crate) skill: bool,
 }
 
 pub(crate) fn init_cmd(args: InitArgs) -> Result<(), CliError> {
-    let actions = init_agent_files(&args.dir, args.codex, args.claude, args.agy)?;
+    let actions = init_agent_files(&args.dir, args.codex, args.claude, args.agy, args.skill)?;
     for action in actions {
         println!("{action}");
     }
@@ -37,10 +40,11 @@ fn init_agent_files(
     codex: bool,
     claude: bool,
     agy: bool,
+    skill: bool,
 ) -> Result<Vec<String>, CliError> {
-    if !codex && !claude && !agy {
+    if !codex && !claude && !agy && !skill {
         return Err(CliError::Usage(
-            "choose at least one agent target: --codex, --claude, or --agy".to_string(),
+            "choose at least one agent target: --codex, --claude, --agy, or --skill".to_string(),
         ));
     }
     if dir.exists() && !dir.is_dir() {
@@ -53,11 +57,21 @@ fn init_agent_files(
         .map_err(|error| CliError::Io(format!("could not create `{}`: {error}", dir.display())))?;
 
     let mut actions = Vec::new();
-    let language_reference = composed_language_reference();
-    actions.push(ensure_exact_file(
-        &dir.join(LANGUAGE_FILE),
-        &language_reference,
-    )?);
+    if skill {
+        let folder = dir.join(".agents/skills/algraf");
+        fs::create_dir_all(&folder)
+            .map_err(|e| CliError::Io(format!("could not create `{}`: {e}", folder.display())))?;
+        actions.push(ensure_exact_file(
+            &folder.join("SKILL.md"),
+            include_str!("../templates/algraf/SKILL.md"),
+        )?);
+    }
+    if codex || claude || agy {
+        actions.push(ensure_exact_file(
+            &dir.join(LANGUAGE_FILE),
+            &composed_language_reference(),
+        )?);
+    }
 
     if codex || agy {
         actions.push(ensure_agent_reference(
@@ -89,9 +103,11 @@ fn ensure_exact_file(path: &Path, content: &str) -> Result<String, CliError> {
             )))
         }
     } else {
-        fs::write(path, content).map_err(|error| {
-            CliError::Io(format!("could not write `{}`: {error}", path.display()))
-        })?;
+        fs::File::create_new(path)
+            .and_then(|mut file| std::io::Write::write_all(&mut file, content.as_bytes()))
+            .map_err(|error| {
+                CliError::Io(format!("could not write `{}`: {error}", path.display()))
+            })?;
         Ok(format!("wrote {}", path.display()))
     }
 }

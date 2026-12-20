@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="400" viewBox="0 0 680 400" role="img" aria-label="One vote, one share of area">
+<title>One vote, one share of area</title>
+<desc>Two fictional counties · Candidate A in teal, B in orange</desc>
+<rect class="algraf-background" x="0" y="0" width="680" height="400" fill="#ffffff" />
+<text class="algraf-title" x="10" y="24" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#222222">One vote, one share of area</text>
+<text class="algraf-subtitle" x="10" y="50" font-family="system-ui, sans-serif" font-size="12" fill="#222222">Two fictional counties · Candidate A in teal, B in orange</text>
+<rect class="algraf-plot-area" x="10" y="52" width="660" height="338" fill="#ffffff" />
+<g class="algraf-layer algraf-geom-geo">
+  <path d="M10 352.15L76 384.929L307 380.012L356.5 237.417L315.25 89.868L216.25 57.071L62.8 66.91L29.8 171.847L10 352.15Z" fill="#edf2ef" fill-rule="evenodd" stroke="#869f97" stroke-width="1.5"/>
+  <path d="M307 380.012L546.25 384.929L653.5 360.345L670 139.058L579.25 65.271L401.05 57.071L315.25 89.868L356.5 237.417L307 380.012Z" fill="#edf2ef" fill-rule="evenodd" stroke="#869f97" stroke-width="1.5"/>
+</g>
+<g class="algraf-glyph">
+  <defs>
+  <clipPath id="algraf-clip-0"><circle cx="175" cy="221.025" r="49.295" /></clipPath>
+  </defs>
+  <g clip-path="url(#algraf-clip-0)">
+    <g class="algraf-layer algraf-geom-bar">
+      <path d="M 175 171.73 A 49.295 49.295 0 1 1 154.95 175.992 L 175 221.025 Z" fill="#126a67" opacity="1" />
+      <path d="M 154.95 175.992 A 49.295 49.295 0 0 1 175 171.73 L 175 221.025 Z" fill="#e99842" opacity="1" />
+    </g>
+  </g>
+</g>
+<g class="algraf-glyph">
+  <defs>
+  <clipPath id="algraf-clip-1"><circle cx="505" cy="221.025" r="75.299" /></clipPath>
+  </defs>
+  <g clip-path="url(#algraf-clip-1)">
+    <g class="algraf-layer algraf-geom-bar">
+      <path d="M 505 145.726 A 75.299 75.299 0 0 1 559.426 273.062 L 505 221.025 Z" fill="#126a67" opacity="1" />
+      <path d="M 559.426 273.062 A 75.299 75.299 0 1 1 505 145.726 L 505 221.025 Z" fill="#e99842" opacity="1" />
+    </g>
+  </g>
+</g>
+<g class="algraf-layer algraf-geom-text">
+  <text x="175" y="319.025" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#222222" opacity="1">Lake</text>
+  <text x="505" y="319.025" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" fill="#222222" opacity="1">Hill</text>
+</g>
+</svg>

@@ -61,6 +61,8 @@ pub struct SourceConstructorMeta {
     pub path_arg: PathArgRule,
     /// Human-facing documentation, shared by LSP completion and hover.
     pub doc: &'static str,
+    /// Example expression with concrete arguments for offline discovery.
+    pub example: &'static str,
     /// The LSP completion snippet body for this constructor.
     pub completion_snippet: &'static str,
 }
@@ -72,6 +74,7 @@ pub const SOURCE_CONSTRUCTORS: &[SourceConstructorMeta] = &[
         name: "GeoJson",
         path_arg: PathArgRule::SingleStringLiteral,
         doc: "Load a GeoJSON FeatureCollection as the data source.",
+        example: r#"GeoJson("regions.geojson")"#,
         completion_snippet: "GeoJson(\"$1\")",
     },
     SourceConstructorMeta {
@@ -79,6 +82,7 @@ pub const SOURCE_CONSTRUCTORS: &[SourceConstructorMeta] = &[
         name: "Shapefile",
         path_arg: PathArgRule::SingleStringLiteral,
         doc: "Load an ESRI shapefile bundle as the data source.",
+        example: r#"Shapefile("regions.shp")"#,
         completion_snippet: "Shapefile(\"$1\")",
     },
     SourceConstructorMeta {
@@ -86,6 +90,7 @@ pub const SOURCE_CONSTRUCTORS: &[SourceConstructorMeta] = &[
         name: "Parquet",
         path_arg: PathArgRule::SingleStringLiteral,
         doc: "Load an Apache Parquet columnar table as the data source.",
+        example: r#"Parquet("sales.parquet")"#,
         completion_snippet: "Parquet(\"$1.parquet\")",
     },
     SourceConstructorMeta {
@@ -93,6 +98,7 @@ pub const SOURCE_CONSTRUCTORS: &[SourceConstructorMeta] = &[
         name: "Sqlite",
         path_arg: PathArgRule::SqlitePathAndQuery,
         doc: "Load a local SQLite database with a read-only, ORDER BY query. Requires the `sql` feature gate.",
+        example: r#"Sqlite("sales.db", "SELECT day, total FROM sales ORDER BY day")"#,
         completion_snippet: "Sqlite(\"$1.db\", \"SELECT $2 FROM $3 ORDER BY $4\")",
     },
     SourceConstructorMeta {
@@ -100,6 +106,7 @@ pub const SOURCE_CONSTRUCTORS: &[SourceConstructorMeta] = &[
         name: "TopoJson",
         path_arg: PathArgRule::TopoJsonPathAndObject,
         doc: "Load a TopoJSON topology as the data source. `object:` names the topology object to decode (defaults to the sole object).",
+        example: r#"TopoJson("regions.topojson", object: "counties")"#,
         completion_snippet: "TopoJson(\"$1.topojson\", object: \"$2\")",
     },
 ];

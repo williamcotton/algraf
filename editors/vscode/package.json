@@ -2,7 +2,7 @@
   "name": "algraf-vscode",
   "displayName": "Algraf",
   "description": "VS Code language support for Algraf charts.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "algraf",
   "license": "MIT OR Apache-2.0",
   "repository": {
