@@ -15,6 +15,7 @@ charts=(
     inset_sparklines
     grouped_bar
     stacked_bar
+    treemap
     horizontal_bar
     horizontal_grouped_bar
     horizontal_stacked_bar

@@ -733,6 +733,7 @@ Density2D(x, y, bandwidth?, grid?)
 Density2DContours(x, y, bandwidth?, grid?, levels?)
 Density2DBands(x, y, bandwidth?, grid?, levels?)
 Distinct(columns...)
+Partition(steps: [Split(x: group), Split(y: name, weight: value)])
 Ecdf(value)
 Qq(value, distribution?, reference?)
 Summary(value, by?, reducer?)
@@ -750,6 +751,23 @@ IntervalMiddles(x, mid, orientation?, width?)
 Centroid(geom)
 Simplify(geom, tolerance?)
 SpatialJoin(point_geom, table:, predicate?)
+```
+
+For a treemap, start with `Partition` and weight both splits by the same
+measure. Each step subdivides the current parent by one distinct scalar
+key in first-seen order. Omit the weight for equal lengths per key.
+Weights sum locally and must be finite and nonnegative with positive
+parent totals. Use unique key names. Only zero allocation stops a branch
+early. Final zero allocations still emit a row. The leaf table contains
+only the keys, `x0`, `x1`, `y0`, `y1`, `midx` and `midy`.
+
+```algraf
+Derive cells = Partition(steps: [
+    Split(x: subsystem, weight: lines),
+    Split(y: component, weight: lines)
+])
+Space((x0 .. x1) * (y0 .. y1), data: cells) { Rect(fill: subsystem) }
+Space(midx * midy, data: cells) { Text(label: component) }
 ```
 
 Important enum values:
@@ -1074,7 +1092,13 @@ algraf optimize chart.ag --json
 
 - `explain` shows source positions, traversal, statistical scope, valid Point
   positions and supported glyph laws. Use `--chart N` to select a chart in a
-  document. Space and chart numbers start at one.
+  document. Space and chart numbers start at one. For `Partition`, look up
+  `partitions.<table>` in JSON for each cell’s one-based input rows, local
+  allocations, denominators and cumulative `areaFraction`. This share can
+  be positive even when the stored bounds coincide. Only a true zero
+  allocation has `collapsed: true`. Use
+  `algraf explain treemap.ag --cell cells:2` to trace one row. Try
+  `algraf describe examples.treemap` for a complete example.
 - `compare` defaults to `semantic` under common inputs. Use `points` for
   positional multisets or `multiplicity` for their counts on a single ordinary
   Cartesian Point layer. Use `svg` for byte equality on the supplied inputs.

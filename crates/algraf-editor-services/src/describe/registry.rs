@@ -153,6 +153,13 @@ pub(super) fn add_topics(pages: &mut Vec<Topic>) {
             page = page.section("Arguments", args.join(", "));
         }
         pages.push(match name {
+            "Partition" => page
+                .aliases(&["Split", "treemap", "statistics.split"])
+                .words("layout algebra hierarchical subdivision proportional area weighted rectangle mosaic treemap marimekko mekko normalized stacked bars slice and dice")
+                .section("Split", registry::stat_doc("Split"))
+                .section("Allocation", "Supply one or more steps. Weights must be finite and nonnegative with a positive total in each parent. Only zero mass stops a path early. Coincident bounds retain positive allocations.")
+                .section("Use the result", "Space((x0 .. x1) * (y0 .. y1), data: cells) { Rect(fill: group) }\nSpace(midx * midy, data: cells) { Text(label: name) }\nRun algraf explain to trace input rows and local fractions. Add --cell cells:2 to select just the second leaf.")
+                .links("examples.treemap statistics.distinct algebra.extent geometries.rect"),
             "Summary"=>page.words("average mean median grouped sum reduction error confidence interval aggregate group by").links("examples.summary"),
             "JitterPoints"=>page.words("overplotting scatter noise spread jitter"),
             "Bin" =>page.words("histogram bucket counts frequency").links("geometries.histogram"),
@@ -190,6 +197,7 @@ fn diagnostics(pages: &mut Vec<Topic>) {
             _=>("render","Rendering and resource limits","Inspect the affected layer, its inputs, trained scale and mark count.","commands.render commands.explain"),
         };
         let (advice,links)=match diagnostic {
+            algraf_core::codes::E1401=>("Check the indicated row and field. For Partition supply present keys and finite nonnegative weights with a positive finite sum in each parent.","statistics.partition commands.explain"),
             algraf_core::codes::E1201=>("Use a registered geometry or a declared glyph. For a pie, use Bar in a polar Space.","geometries coordinates.polar"),
             algraf_core::codes::E1308=>("Check the key column and operand domains. Both sides of a choice or connection must have compatible dimensions.","algebra.choice algebra.connection algebra.grouping"),
             algraf_core::codes::R0007=>("Check for a missing endpoint or reversed bounds. Choose + if each measurement should survive independently.","laws.missing-pairs algebra.extent verification.complete-pairs"),

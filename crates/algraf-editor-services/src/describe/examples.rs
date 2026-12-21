@@ -110,6 +110,14 @@ pub(super) fn add_examples(pages: &mut Vec<Topic>) {
             bundle!("astronauts", "astronauts.csv"),
         ),
         (
+            "treemap",
+            "Treemap from a hierarchy",
+            "Split the compiler by lines of code and recover subsystem headings with Distinct.",
+            "layout hierarchical weighted proportional area rectangle subdivision marimekko slice and dice",
+            "statistics.partition statistics.distinct geometries.rect",
+            bundle!("treemap", "compiler_hierarchy.csv"),
+        ),
+        (
             "summary",
             "Mean and uncertainty",
             "Compute group means and standard errors.",

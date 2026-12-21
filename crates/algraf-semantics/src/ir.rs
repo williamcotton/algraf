@@ -889,6 +889,7 @@ pub enum StatKind {
     Density2DContours,
     Density2DBands,
     Distinct,
+    Partition,
     Ecdf,
     Qq,
     Summary,
@@ -929,6 +930,7 @@ impl StatKind {
             StatKind::Density2DContours => "Density2DContours",
             StatKind::Density2DBands => "Density2DBands",
             StatKind::Distinct => "Distinct",
+            StatKind::Partition => "Partition",
             StatKind::Ecdf => "Ecdf",
             StatKind::Qq => "Qq",
             StatKind::Summary => "Summary",
@@ -951,6 +953,31 @@ impl StatKind {
         }
     }
 }
+
+/// One local subdivision in a fixed-key Partition (§15.3.1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SplitIr {
+    pub axis: SplitAxis,
+    pub key: ColumnRef,
+    pub weight: Option<ColumnRef>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SplitAxis {
+    X,
+    Y,
+}
+
+impl SplitAxis {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::X => "x",
+            Self::Y => "y",
+        }
+    }
+}
+
+pub const PARTITION_BOUNDS: [&str; 6] = ["x0", "x1", "y0", "y1", "midx", "midy"];
 
 /// Typed options for a built-in statistical transform (spec §13.4). Each variant
 /// carries the user-specified values; `None` means "use the renderer default".
@@ -999,6 +1026,9 @@ pub enum StatOptionsIr {
         levels: LevelSpecIr,
     },
     Distinct,
+    Partition {
+        steps: Vec<SplitIr>,
+    },
     Ecdf,
     Qq {
         distribution: QqDistributionIr,

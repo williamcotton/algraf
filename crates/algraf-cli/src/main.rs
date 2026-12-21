@@ -66,7 +66,7 @@ enum Command {
     /// Explore the language, search by intent, or export a runnable example.
     Describe(cmd_describe::Args),
     /// Explain positions, partitions, statistics and glyph area laws.
-    Explain(cmd_reason::Common),
+    Explain(cmd_reason::Explain),
     /// Compare program semantics, positions, counts or rendered SVG.
     Compare(cmd_reason::Comparison),
     /// Check declared graphical requirements and their premises.

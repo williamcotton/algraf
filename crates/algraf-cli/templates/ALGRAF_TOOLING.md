@@ -68,7 +68,13 @@ algraf optimize chart.ag --json
 
 - `explain` shows source positions, traversal, statistical scope, valid Point
   positions and supported glyph laws. Use `--chart N` to select a chart in a
-  document. Space and chart numbers start at one.
+  document. Space and chart numbers start at one. For `Partition`, look up
+  `partitions.<table>` in JSON for each cell’s one-based input rows, local
+  allocations, denominators and cumulative `areaFraction`. This share can
+  be positive even when the stored bounds coincide. Only a true zero
+  allocation has `collapsed: true`. Use
+  `algraf explain treemap.ag --cell cells:2` to trace one row. Try
+  `algraf describe examples.treemap` for a complete example.
 - `compare` defaults to `semantic` under common inputs. Use `points` for
   positional multisets or `multiplicity` for their counts on a single ordinary
   Cartesian Point layer. Use `svg` for byte equality on the supplied inputs.

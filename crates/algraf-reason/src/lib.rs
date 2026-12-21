@@ -261,11 +261,17 @@ pub fn explain(input: &Inputs<'_>) -> Explanation {
             {
                 groups.push(fields[1].clone());
             }
-            json!({
+            let mut stat = json!({
                 "statistic":d.stat.kind.display_name(), "output":d.name,
                 "input":table_name(&d.data), "fields":fields, "scope":scope, "groups":groups,
                 "panel":d.panel.as_ref().map(|p| &p.name)
-            })
+            });
+            if let algraf_semantics::StatOptionsIr::Partition { steps } = &d.stat.options {
+                stat["steps"] = Value::Array(steps.iter().map(|step| json!({
+                    "axis":step.axis.name(), "key":step.key.name, "weight":step.weight.as_ref().map(|w| &w.name)
+                })).collect());
+            }
+            stat
         })
         .collect();
     Explanation { spaces, statistics }

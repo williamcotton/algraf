@@ -5,6 +5,8 @@ import electionVotesUrl from "../../../examples/election_votes.csv?url";
 import independentMeasurements from "../../../examples/independent_measurements.ag?raw";
 import connectedMeasurements from "../../../examples/connected_measurements.ag?raw";
 import measurementsUrl from "../../../examples/paired_measurements.csv?url";
+import treemap from "../../../examples/treemap.ag?raw";
+import hierarchyUrl from "../../../examples/compiler_hierarchy.csv?url";
 import astronauts from "../../../examples/astronauts.ag?raw";
 import taggedTemperatures from "../../../examples/tagged_temperatures.ag?raw";
 import temperatureIntervals from "../../../examples/temperature_intervals.ag?raw";
@@ -85,6 +87,13 @@ export const DATASETS: Record<string, DemoDataset> = {
     rows: 3,
     columns: 3,
     url: measurementsUrl,
+  },
+  hierarchy: {
+    file: "compiler_hierarchy.csv",
+    label: "Compiler components",
+    rows: 4,
+    columns: 3,
+    url: hierarchyUrl,
   },
   astronauts: {
     file: "astronauts.csv",
@@ -251,6 +260,13 @@ export const CHART_PRESETS: ChartPreset[] = [
     }
 }
 `,
+  },
+  {
+    id: "treemap",
+    title: "Treemap",
+    dataset: "hierarchy",
+    summary: "Split area by lines of code",
+    source: treemap,
   },
   {
     id: "astronaut-ages",

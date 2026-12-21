@@ -735,6 +735,46 @@ Migration note: older Algraf source may contain `transpose(category * value)`;
 write `value * category` instead. The language server offers a quick fix for
 simple legacy frames.
 
+## A treemap from lines of code
+
+The [compiler data](compiler_hierarchy.csv) has three columns, `subsystem`,
+`component` and `lines`. The first `Split` gives the front end 60% of the
+width. The second gives Parser two thirds of that column, or 40% of the
+whole chart. Because the second split changes only y, `Distinct` can
+recover one heading per column from the shared horizontal midpoint.
+
+```ag
+Chart(data: "compiler_hierarchy.csv", width: 680, height: 400) {
+    Theme(name: "void")
+    Derive cells = Partition(steps: [
+        Split(x: subsystem, weight: lines),
+        Split(y: component, weight: lines)
+    ])
+    Derive headings from cells = Distinct(subsystem, midx)
+
+    Scale(axis: x, domain: [0, 1], expand: 0)
+    Scale(axis: y, domain: [-0.14, 1], expand: 0, reverse: true)
+
+    Space((x0 .. x1) * (y0 .. y1), data: cells) {
+        Scale(fill: subsystem, range: ["Front end" => "#176e61", "Back end" => "#395785"])
+        Rect(fill: subsystem, stroke: "#ffffff", strokeWidth: 3, legend: false)
+    }
+    Space(midx * midy, data: cells) {
+        Text(label: component, fill: "#ffffff", size: 18, anchor: "middle", dy: 6)
+    }
+    Space(midx * midy, data: headings) {
+        Text(label: subsystem, y: -0.07, size: 16, anchor: "middle", dy: 5)
+    }
+}
+```
+
+![Treemap of four compiler components by lines of code](treemap.svg)
+
+Run `algraf explain examples/treemap.ag --cell cells:2` from the repository
+root to trace Parser back to its input row. Remove `weight: lines` from
+the first split only and Parser occupies a third of the chart. See the
+[layout algebra](../docs/LAYOUT_ALGEBRA.md) for the calculation.
+
 ## Horizontal grouped bars
 
 Nest categorical groups on the physical y axis for horizontal dodged/grouped

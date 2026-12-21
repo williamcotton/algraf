@@ -53,16 +53,16 @@ pub use error::RenderError;
 pub use layout::{FacetPanel, Layout, Rect};
 #[allow(deprecated)]
 pub use render::{
-    glyph_measurements, load_image_assets_with_io, render, render_draw_list,
+    glyph_measurements, load_image_assets_with_io, partition_traces, render, render_draw_list,
     render_draw_list_with_tables, render_draw_list_with_tables_and_assets_and_limits,
     render_draw_list_with_tables_and_limits, render_interactive, render_interactive_with_tables,
     render_interactive_with_tables_and_assets_and_limits,
     render_interactive_with_tables_and_limits, render_raster, render_raster_with_tables,
     render_raster_with_tables_and_assets_and_limits, render_raster_with_tables_and_limits,
     render_with_tables, render_with_tables_and_assets, render_with_tables_and_assets_and_limits,
-    render_with_tables_and_limits, DrawList, DrawListResult, DrawOp, DrawRole, GlyphMeasurements,
-    ImageAsset, ImageAssetLoadResult, ImageAssets, InteractionAxes, InteractionAxis,
-    InteractionChart, InteractionDomain, InteractionGroup, InteractionGroupValue,
+    render_with_tables_and_limits, Allocation, CellTrace, DrawList, DrawListResult, DrawOp,
+    DrawRole, GlyphMeasurements, ImageAsset, ImageAssetLoadResult, ImageAssets, InteractionAxes,
+    InteractionAxis, InteractionChart, InteractionDomain, InteractionGroup, InteractionGroupValue,
     InteractionLegend, InteractionMark, InteractionMetadata, InteractionPlot, RasterImage,
     RasterResult, RenderLimits, RenderOptions, RenderResult, TextAnchor, TooltipRow,
 };

@@ -591,6 +591,20 @@ Clamp to $[0,m-1]$ at the trained limits. Calendar bins use calendar
 boundaries. With exactly one bin per valid observation, summing the counts
 recovers the sample size, including repeated alternatives.
 
+### Subdividing a rectangle
+
+`Partition` can turn those same occurrences into bounds before `Space`
+uses them. Each `Split` groups the rows inside one parent. If a child
+gets a fraction $p$ of the width or height, its area is $p$ times the
+parent area. Along a path the fractions multiply. Changing x to y
+preserves this product. Changing the weights can change it.
+
+In the compiler treemap the Parser box occupies $0.6 \times (2/3) = 0.4$
+of the square. Give the two subsystems equal widths and its share drops
+to $0.5 \times (2/3) = 1/3$. The denominator for the second step stays local
+to the front end. Use `algraf explain examples/treemap.ag --cell cells:2`
+to inspect both decisions.
+
 ### Three placements of the same counts
 
 Fix one bin with edges $l,r$, width $w=r-l$, and $g$ groups in order.

@@ -204,6 +204,8 @@ fn declaration_name(name: &str) -> bool {
             | "Density2DContours"
             | "Density2DBands"
             | "Distinct"
+            | "Partition"
+            | "Split"
             | "Ecdf"
             | "Qq"
             | "Summary"

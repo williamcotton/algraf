@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.3.1 (documentation and discovery)
+Status: 1.4.0 (spatial subdivision)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -37,7 +37,7 @@ versions are independent.
   describe how to update older charts.
 - The [architecture guide](V1_ARCHITECTURE_CHANGES.md) maps the language to
   the Rust workspace. See [release planning](#304-release-planning) for
-  feature history and the [current plan](V1_3_1_PLAN.md).
+  feature history and the [current plan](V1_4_0_PLAN.md).
 
 The keyword `MUST` means required behavior.
 
@@ -1216,7 +1216,7 @@ Chart(data: "timeseries.csv") {
 ```ebnf
 DeriveDecl     ::= "Derive" Ident DeriveSource? "=" StatCall
 DeriveSource   ::= "from" Ident
-StatCall       ::= Ident "(" StatInput? StatArgs? ")"
+StatCall       ::= Ident "(" (StatInput StatArgs? | Arg ("," Arg)* ","?)? ")"
 StatInput      ::= Algebra
 StatArgs       ::= "," Arg ("," Arg)* ","?
 ```
@@ -3743,6 +3743,7 @@ pub enum StatKind {
     Density2DContours,
     Density2DBands,
     Distinct,
+    Partition,
     Ecdf,
     Qq,
     Summary,
@@ -3780,6 +3781,7 @@ pub enum StatOptionsIr {
     Density2DContours { bandwidth: Option<f64>, grid: GridBinsIr, levels: LevelSpecIr },
     Density2DBands { bandwidth: Option<f64>, grid: GridBinsIr, levels: LevelSpecIr },
     Distinct,
+    Partition { steps: Vec<SplitIr> },
     Ecdf,
     Qq { distribution: QqDistributionIr, reference: bool },
     Summary { by: Vec<ColumnRef>, reducer: SummaryReducerIr },
@@ -3806,6 +3808,9 @@ pub enum StatOptionsIr {
     Simplify { tolerance: Option<f64> },
     SpatialJoin { table: String, predicate: SpatialPredicateIr },
 }
+
+pub struct SplitIr { pub axis: SplitAxis, pub key: ColumnRef, pub weight: Option<ColumnRef> }
+pub enum SplitAxis { X, Y }
 
 pub enum BinClosedIr { Left, Right }
 
@@ -5951,7 +5956,7 @@ chart's primary table.
 
 The right-hand side is a stat call.
 
-The first positional expression is the stat input, resolved against the active
+Where present, the first positional expression is the stat input, resolved against the active
 input table.
 
 Named arguments configure the stat.
@@ -5975,6 +5980,40 @@ Algraf MUST NOT expose an `after_stat(...)` expression language.
 A high-level statistical geometry, when supported, MUST document the
 equivalent `Derive` output columns and primitive geometry lowering. LSP hover
 and completion MUST expose the output schema for every validated `Derive`.
+
+### 15.3.1 Partition
+
+`Derive cells = Partition(steps: [Split(x: team), Split(y: part, weight: lines)])`
+MUST read the selected input in row order. The only argument is a nonempty
+ordered list of `Split` calls. Each MUST specify exactly one of `x` or `y`
+with a scalar key column and MAY specify a numeric `weight` column. The IR
+stores each axis and resolved column reference in `StatOptionsIr::Partition`.
+Reject malformed steps, duplicate key names and collisions with generated
+columns (E1404). Column resolution follows the usual input table rules.
+
+Start with the unit square. For each parent in order, group its input rows
+by the next key in first-occurrence order. Allocate consecutive intervals
+along that axis, retaining the other bounds. Each child receives one unit
+by default, or the sum of its members' weights including duplicates. Divide
+by the sum of these allocations **inside this parent**. Adjacent intervals
+MUST share a boundary, with the last positive child ending at the parent end.
+
+Before allocation reject missing or non-finite keys and missing, negative or
+non-finite weights with field and one-based input row. Reject a zero or
+non-finite local denominator with the parent path (E1401). Empty input
+produces a typed empty table. A branch is semantically collapsed only when
+its allocation is zero. Emit a zero allocation at the final step, otherwise
+stop that branch. Numerically coincident endpoints MUST preserve membership
+and MUST NOT suppress later splits or validation. Even a rounded fraction
+of zero cannot establish semantic collapse.
+
+Emit one row per completed path in traversal order. Return the key columns
+in step order with their input types, followed by Float columns `x0`, `x1`,
+`y0`, `y1`, `midx` and `midy`. Midpoints average each pair of bounds.
+`explain` MUST trace each output row to the corresponding one-based rows of
+the immediate input and show its local allocations, denominators and product
+of fractions independently of the rounded bounds. See [layout algebra](LAYOUT_ALGEBRA.md)
+for the distinction between axis invariance and proportionality.
 
 ### 15.4 Identity Stat
 
@@ -9349,6 +9388,16 @@ and `optimize` MUST follow the [reasoning specification](V1_2_0_SPEC.md).
 Their evidence statuses and exit codes extend §22.10. They share existing
 source checks. They MUST NOT change the semantics of any drawing operation.
 
+For §15.3.1, `algraf explain chart.ag --cell cells:2` MUST select the
+second leaf of the named `Partition` output. Unknown outputs, malformed
+selectors and absent one-based row numbers are usage errors. Selection
+filters the evidence only, after validating the partition. The JSON
+`partitions` object maps each requested output to an array of cell traces
+with `row`, `inputRows`, `steps`, `areaFraction`, `collapsed`, bounds and
+midpoints. `collapsed` is true exactly for a zero final allocation.
+Each step records the axis, key, value, weight column (null for equal),
+allocation, denominator, selected interval and cumulative area fraction.
+
 ### 22.3 Render Command
 
 Usage:
@@ -10355,7 +10404,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -10886,7 +10935,7 @@ targeted algebra, space, and scale diagnostics)
 
 `E1309` retired. The same operators are available to every accepted file.
 
-`E1401 statistic failed` (reserved for execution-time stat failures)
+`E1401 statistic failed` (invalid data or undefined allocation at execution time)
 
 `E1402 insufficient data for statistic` (reserved)
 
@@ -11735,6 +11784,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.2.0 | [V1_2_0_PLAN.md](V1_2_0_PLAN.md) | Reasoning about graphical correctness | Implemented |
 | 1.3.0 | [V1_3_0_PLAN.md](V1_3_0_PLAN.md) | Offline language discovery | Implemented |
 | 1.3.1 | [V1_3_1_PLAN.md](V1_3_1_PLAN.md) | Documentation and discovery | Implemented |
+| 1.4.0 | [V1_4_0_PLAN.md](V1_4_0_PLAN.md) | Spatial subdivision | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
@@ -12000,7 +12050,7 @@ GlyphItem      ::= SpaceBlock
 
 DeriveDecl     ::= "Derive" Ident DeriveSource? "=" StatCall
 DeriveSource   ::= "from" Ident
-StatCall       ::= Ident "(" StatInput? StatArgs? ")"
+StatCall       ::= Ident "(" (StatInput StatArgs? | Arg ("," Arg)* ","?)? ")"
 StatInput      ::= Algebra
 StatArgs       ::= "," Arg ("," Arg)* ","?
 

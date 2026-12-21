@@ -1132,3 +1132,260 @@ fn structural_inspection_retains_source_scope_occurrences_and_byte_spans() {
     assert_eq!(bins["scope"]["keys"][0]["name"], "city");
     assert_eq!(bins["scope"]["scales"], "shared");
 }
+
+fn partition_report(dir: &Path, steps: &str) -> serde_json::Value {
+    let source = format!(
+        r#"Chart(data: "data.csv") {{
+        Derive cells = Partition(steps: [{steps}])
+        Space(midx * midy, data: cells) {{ Point() }}
+    }}"#
+    );
+    fs::write(dir.join("cells.ag"), source).unwrap();
+    let out = Command::new(bin())
+        .current_dir(dir)
+        .args(["explain", "cells.ag", "--json"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{steps}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    report["partitions"]["cells"].clone()
+}
+
+#[test]
+fn partition_preserves_positive_membership_after_rounding_and_validates_descendants() {
+    let dir = temp_dir("partition-tiny");
+    let csv =
+        "team,part,unit,weight,last\nA,normal,one,1,1\nB,small,two,1e-18,0\nB,large,three,1,1\n";
+    fs::write(dir.join("data.csv"), csv).unwrap();
+    for x in ["x", "y"] {
+        for y in ["x", "y"] {
+            for z in ["x", "y"] {
+                let steps =
+                    format!("Split({x}: team), Split({y}: part, weight: weight), Split({z}: unit)");
+                let cells = partition_report(&dir, &steps);
+                assert_eq!(cells.as_array().unwrap().len(), 3);
+                let tiny = &cells[1];
+                assert_eq!(tiny["inputRows"], serde_json::json!([2]));
+                assert_eq!(tiny["steps"][2]["value"], "two");
+                assert_eq!(tiny["areaFraction"], 5e-19);
+                assert_eq!(tiny[format!("{y}0")] == tiny[format!("{y}1")], x == y);
+                let chart = dir.join("cells.ag");
+                let bad = fs::read_to_string(&chart)
+                    .unwrap()
+                    .replace(": unit)", ": unit, weight: last)");
+                fs::write(&chart, bad).unwrap();
+                for command in ["render", "explain"] {
+                    let out = Command::new(bin())
+                        .arg(command)
+                        .arg(&chart)
+                        .output()
+                        .unwrap();
+                    let stderr = String::from_utf8_lossy(&out.stderr);
+                    assert!(
+                        !out.status.success()
+                            && stderr.contains("E1401")
+                            && stderr.contains("team=\"B\" / part=\"small\"")
+                            && stderr.contains("last"),
+                        "{steps}: {stderr}"
+                    );
+                }
+            }
+        }
+    }
+    fs::write(
+        dir.join("data.csv"),
+        csv.replace("1e-18", "1e-300")
+            .replace("three,1,", "three,1e300,"),
+    )
+    .unwrap();
+    let cells = partition_report(
+        &dir,
+        "Split(x: team), Split(y: part, weight: weight), Split(x: unit)",
+    );
+    assert_eq!(cells[1]["steps"][1]["allocation"], 1e-300);
+    assert_eq!(cells[1]["areaFraction"], 0.);
+    assert_eq!(cells[1]["collapsed"], false);
+    assert_eq!(cells[1]["steps"][2]["value"], "two");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn partition_local_fractions_are_axis_invariant_for_equal_and_weighted_splits() {
+    let dir = temp_dir("partition-axes");
+    let csv = include_str!("../../../examples/compiler_hierarchy.csv");
+    fs::write(dir.join("data.csv"), csv).unwrap();
+    for first in ["", ", weight: lines"] {
+        for second in ["", ", weight: lines"] {
+            let width = if first.is_empty() { 0.5 } else { 0.6 };
+            let heights = if second.is_empty() {
+                [0.5; 4]
+            } else {
+                [1. / 3., 2. / 3., 5. / 8., 3. / 8.]
+            };
+            for x in ["x", "y"] {
+                for y in ["x", "y"] {
+                    let steps =
+                        format!("Split({x}: subsystem{first}), Split({y}: component{second})");
+                    let cells = partition_report(&dir, &steps);
+                    let mut total = 0.;
+                    for (i, height) in heights.iter().enumerate() {
+                        let cell = &cells[i];
+                        let expected = height * if i < 2 { width } else { 1. - width };
+                        let n = |key: &str| cell[key].as_f64().unwrap();
+                        let area = (n("x1") - n("x0")) * (n("y1") - n("y0"));
+                        assert!((area - expected).abs() < 1e-14, "{steps} {i}");
+                        assert!((n("areaFraction") - expected).abs() < 1e-14);
+                        assert!((n("midx") - (n("x0") + n("x1")) / 2.).abs() < 1e-14);
+                        assert!((n("midy") - (n("y0") + n("y1")) / 2.).abs() < 1e-14);
+                        total += area;
+                    }
+                    assert!((total - 1.).abs() < 1e-14);
+                }
+            }
+        }
+    }
+    let steps = "Split(x: subsystem, weight: lines), Split(y: component, weight: lines)";
+    let original = partition_report(&dir, steps);
+    fs::write(
+        dir.join("data.csv"),
+        csv.replace("Parser,4000", "Parser,1500\nFront end,Parser,2500"),
+    )
+    .unwrap();
+    let refined = partition_report(&dir, steps);
+    assert_eq!(refined[1]["inputRows"], serde_json::json!([2, 3]));
+    assert_eq!(refined[1]["steps"][1]["allocation"], 4000.);
+    assert_eq!(refined[1]["steps"][1]["denominator"], 6000.);
+    for i in 0..4 {
+        for key in ["x0", "x1", "y0", "y1", "midx", "midy", "areaFraction"] {
+            assert_eq!(original[i][key], refined[i][key]);
+        }
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn partition_distinguishes_true_zero_from_missing_or_invalid_data() {
+    let dir = temp_dir("partition-zero");
+    let steps = "Split(x: team, weight: amount), Split(y: part, weight: amount)";
+    fs::write(
+        dir.join("data.csv"),
+        "team,part,amount\nZ,2,1\nB,3,0\nZ,1,0\nA,4,1\n",
+    )
+    .unwrap();
+    let cells = partition_report(&dir, steps);
+    assert_eq!(cells.as_array().unwrap().len(), 3);
+    assert_eq!(cells[0]["steps"][0]["value"], "Z");
+    assert_eq!(cells[1]["steps"][1]["value"], 1);
+    assert_eq!(cells[1]["inputRows"], serde_json::json!([3]));
+    assert_eq!(cells[1]["y0"], cells[1]["y1"]);
+    assert_eq!(cells[1]["collapsed"], true);
+    assert_eq!(cells[2]["steps"][0]["value"], "A");
+    for (row, key) in [
+        ("B,,0", "part"),
+        ("B,3,-1", "amount"),
+        ("B,3,NaN", "amount"),
+        (",3,1", "team"),
+        ("B,3,", "amount"),
+    ] {
+        fs::write(
+            dir.join("data.csv"),
+            format!("team,part,amount\nZ,2,1\n{row}\n"),
+        )
+        .unwrap();
+        let out = Command::new(bin())
+            .current_dir(&dir)
+            .args(["explain", "cells.ag"])
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        assert!(
+            !out.status.success()
+                && stderr.contains("E1401")
+                && stderr.contains(key)
+                && stderr.contains("input row 2"),
+            "{stderr}"
+        );
+    }
+    fs::write(dir.join("data.csv"), "team,part,amount\n").unwrap();
+    assert_eq!(partition_report(&dir, steps), serde_json::json!([]));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn partition_cell_selector_and_distinct_headings_follow_the_materialized_table() {
+    let dir = temp_dir("partition-headings");
+    let csv = include_str!("../../../examples/compiler_hierarchy.csv");
+    let chart = include_str!("../../../examples/treemap.ag");
+    fs::write(dir.join("compiler_hierarchy.csv"), csv).unwrap();
+    fs::write(dir.join("chart.ag"), chart).unwrap();
+    let run = |args: &[&str]| {
+        Command::new(bin())
+            .current_dir(&dir)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let result = run(&["explain", "chart.ag", "--cell", "cells:2"]);
+    let text = String::from_utf8(result.stdout).unwrap();
+    assert!(text.contains("input rows [2]  area 40%") && text.contains("4000 / 6000"));
+    assert!(!text.contains("Lexer") && !text.contains("cells[3]"));
+    for bad in ["cells", "cells:0", "cells:5", "headings:1"] {
+        let result = run(&["explain", "chart.ag", "--cell", bad]);
+        assert_eq!(result.status.code(), Some(2), "{bad}");
+    }
+    for (axis, count) in [("y", 1), ("x", 2)] {
+        fs::write(
+            dir.join("chart.ag"),
+            chart.replace("Split(y:", &format!("Split({axis}:")),
+        )
+        .unwrap();
+        let output = run(&["render", "chart.ag"]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let svg = String::from_utf8(output.stdout).unwrap();
+        assert_eq!(svg.matches(">Front end</text>").count(), count);
+        assert_eq!(svg.matches(">Back end</text>").count(), count);
+        assert_eq!(svg.matches(">Parser</text>").count(), 1);
+    }
+
+    // A named input with a different primary schema, followed by a
+    // chart-scoped transform. Explain must read the same input as render.
+    fs::write(dir.join("other.csv"), "id\n1\n").unwrap();
+    let chained = chart
+        .replace("data: \"compiler_hierarchy.csv\"", "data: \"other.csv\"")
+        .replace(
+            "Derive cells =",
+            r#"Table modules = "compiler_hierarchy.csv"
+            Derive unique from modules = Distinct(subsystem, component)
+            Derive cells from unique ="#,
+        );
+    fs::write(dir.join("chart.ag"), chained).unwrap();
+    let output = run(&["explain", "chart.ag", "--cell", "cells:2", "--json"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let cells = json["partitions"]["cells"].as_array().unwrap();
+    assert_eq!(cells.len(), 1);
+    assert_eq!(cells[0]["row"], 2);
+    assert_eq!(cells[0]["steps"][1]["value"], "Parser");
+    assert_eq!(
+        cells[0]["steps"][0]["interval"],
+        serde_json::json!([0., 0.6])
+    );
+    let output = run(&["render", "chart.ag"]);
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap().trim_end(),
+        include_str!("../../../examples/treemap.svg").trim_end()
+    );
+    fs::remove_dir_all(dir).unwrap();
+}

@@ -238,16 +238,71 @@ fn finish(ok: bool) -> Result<(), CliError> {
     }
 }
 
-pub(crate) fn explain_cmd(c: Common) -> Result<(), CliError> {
+#[derive(Args)]
+pub(crate) struct Explain {
+    #[command(flatten)]
+    common: Common,
+    /// Trace one leaf by Partition output name and one-based row, e.g. cells:2.
+    #[arg(long, value_name = "TABLE:ROW")]
+    cell: Option<String>,
+}
+
+fn cell_selector(value: &str) -> Result<(&str, usize), CliError> {
+    value
+        .rsplit_once(':')
+        .and_then(|(name, row)| Some((name, row.parse().ok()?)))
+        .filter(|(name, row)| !name.is_empty() && *row > 0)
+        .ok_or_else(|| {
+            CliError::Usage("expected --cell TABLE:ROW with a one-based row, e.g. cells:2".into())
+        })
+}
+
+fn area_share(fraction: f64, collapsed: bool) -> String {
+    if fraction == 0. && !collapsed {
+        return "positive (below numeric precision)".into();
+    }
+    let percent = fraction * 100.;
+    if percent > 0. && percent < 0.0001 {
+        format!("{percent:.4e}%")
+    } else {
+        let value = format!("{percent:.4}");
+        format!("{}%", value.trim_end_matches('0').trim_end_matches('.'))
+    }
+}
+
+pub(crate) fn explain_cmd(args: Explain) -> Result<(), CliError> {
+    let c = args.common;
+    let selected = args.cell.as_deref().map(cell_selector).transpose()?;
     let doc = c.load(None)?;
     let report = doc.explain(&c);
+    let mut diagnostics = Vec::new();
+    let partitions = algraf_render::partition_traces(
+        &doc.ir,
+        &doc.primary,
+        &doc.tables,
+        selected,
+        &mut diagnostics,
+    );
+    validate(&doc.source, &doc.input.label(), &diagnostics)?;
+    if let Some((name, row)) = selected {
+        let cells = partitions
+            .get(name)
+            .ok_or_else(|| CliError::Usage(format!("no Partition output named `{name}`")))?;
+        if cells.is_empty() {
+            return Err(CliError::Usage(format!(
+                "no row {row} in Partition output `{name}`"
+            )));
+        }
+    }
     if c.json {
-        output(
-            json!({"operation":"explain","status":"checked","spaces":report.spaces,"statistics":report.statistics}),
-        );
+        let mut output_json = json!({"operation":"explain","status":"checked","spaces":report.spaces,"statistics":report.statistics});
+        if !partitions.is_empty() {
+            output_json["partitions"] = json!(partitions);
+        }
+        output(output_json);
         return Ok(());
     }
-    for s in &report.spaces {
+    for s in report.spaces.iter().filter(|_| selected.is_none()) {
         println!("Space {}  {}  [{}]", s.index, s.expression, s.table);
         println!(
             "  Dimensions  {} {:?}   Observations per complete row  {}",
@@ -327,7 +382,43 @@ pub(crate) fn explain_cmd(c: Common) -> Result<(), CliError> {
         }
     }
     for stat in &report.statistics {
-        println!("Statistic  {stat}");
+        if let Some((name, cells)) = stat["output"]
+            .as_str()
+            .and_then(|n| partitions.get_key_value(n))
+        {
+            println!(
+                "Partition {name} from {}",
+                stat["input"].as_str().unwrap_or_default()
+            );
+            for cell in cells {
+                println!(
+                    "  {name}[{}]  input rows {:?}  area {}",
+                    cell.row,
+                    cell.input_rows,
+                    area_share(cell.area_fraction, cell.collapsed)
+                );
+                for step in &cell.steps {
+                    println!(
+                        "    {}  {}={}  {}  {} / {}  [{} .. {}]  cumulative area {}",
+                        step.axis,
+                        step.key,
+                        step.value,
+                        step.weight.as_deref().unwrap_or("equal"),
+                        step.allocation,
+                        step.denominator,
+                        step.interval[0],
+                        step.interval[1],
+                        area_share(step.area_fraction, step.allocation == 0.)
+                    );
+                }
+                println!(
+                    "    x [{} .. {}]  y [{} .. {}]  center ({}, {})",
+                    cell.x0, cell.x1, cell.y0, cell.y1, cell.midx, cell.midy
+                );
+            }
+        } else if selected.is_none() {
+            println!("Statistic  {stat}");
+        }
     }
     Ok(())
 }

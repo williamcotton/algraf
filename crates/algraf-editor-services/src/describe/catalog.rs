@@ -229,7 +229,8 @@ pub(super) fn topics() -> Vec<Topic> {
         pages.push(match cmd {
             "init"=>page.section("Targets","--skill installs .agents/skills/algraf/SKILL.md. Use --codex, --claude or --agy for the full reference.").links("commands.describe"),
             "compare"|"counterexample"=>page.links("equivalence laws.missing-pairs"),
-            "verify"|"explain"=>page.links("verification laws"),
+            "verify"=>page.links("verification laws"),
+            "explain"=>page.section("Trace one rectangle", "algraf explain treemap.ag --cell cells:2 [--json] selects the second row of the Partition output named cells.").links("statistics.partition examples.treemap verification laws"),
             "optimize"=>page.section("Laws","Remove redundant parentheses, collapse repeated partition keys and lift a shared coordinate out of a connection. Review the source and edits.").links("equivalence"),
             "render"=>page.links("interaction examples"),
             _=>page.links("language"),

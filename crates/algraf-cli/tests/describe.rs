@@ -64,6 +64,8 @@ fn progressive_disclosure_and_direct_lookup() {
         ("Point", "geometries.point"),
         ("geometries.point.fill", "properties.fill"),
         ("Pie", "coordinates.polar"),
+        ("Partition", "statistics.partition"),
+        ("Split", "statistics.partition"),
         ("e1101", "diagnostics.E1101"),
         ("algebra.GROUPING", "algebra.grouping"),
     ] {
@@ -82,6 +84,7 @@ fn intent_search_is_stable_and_bounded() {
         ("scatter plot","geometries.point examples.scatter"),
         ("time series","geometries.line examples.groups"),
         ("unknown column","diagnostics.E1101"),
+        ("treemap with proportional area","statistics.partition examples.treemap"),
     ] {
         let args=["describe","--search",query];
         let j=p.json(&args,0);

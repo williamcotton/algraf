@@ -25,9 +25,10 @@ pub use ir::{
     GuideOverridesIr, InteractionIr, IntervalOrientationIr, LegendPositionIr, LevelSpecIr,
     PanelSpacingIr, PolarDirectionIr, PolarThetaIr, PropertyKey, QqDistributionIr,
     ScaleExpansionIr, ScaleIr, ScaleModeIr, ScaleTargetIr, ScaleTypeIr, SettingValue,
-    SmoothMethodIr, SpaceDataRef, SpaceIr, SpaceLayerIr, SpatialPredicateIr, StatCallIr, StatKind,
-    StatOptionsIr, StatScopeIr, StepDirectionIr, SummaryReducerIr, TableDeclIr, TemporalFormatIr,
-    TemporalTickIntervalIr, TemporalTickUnitIr, TextAlignIr, ThemeIr, ThemeLineIr, ThemeOverrides,
-    ThemeRectIr, ThemeTextIr, PROPERTY_KEYS,
+    SmoothMethodIr, SpaceDataRef, SpaceIr, SpaceLayerIr, SpatialPredicateIr, SplitAxis, SplitIr,
+    StatCallIr, StatKind, StatOptionsIr, StatScopeIr, StepDirectionIr, SummaryReducerIr,
+    TableDeclIr, TemporalFormatIr, TemporalTickIntervalIr, TemporalTickUnitIr, TextAlignIr,
+    ThemeIr, ThemeLineIr, ThemeOverrides, ThemeRectIr, ThemeTextIr, PARTITION_BOUNDS,
+    PROPERTY_KEYS,
 };
 pub use planning::{geometry_column_name, spatial_join_appended_columns};

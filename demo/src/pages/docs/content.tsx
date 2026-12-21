@@ -1,4 +1,6 @@
 import React from "react";
+import treemap from "../../../../examples/treemap.ag?raw";
+import hierarchy from "../../../../examples/compiler_hierarchy.csv?raw";
 
 import { publicAssetUrl } from "../../publicAssets";
 
@@ -210,6 +212,25 @@ export const DOC_TOPICS: DocTopic[] = [
     }
 }
 `,
+        },
+      },
+      {
+        id: "treemap",
+        title: "From equal columns to a treemap",
+        body: (
+          <p>
+            The front end contains 6,000 of the compiler’s 10,000 lines. The first{" "}
+            <Code>Split</Code> gives it 60% of the width. The second divides each column
+            separately, so Parser fills two thirds of the front end and 40% of the whole.
+            Remove <Code>, weight: lines</Code> from the first split. The columns now
+            have equal width and Parser occupies a third of the chart. <Code>Distinct</Code>
+            finds one heading per column because the second split leaves each x midpoint unchanged.
+          </p>
+        ),
+        example: {
+          id: "compiler-treemap",
+          files: { "compiler_hierarchy.csv": hierarchy },
+          source: treemap,
         },
       },
       {

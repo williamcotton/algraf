@@ -4439,3 +4439,67 @@ fn grid_keys_must_cover_the_whole_family() {
         ));
     }
 }
+
+#[test]
+fn partition_checks_the_ordered_split_program_before_execution() {
+    let mut columns = schema();
+    columns.push(col("midx", DataType::Float));
+    let analyze = |args: &str| {
+        analyze_source(
+            &format!(
+                r#"Chart(data: "data.csv") {{
+            Derive cells = Partition({args})
+            Space(midx * midy, data: cells) {{ Point() }}
+        }}"#
+            ),
+            &columns,
+        )
+    };
+    let good = analyze("steps: [Split(x: day), Split(weight: amount, y: species)]");
+    assert!(good.diagnostics.is_empty(), "{:?}", good.diagnostics);
+    let ir = good.ir.unwrap();
+    let d = &ir.derived_tables[0];
+    assert_eq!(d.stat.kind, StatKind::Partition);
+    assert_eq!(
+        d.output_schema
+            .iter()
+            .map(|c| c.name.as_str())
+            .collect::<Vec<_>>(),
+        ["day", "species", "x0", "x1", "y0", "y1", "midx", "midy"]
+    );
+    assert_eq!(d.output_schema[0].dtype, DataType::Integer);
+    assert_eq!(d.output_schema[1].dtype, DataType::String);
+    assert!(d.output_schema[2..]
+        .iter()
+        .all(|c| c.dtype == DataType::Float));
+    for args in [
+        "",
+        "day",
+        "steps: day",
+        "steps: []",
+        "steps: [day]",
+        "steps: [Other(x: day)]",
+        "steps: [Split(weight: day)]",
+        "steps: [Split(x: day, y: species)]",
+        "steps: [Split(x: day, x: species)]",
+        "steps: [Split(x: day, weight: amount, weight: value)]",
+        "steps: [Split(x: day, weight: species)]",
+        "steps: [Split(x: geom)]",
+        "steps: [Split(x: day), Split(y: day)]",
+        "steps: [Split(y: midx)]",
+        "steps: [Split(y: 2)]",
+        "steps: [Split(y: species, reducer: day)]",
+        "steps: [Split(y: species)], emit: \"nodes\"",
+    ] {
+        let result = analyze(args);
+        assert!(
+            result.diagnostics.iter().any(|d| d.code == "E1404"),
+            "{args:?} {:?}",
+            result.diagnostics
+        );
+    }
+    assert!(analyze("steps: [Split(x: absent)]")
+        .diagnostics
+        .iter()
+        .any(|d| d.code == "E1101"));
+}

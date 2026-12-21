@@ -17,6 +17,12 @@ pub enum CompletionContext {
     },
     ChartBody,
     DeriveSource,
+    DeriveStat,
+    SplitStep,
+    SplitColumn {
+        source: Option<String>,
+        weight: bool,
+    },
     SpaceArgs {
         active_key: Option<String>,
         last_kind: LastTokenKind,
@@ -114,7 +120,44 @@ pub fn completion_context(text: &str, offset: usize) -> CompletionContext {
     if in_derive_source_position(&tokens) {
         return CompletionContext::DeriveSource;
     }
-    match call_name_stack.last().and_then(|name| name.as_deref()) {
+    use algraf_syntax::TokenKind;
+    let last = tokens
+        .iter()
+        .rev()
+        .find(|t| t.kind != TokenKind::Eof)
+        .map(|t| &t.kind);
+    let current_call = call_name_stack.last().and_then(|name| name.as_deref());
+    if current_call == Some("Partition")
+        && matches!(last, Some(TokenKind::LBracket | TokenKind::Comma))
+    {
+        return CompletionContext::SplitStep;
+    }
+    if current_call == Some("Split") || matches!(last, Some(TokenKind::Equal)) {
+        if let Some(start) = tokens
+            .iter()
+            .rposition(|t| matches!(&t.kind, TokenKind::Ident(n) if n == "Derive"))
+        {
+            let decl = &tokens[start..];
+            let from = decl
+                .get(2)
+                .is_some_and(|t| matches!(&t.kind, TokenKind::Ident(n) if n == "from"));
+            let equal = if from { 4 } else { 2 };
+            if decl.get(equal).is_some_and(|t| t.kind == TokenKind::Equal) {
+                if matches!(last, Some(TokenKind::Equal)) && decl.len() == equal + 2 {
+                    return CompletionContext::DeriveStat;
+                }
+                if current_call == Some("Split")
+                    && matches!(active_key.as_deref(), Some("x" | "y" | "weight"))
+                {
+                    return CompletionContext::SplitColumn {
+                        source: from.then(|| decl[3].text.clone()),
+                        weight: active_key.as_deref() == Some("weight"),
+                    };
+                }
+            }
+        }
+    }
+    match current_call {
         Some("Chart") => CompletionContext::ChartArgs { active_key },
         Some("Space") => CompletionContext::SpaceArgs {
             active_key,
@@ -124,9 +167,9 @@ pub fn completion_context(text: &str, offset: usize) -> CompletionContext {
             "Algraf" | "Scale" | "Guide" | "Theme" | "Layout" | "Parse" | "Style" | "Stop" | "Bin"
             | "Glyph" | "Smooth" | "StepVertices" | "JitterPoints" | "VectorEndpoints"
             | "CurveSample" | "Bin2D" | "HexBin" | "ContourLines" | "ContourBands" | "Density2D"
-            | "Density2DContours" | "Density2DBands" | "Distinct" | "Ecdf" | "Qq" | "Summary"
-            | "SummaryBin" | "Cut" | "Summary2D" | "SummaryHex" | "IntervalSegments"
-            | "IntervalRects" | "IntervalMiddles" | "Simplify" | "SpatialJoin",
+            | "Density2DContours" | "Density2DBands" | "Distinct" | "Partition" | "Split" | "Ecdf"
+            | "Qq" | "Summary" | "SummaryBin" | "Cut" | "Summary2D" | "SummaryHex"
+            | "IntervalSegments" | "IntervalRects" | "IntervalMiddles" | "Simplify" | "SpatialJoin",
         ) => CompletionContext::DeclArgs {
             decl: call_name_stack
                 .last()
@@ -246,6 +289,54 @@ pub fn completion_items(state: &DocumentState, context: CompletionContext) -> Ve
             .map(|name| keyword(name, "Chart body item"))
             .collect(),
         CompletionContext::DeriveSource => derived_table_items(state),
+        CompletionContext::DeriveStat => algraf_semantics::discovery::DERIVE_STATS
+            .iter()
+            .map(|kind| {
+                let name = kind.display_name();
+                function(name, registry::stat_doc(name))
+            })
+            .collect(),
+        CompletionContext::SplitStep => vec![snippet(
+            "Split",
+            "Split(${1|x,y|}: ${2:key})",
+            registry::stat_doc("Split"),
+        )],
+        CompletionContext::SplitColumn { source, weight } => {
+            let accepts = |t: DataType| {
+                if weight {
+                    t.is_continuous()
+                } else {
+                    !t.is_geometry()
+                }
+            };
+            let Some(source) = source else {
+                return column_items_matching(state, accepts);
+            };
+            if let Some(schema) = state.table_schemas.get(&source) {
+                return schema
+                    .iter()
+                    .filter(|c| accepts(c.dtype))
+                    .map(column_item)
+                    .collect();
+            }
+            let ir = state
+                .analysis
+                .as_ref()
+                .and_then(|analysis| analysis.ir.as_ref());
+            ir.and_then(|ir| ir.derived_tables.iter().find(|d| d.name == source))
+                .map(|d| {
+                    d.output_schema
+                        .iter()
+                        .filter(|c| accepts(c.dtype))
+                        .map(|c| {
+                            let mut item = field(&c.name, &format!("Column of `{source}`"));
+                            item.insert_text = Some(quote_identifier_if_needed(&c.name));
+                            item
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        }
         CompletionContext::SpaceArgs {
             active_key,
             last_kind,
@@ -559,6 +650,11 @@ fn declaration_value_items(
     active_key: &str,
 ) -> Vec<CompletionItem> {
     match (decl, active_key) {
+        ("Partition", "steps") => vec![snippet(
+            "Split",
+            "[Split(x: ${1:group}), Split(y: ${2:item}, weight: ${3:value})]",
+            registry::stat_doc("Split"),
+        )],
         ("Space", "missing") => ["gap", "zero", "omit"]
             .into_iter()
             .map(|s| value_item(&format!("\"{s}\""), "Missing-cell policy"))
@@ -1098,6 +1194,38 @@ mod tests {
             },
         );
         assert!(labels(&items).contains(&"\"categorical\""));
+    }
+
+    #[test]
+    fn partition_completes_steps_and_columns_in_the_selected_input() {
+        let mut state = empty_state();
+        let col = |name: &str, dtype| ColumnDef {
+            name: name.into(),
+            dtype,
+            nullable: false,
+            examples: vec![],
+        };
+        state.table_schemas.insert(
+            "modules".into(),
+            vec![
+                col("team", DataType::String),
+                col("lines", DataType::Integer),
+            ],
+        );
+        let complete = |tail: &str| {
+            let text = format!("Chart {{ Derive cells from modules = {tail}");
+            completion_items(&state, completion_context(&text, text.len()))
+        };
+        assert!(labels(&complete("")).contains(&"Partition"));
+        assert_eq!(labels(&complete("Partition(steps: [")), ["Split"]);
+        assert_eq!(
+            labels(&complete("Partition(steps: [Split(x: ")),
+            ["team", "lines"]
+        );
+        assert_eq!(
+            labels(&complete("Partition(steps: [Split(x: team, weight: ")),
+            ["lines"]
+        );
     }
 
     #[test]

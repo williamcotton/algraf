@@ -340,6 +340,13 @@ fn stat_options_json(options: &StatOptionsIr) -> Value {
             "grid": { "x": grid.x, "y": grid.y },
             "levels": levels_json(levels),
         }),
+        StatOptionsIr::Partition { steps } => json!({
+            "kind": "partition",
+            "steps": steps.iter().map(|step| json!({
+                "axis": step.axis.name(), "key": column_json(&step.key),
+                "weight": step.weight.as_ref().map(column_json)
+            })).collect::<Vec<_>>()
+        }),
         StatOptionsIr::Distinct => json!({ "kind": "distinct" }),
         StatOptionsIr::Ecdf => json!({ "kind": "ecdf" }),
         StatOptionsIr::Qq {

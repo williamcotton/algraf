@@ -25,7 +25,7 @@ pub fn stat_output_schema(kind: StatKind, input: &FrameIr) -> Vec<ColumnDefIr> {
         StatKind::Density2D => density2d_output_schema(),
         StatKind::Density2DContours => density2d_contours_output_schema(),
         StatKind::Density2DBands => density2d_bands_output_schema(),
-        StatKind::Distinct => Vec::new(),
+        StatKind::Distinct | StatKind::Partition => Vec::new(),
         StatKind::Ecdf => ecdf_output_schema(),
         StatKind::Qq => qq_output_schema(),
         StatKind::Summary => summary_output_schema(&[], false),

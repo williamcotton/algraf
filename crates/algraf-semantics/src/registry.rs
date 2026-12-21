@@ -948,6 +948,10 @@ pub fn stat_example(name: &str) -> &'static str {
         "Density2D" => "Derive density = Density2D(x, y, bandwidth: 1)",
         "Density2DContours" => "Derive lines = Density2DContours(x, y, levels: 8)",
         "Density2DBands" => "Derive bands = Density2DBands(x, y, levels: 8)",
+        "Partition" => {
+            "Derive cells = Partition(steps: [Split(x: group), Split(y: name, weight: value)])"
+        }
+        "Split" => "Split(x: group, weight: value)",
         "Distinct" => "Derive unique = Distinct(species, island)",
         "Ecdf" => "Derive ecdf = Ecdf(latency_ms)",
         "Qq" => "Derive qq = Qq(residual, distribution: \"normal\")",
@@ -1065,6 +1069,8 @@ pub fn declaration_arg_names(decl: &str) -> &'static [&'static str] {
         "Density2D" => &["bandwidth", "grid"],
         "Density2DContours" => &["bandwidth", "grid", "levels"],
         "Density2DBands" => &["bandwidth", "grid", "levels"],
+        "Partition" => &["steps"],
+        "Split" => &["x", "y", "weight"],
         "Distinct" => &[],
         "Ecdf" => &[],
         "Qq" => &["distribution", "reference"],
@@ -1111,6 +1117,8 @@ pub fn stat_doc(name: &str) -> &'static str {
         "Density2D" => "Derives a deterministic two-dimensional Gaussian KDE grid.",
         "Density2DContours" => "Derives isoline vertices from a two-dimensional KDE.",
         "Density2DBands" => "Derives filled contour-band geometries from a two-dimensional KDE.",
+        "Partition" => "Subdivide the unit square into treemap cells. Returns the step keys, x0, x1, y0, y1, midx and midy.",
+        "Split" => "Divide each parent by one x or y key in first-seen order. Use equal shares or sum a weight column within each key.",
         "Distinct" => "Derives first-retained distinct source rows by the input columns.",
         "Ecdf" => "Derives empirical cumulative distribution vertices with x and y columns.",
         "Qq" => "Derives normal QQ sample and theoretical quantile rows.",
@@ -1740,6 +1748,8 @@ pub fn geometry_doc(name: &str) -> &'static str {
 /// signature help.
 pub fn property_doc(name: &str) -> &'static str {
     match name {
+        "steps" => "Ordered list of Split calls. Each subdivides the groups from the previous step.",
+        "weight" => "Numeric column summed for each Split key within its parent. Omit for equal lengths.",
         "fill" => "Fill color setting or data column mapping.",
         "stroke" => "Stroke color setting or data column mapping.",
         "strokeWidth" => "Stroke width numeric setting.",

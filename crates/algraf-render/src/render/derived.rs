@@ -18,6 +18,7 @@ use algraf_semantics::{
 };
 
 use super::glyph_plan::{render_rows, GlyphMatchIndex, RowContext};
+use super::partition::{partition, CellTrace};
 use super::row_table::RowSubsetTable;
 use crate::stats;
 use crate::stats::bin::BinGrid;
@@ -193,6 +194,44 @@ pub(super) fn compute_derived(
     named_tables: &HashMap<String, DataFrame>,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Tables {
+    compute_tables(ir, primary, named_tables, diagnostics, None)
+}
+
+struct TraceRequest<'a> {
+    cell: Option<(&'a str, usize)>,
+    output: std::collections::BTreeMap<String, Vec<CellTrace>>,
+}
+
+/// Evaluate chart-scoped derives with allocation evidence enabled. This
+/// follows the same dependency order and data bindings as rendering.
+pub fn partition_traces(
+    ir: &ChartIr,
+    primary: &dyn Table,
+    named_tables: &HashMap<String, DataFrame>,
+    cell: Option<(&str, usize)>,
+    diagnostics: &mut Vec<Diagnostic>,
+) -> std::collections::BTreeMap<String, Vec<CellTrace>> {
+    let mut traces = TraceRequest {
+        cell,
+        output: Default::default(),
+    };
+    if ir
+        .derived_tables
+        .iter()
+        .any(|d| matches!(d.stat.options, StatOptionsIr::Partition { .. }))
+    {
+        compute_tables(ir, primary, named_tables, diagnostics, Some(&mut traces));
+    }
+    traces.output
+}
+
+fn compute_tables(
+    ir: &ChartIr,
+    primary: &dyn Table,
+    named_tables: &HashMap<String, DataFrame>,
+    diagnostics: &mut Vec<Diagnostic>,
+    mut traces: Option<&mut TraceRequest<'_>>,
+) -> Tables {
     let mut tables = Tables {
         origins: HashMap::new(),
         frames: named_tables.clone(),
@@ -210,6 +249,9 @@ pub(super) fn compute_derived(
     }
     let mut work = Partitions::new();
     for chart_phase in [true, false] {
+        if !chart_phase && traces.is_some() {
+            return tables;
+        }
         if !chart_phase {
             for plan in &ir.observations {
                 let source = active_table(&plan.source, primary, &tables);
@@ -231,7 +273,14 @@ pub(super) fn compute_derived(
                 continue;
             }
             let source = active_table(&d.data, primary, &tables);
-            if let Some(frame) = evaluate(d, source, &mut BinGrid::new(source), &tables.frames) {
+            if let Some(frame) = evaluate(
+                d,
+                source,
+                &mut BinGrid::new(source),
+                &tables.frames,
+                diagnostics,
+                traces.as_deref_mut(),
+            ) {
                 tables.frames.insert(d.name.clone(), frame);
             } else {
                 diagnostics.push(Diagnostic::error(
@@ -309,9 +358,23 @@ pub(super) fn compute_derived(
                     .unwrap_or_else(|| "∅".into());
                 let local = RowSubsetTable::new(source, &selection);
                 let output = if shared_scale {
-                    evaluate(d, &local, &mut shared_grid, &tables.frames)
+                    evaluate(
+                        d,
+                        &local,
+                        &mut shared_grid,
+                        &tables.frames,
+                        diagnostics,
+                        None,
+                    )
                 } else {
-                    evaluate(d, &local, &mut BinGrid::new(&local), &tables.frames)
+                    evaluate(
+                        d,
+                        &local,
+                        &mut BinGrid::new(&local),
+                        &tables.frames,
+                        diagnostics,
+                        None,
+                    )
                 };
                 if let Some(frame) = output {
                     result
@@ -369,6 +432,8 @@ fn evaluate(
     source: &dyn Table,
     grid: &mut BinGrid<'_>,
     derived: &HashMap<String, DataFrame>,
+    diagnostics: &mut Vec<Diagnostic>,
+    traces: Option<&mut TraceRequest<'_>>,
 ) -> Option<DataFrame> {
     match &d.stat.options {
         StatOptionsIr::Bin {
@@ -628,6 +693,12 @@ fn evaluate(
             } else {
                 None
             }
+        }
+        StatOptionsIr::Partition { steps } => {
+            let selected = traces.filter(|t| t.cell.map_or(true, |(name, _)| name == d.name));
+            let row = selected.as_ref().and_then(|t| t.cell.map(|(_, row)| row));
+            let trace = selected.map(|t| t.output.entry(d.name.clone()).or_default());
+            Some(partition(source, steps, trace, row, diagnostics))
         }
         StatOptionsIr::Distinct => {
             let columns = frame_columns(&d.stat.input);

@@ -131,6 +131,13 @@ fn hover_for_ident(
             registry::property_doc(name)
         ));
     }
+    if name == "Split" && next_significant_is_lparen(tokens, idx) {
+        return Some(format!(
+            "**Partition step `Split`**\n\n{}\n\n`{}`",
+            registry::stat_doc(name),
+            registry::stat_example(name)
+        ));
+    }
     if next_significant_is_lparen(tokens, idx) && is_stat_name(name) {
         return Some(stat_hover(name));
     }
@@ -905,6 +912,7 @@ fn stat_arg_value_hint(stat: &str, arg: &str) -> &'static str {
         "interval" => {
             "\"minute\" | \"hour\" | \"day\" | \"week\" | \"month\" | \"quarter\" | \"year\""
         }
+        "steps" if stat == "Partition" => "[Split(x: key), …]",
         "direction" if stat == "StepVertices" => "\"hv\" | \"vh\"",
         "orientation" => "\"vertical\" | \"horizontal\"",
         "reducer" => "\"count\" | \"mean\" | \"min\" | \"max\" | \"sum\" | \"median\"",

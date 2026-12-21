@@ -80,6 +80,7 @@ pub const DERIVE_STATS: &[StatKind] = &[
     StatKind::Density2DContours,
     StatKind::Density2DBands,
     StatKind::Distinct,
+    StatKind::Partition,
     StatKind::Ecdf,
     StatKind::Qq,
     StatKind::Summary,

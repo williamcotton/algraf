@@ -86,9 +86,9 @@ fn signature_params(name: &str) -> Option<Vec<&'static str>> {
         "On" => Some(registry::EVENT_EMITTER_ARGS.to_vec()),
         "Bin" | "Smooth" | "StepVertices" | "JitterPoints" | "VectorEndpoints" | "CurveSample"
         | "Bin2D" | "HexBin" | "ContourLines" | "ContourBands" | "Density2D"
-        | "Density2DContours" | "Density2DBands" | "Distinct" | "Ecdf" | "Qq" | "Summary"
-        | "SummaryBin" | "Cut" | "Summary2D" | "SummaryHex" | "IntervalSegments"
-        | "IntervalRects" | "IntervalMiddles" | "Simplify" | "SpatialJoin" => {
+        | "Density2DContours" | "Density2DBands" | "Distinct" | "Partition" | "Split" | "Ecdf"
+        | "Qq" | "Summary" | "SummaryBin" | "Cut" | "Summary2D" | "SummaryHex"
+        | "IntervalSegments" | "IntervalRects" | "IntervalMiddles" | "Simplify" | "SpatialJoin" => {
             Some(registry::declaration_arg_names(name).to_vec())
         }
         _ => None,

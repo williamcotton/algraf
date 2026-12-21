@@ -2,21 +2,26 @@
 
 [Space algebra](ALGRAF_ALGEBRA.md) · [Language specification](ALGRAF_SPEC.md) · [Reasoning and evidence](V1_2_0_SPEC.md)
 
-> **Design exploration.** The six programs below
-> use proposed syntax. They describe experiments for language design.
-> Only the example explicitly marked **Runs today** uses the released
-> language throughout.
+> **Design decision.** Use [B, an ordered list of splits](#b-ordered-instructions).
+> Each split refines the members of its parent. Regions stay internal.
+> The author gets an ordinary derived table.
+>
+> **Implemented scope.** [Fixed-key splits and leaf tables](ALGRAF_SPEC.md#1531-partition)
+> run directly in Algraf. The [prototype](#prototype-results) also explores
+> node tables, path expansion and constant reduction. Those remain proposals.
 
 How much of a treemap should an author have to compute before calling
 Algraf? For a compiler with 10,000 lines, we know that 4,000 belong to
 the parser. We would like to specify which groups divide the page and
 let the language work out where the parser belongs.
 
-Consider these two steps inside a partition.
+The treemap needs one declaration.
 
 ```algraf
-Split(x: subsystem, weight: lines)
-Split(y: component, weight: lines)
+Derive cells = Partition(steps: [
+    Split(x: subsystem, weight: lines),
+    Split(y: component, weight: lines)
+])
 ```
 
 The first divides the width by subsystem. The second divides the height
@@ -24,11 +29,13 @@ The first divides the width by subsystem. The second divides the height
 the boxes become a single strip. Keep the intermediate intervals and
 place them at different depths and the strip becomes an icicle.
 
-The question running through this document is **what information has to
-survive each split?** There are three increasingly strong answers.
-We can keep the final boxes, keep the whole subdivision tree, or let
-authors name a region and do further work on its members. The examples
-help decide how much of that distinction belongs in the language.
+An author can ask two different questions about the same data. What fraction
+of the front end is the parser? What fraction of the compiler is it?
+The parser fills two thirds of its column either way. [Removing the first
+weight](#1-normalized-stacked-bars) gives both subsystems equal width and
+changes Parser’s area from 40% of the page to one third.
+[Changing only the axes](#axis-invariance-of-proportional-area) preserves
+that area even when it changes the shape.
 
 | Experiment | What the author changes | What to look for |
 | --- | --- | --- |
@@ -39,12 +46,13 @@ help decide how much of that distinction belongs in the language.
 | [Flame graph](#5-flame-graph) | Split a path of unknown depth | Some samples end at an internal node |
 | [Sunburst](#6-sunburst) | Change the coordinate system | 40% of a turn occupies 2/9 of the disk |
 
-[Mathematical model](#mathematical-model) · [Competing syntaxes](#competing-syntaxes) · [What could the compiler verify?](#what-could-the-compiler-verify) · [Decisions to test](#decisions-to-test)
+[Core syntax](#the-working-vocabulary) · [Prototype results](#prototype-results) · [Mathematical model](#mathematical-model) · [Competing syntaxes](#competing-syntaxes) · [Verification](#what-could-the-compiler-verify) · [Implementation order](#implementation-order)
 
 ## The working vocabulary
 
-Use one tentative spelling throughout the experiments so that a small
-change in meaning is easy to spot.
+The first implementation adds two names to `Derive`. Only
+`Partition` produces a table. A `Split` is an instruction inside its
+nonempty `steps` list. Read the list from top to bottom.
 
 - `Partition(steps: […])` reads the table selected by
   [`Derive`](ALGRAF_SPEC.md#74-derive-declaration). Start with all its
@@ -62,15 +70,45 @@ change in meaning is easy to spot.
   and two midpoints `midx, midy`. The source rows stay available
   **during** subdivision. Materializing a table ends that access.
 
-These are the only new ideas needed for the first two experiments.
-Later sections identify each extra assumption as it first appears.
+Run `algraf explain examples/treemap.ag --cell cells:2` to see the
+[allocation for Parser](#example-evidence). Drop `--cell cells:2` to inspect
+every leaf. The evidence stays separate from the table the marks consume.
+
+## Prototype results
+
+The Split Lab reads each proposed program with `algraf ast --json`.
+A Python evaluator computes rational bounds, writes a decimal CSV, and
+replaces the `Derive` declaration with a `Table` binding. Algraf then
+renders that program in strict mode. This separates the question of how
+to compute the boxes from the question of what the renderer can draw.
+
+| Experiment | Result after subdivision | What it exercises |
+| --- | --- | --- |
+| Normalized stacked bars | 4 cells | Equal widths, weighted heights |
+| Treemap | 4 cells and 2 headings | Additive weights on both axes and an ordinary `Distinct` |
+| Marimekko | 12 cells | A later reducer for repeated shares |
+| Icicle | 7 nodes | A later projection including a named root |
+| Flame graph | 18 nodes | A later path split with terminal samples |
+| Sunburst | Same 7 rows as the icicle, E1308 at `Rect` | Polar extent support remains separate |
+
+All eight prototype tests passed, including the repeated-share and
+terminal-sample counterexamples. The treemap, Marimekko, icicle and flame
+graph reproduced the gallery’s 41 rectangles. The comparison used the
+gallery’s units, depth bands and axis directions. Bounds and midpoints
+agreed within $10^{-8}$ in those units.
+
+The lab uses a single partition on a nonempty CSV with string keys.
+It establishes that the syntax parses and the resulting tables are useful.
+The native evaluator handles typed keys, table bindings, empty inputs
+and diagnostics. Only the first two experiments use the exact subset
+implemented here. The later experiments explore [extensions](#implementation-order).
 
 ## 1. Normalized stacked bars
 
-Four observations in `compiler-hierarchy.csv` supply experiments 1, 2,
+Four observations in `compiler_hierarchy.csv` supply experiments 1, 2,
 4 and 6. No column contains a position.
 
-```csv compiler-hierarchy.csv
+```csv compiler_hierarchy.csv
 subsystem,component,lines
 Front end,Lexer,2000
 Front end,Parser,4000
@@ -82,19 +120,19 @@ Back end,Linker,1500
 the existing bar layer is enough.
 
 ```ag
-Chart(data: "compiler-hierarchy.csv") {
+Chart(data: "compiler_hierarchy.csv") {
     Space(subsystem * lines) {
         Bar(fill: component, layout: "fill")
     }
 }
 ```
 
-**Proposed experiment.** Make the two allocation decisions explicit.
+**Try it with a partition.** Make the two allocation decisions explicit.
 Here and in the treemap, the reversed y scale draws the first component
 at the top. The normalized coordinates themselves increase from 0 to 1.
 
 ```algraf
-Chart(data: "compiler-hierarchy.csv") {
+Chart(data: "compiler_hierarchy.csv") {
     Theme(name: "void")
     Derive cells = Partition(steps: [
         Split(x: subsystem),
@@ -124,7 +162,7 @@ the right half. The second has **two denominators**, 6,000 and 4,000.
 
 Parser takes two thirds of Front end. Both programs express that
 within-group fraction on these four rows. The bar layer has its own
-spacing, ordering and stacking rules. The proposed table also lets
+spacing, ordering and stacking rules. The derived table also lets
 another layer use the centers of the cells.
 
 **Test the default.** Replace the Parser row by two rows of 1,500 and
@@ -137,7 +175,7 @@ split still produces one Parser box.
 Change only the first split. Both levels now allocate space by lines.
 
 ```algraf
-Chart(data: "compiler-hierarchy.csv") {
+Chart(data: "compiler_hierarchy.csv") {
     Theme(name: "void")
     Derive cells = Partition(steps: [
         Split(x: subsystem, weight: lines),
@@ -163,7 +201,7 @@ members. Row numbers below start at one after the header.
 | Front end | 1, 2 | 6,000 | [0, 3/5] | Lexer, Parser |
 | Back end | 3, 4 | 4,000 | [3/5, 1] | Emitter, Linker |
 
-After both steps the public table could look like this, with exact
+After both steps the public table looks like this, with exact
 fractions shown for readability.
 
 | subsystem | component | x0 | x1 | y0 | y1 | midx | midy |
@@ -189,11 +227,40 @@ This is a **slice-and-dice** treemap. Alternating axes imposes no bound
 on aspect ratio. Optimizing for nearly square boxes would introduce a
 different objective and potentially a dependency on the viewport.
 
-**Test the output.** To put one heading above each subsystem we need
-two parent centers. The component table has four rows. Drawing the
-subsystem label on every row duplicates both headings. A one-step
-partition would give the right two centers. Can we reuse that first
-step? This is the first case for naming part of a layout.
+### Two headings from four leaves
+
+The second split changes only y. All children of Front end inherit its
+x interval and therefore its midpoint $3/10$. Both Back end children
+inherit $4/5$. One existing transformation is enough to place the headings.
+
+```algraf
+Derive headings from cells = Distinct(subsystem, midx)
+```
+
+Insert that line after `Derive cells`. To make room above the boxes,
+replace the y scale with the following scale and draw the headings in
+a third space.
+
+```algraf
+Scale(axis: y, domain: [-0.12, 1], expand: 0, reverse: true)
+Space(midx * midy, data: headings) {
+    Text(label: subsystem, y: -0.06, anchor: "middle")
+}
+```
+
+[`Distinct`](ALGRAF_SPEC.md#1541-distinct-stat) retains the first full
+row per distinct tuple. Its `midy` still belongs to a particular leaf.
+The explicit `y` gives the headings a common baseline. No member rows
+or parent totals have been reconstructed.
+
+**Change one axis.** With two x splits, Lexer and Parser have midpoints
+$1/10$ and $2/5$. The same `Distinct` now returns **four** headings.
+Dropping `midx` from its keys would choose the first leaf’s center in
+each subsystem. To get parent centers in that case, run the first split
+alone or select the parent rows in a future node view. A reusable coordinate must be constant among
+the retained descendants and equal to the parent coordinate. It also
+needs room for the labels. With two y splits, both subsystems have
+`midx = 0.5`. There are two heading rows, but the labels coincide.
 
 ## 3. Marimekko
 
@@ -259,11 +326,11 @@ factor of three cancels. Merge East's Pro and Plus rows into Other with
 $24/(126+84+54+24)=1/12$, although its market share is still 12%.
 This is a useful counterexample for a future verifier.
 
-**A smaller language is possible.** If the input instead gives the
+**Using the core syntax.** If the input instead gives the
 number of subscribers for each region and plan, both splits can simply
 use `weight: subscribers`. For a population of 10,000 that would be
-2,394 subscribers in North Basic. No reducer is necessary. The design
-choice is whether Algraf should accept both representations directly.
+2,394 subscribers in North Basic. This representation needs no extra reducer.
+The repeated-share representation motivates a later, explicit reduction.
 Even with a constant reducer, normalization alone cannot establish
 that values advertised as percentages originally added up to 100.
 
@@ -287,7 +354,7 @@ depth zero. Every node has an interval from `depth` to `depth_end`, where
 and its midpoint `mid_depth` for labels.
 
 ```algraf
-Chart(data: "compiler-hierarchy.csv") {
+Chart(data: "compiler_hierarchy.csv") {
     Theme(name: "void")
     Derive nodes = Partition(steps: [
         Split(x: subsystem, weight: lines),
@@ -417,7 +484,7 @@ depth to radius. The root moves to the center. Drop the reversal of
 the radial scale and leave out the labels to isolate the sectors.
 
 ```algraf
-Chart(data: "compiler-hierarchy.csv") {
+Chart(data: "compiler_hierarchy.csv") {
     Theme(name: "void")
     Derive nodes = Partition(steps: [
         Split(x: subsystem, weight: lines),
@@ -482,13 +549,13 @@ A row can belong to several ancestors. At one fixed split it belongs
 to exactly one child. A shared geometric boundary never duplicates a
 row. Data membership comes from keys.
 
-One possible model for fixed keys separates building the tree from
-choosing a table view. These are mathematical types. A partial arrow
+For fixed keys, separate the sequence of regions from the optional
+record of their ancestry. These are mathematical types. A partial arrow
 means that some inputs can fail validation.
 
 ```text
 Axis         = X | Y
-Allocation   = Equal | Sum(NumericColumn) | Constant(NumericColumn)
+Allocation   = Equal | Sum(NumericColumn)
 Step         = Split(Axis, KeyColumn, Allocation)
 Region       = { x, y, path, members }
 Node         = { region, allocation, terminalMembers, children: List<Node> }
@@ -497,12 +564,15 @@ Leaves       = Node → Table
 Nodes        = Node × Optional<RootLabel> → Table
 ```
 
-`Constant` is the experiment in §3. The path form in §5 generalizes
+The [Marimekko](#3-marimekko) would extend `Allocation` with a checked
+`Constant(NumericColumn)`. The path form in §5 generalizes
 a fixed list of steps to a final sequence of dynamically many keys.
 `Build` returns the root of the tree. Each `Derive` binds **one
 table** by composing `Build` with either `Leaves` or `Nodes`. Hiding
 the root in the node view leaves the first groups as siblings with
-no displayed parent. This model leaves the execution strategy open.
+no displayed parent. For leaves alone the evaluator can visit each branch
+and discard it after emitting its rows. The model does not require storing
+a whole tree, copying every source row, or exposing a region type.
 
 ### One step
 
@@ -546,11 +616,40 @@ $$
 (\widehat{s_d}\circ\cdots\circ\widehat{s_1})([R_0]).
 $$
 
-Keep the parent links from each application to recover the tree.
-The empty sequence acts as the identity on the current regions, even
-if the author-facing form requires at least one step. Composition is
-associative on valid inputs. A separate `Repeat` instruction would add
-nothing to a fixed list of steps applied uniformly to all children.
+This is **Kleisli composition for the list monad** on valid inputs.
+A step returns a list. To compose two steps, apply the second to each
+child of the first and concatenate the results in child order.
+
+```fsharp
+type Split = Region -> Region list
+
+let identity region = [region]
+
+let compose (first: Split) (second: Split) : Split =
+    fun region -> first region |> List.collect second
+```
+
+Write $s \star t$ for doing $s$ first and $t$ second, and $e(R)=[R]$.
+Then
+
+$$
+e \star s = s = s \star e,
+\qquad (s \star t) \star u = s \star (t \star u).
+$$
+
+Concatenating singleton lists leaves the input sequence intact. Both
+parenthesizations visit the children of $s$, then of $t$, then of $u$
+in the same nested order. Thus a uniform list of instructions already
+expresses repetition over every current child. `Repeat` adds nothing
+here. Identity is a mathematical convenience. Source still requires
+at least one split.
+
+The equality concerns the ordered sequence of resulting regions, including
+their key paths and memberships. It assumes all steps being compared are
+defined. Error reporting and the history of intermediate nodes are separate
+observables. A node view or an explanation can record parent links as
+each step runs. Collapsing a sequence into a single function that returns
+only leaves would lose that history.
 
 **Order matters.** Take three equal rows (A, red), (A, blue), (B, red).
 Split x equally by letter, then y equally by color. A-red gets 1/4
@@ -566,14 +665,14 @@ positions and ancestry.
 
 ### What comes out of a partition?
 
-The schema should be knowable from the input schema and the recipe,
-even if the number of groups or the maximum stack depth is unknown.
+The compiler infers the leaf schema from the input and the list of steps.
+The proposed node projection would also have a fixed schema.
 
-| Projection | One row per | Candidate columns |
+| Projection | One row per | Fields |
 | --- | --- | --- |
 | Default leaves, fixed keys | Complete key path reached by refinement | Original key names and types, `x0`, `x1`, `y0`, `y1`, `midx`, `midy` |
-| Nodes | Observed prefix, plus an optional named root | Same geometric columns, `node_id`, `parent_id`, `name`, `depth`, `depth_end`, `mid_depth`, `allocation` |
-| Explanation | Region under inspection | Source row identities, step, sibling order, numerator, denominator and terminal remainder |
+| Nodes (proposed) | Observed prefix, plus an optional named root | Same geometric columns, `node_id`, `parent_id`, `name`, `depth`, `depth_end`, `mid_depth`, `allocation` |
+| Explanation | Leaf under inspection | Input rows, steps with intervals and fractions, bounds, midpoints and cumulative area |
 
 Bounds and midpoints are numeric. A node's `name` is a display label.
 Its identity is the full typed path, independent of the label. The
@@ -591,20 +690,30 @@ or denominator is intended.
 
 ### Boundary cases worth deciding explicitly
 
-These are proposed policies for testing the model. They are more
-restrictive than some existing statistics.
+The fixed-key rules apply today. Constant and path rules are proposals.
 
-| Case | Candidate behavior and reason |
+| Case | Behavior and reason |
 | --- | --- |
 | Empty input with known schema | Return no rows, including no synthetic root. |
 | Unobserved combination of keys | Allocate no child. A complete grid would need a separate domain rule. |
 | Missing key, missing weight, negative or non-finite weight | Reject with a row and field before dividing. If omission is offered later, select valid rows once for all levels. |
 | Zero allocation among positive siblings | Keep membership and the zero-length interval. Stop a collapsed branch before dividing again. In a leaves table, emit it only if its key path is complete. |
-| All allocations zero in a positive-area parent | Report the parent path and the undefined denominator. Silently switching to equal widths invents a distribution. |
+| All allocations zero in a parent with positive allocation | Report the parent path and the undefined denominator. Silently switching to equal widths invents a distribution. |
 | Conflicting constant values | Report the child path and two disagreeing rows. |
 | Both axes or neither in one step | Ask for exactly one axis. Splitting both needs an order. |
+| Repeated key column in fixed steps | Reject duplicate output keys. Repeating an axis with different keys remains valid. |
 | Colliding output names, such as a key named `x0` | Diagnose the collision. An explicit naming policy would be needed to admit it. |
 | Empty path component or ambiguous delimiter | Reject empty components. Restrict the shorthand to data where the delimiter is reserved. |
+
+**Zero allocation and rounded boundaries.** Only a zero allocation collapses
+a branch. For example, let B occupy [0.5, 1] and give its two children
+weights `1e-18` and `1`. The first right boundary rounds to 0.5. Its
+membership survives, including any subsequent subdivision and denominator
+checks. Test the allocation before division, since even a fraction can
+underflow. In `explain --json`, `collapsed` distinguishes a true zero
+from a positive allocation even if `areaFraction` rounds to zero.
+Use the product of local fractions to explain area. Subtracting
+rounded endpoints measures the realized rectangle, which can have zero width.
 
 A zero-width cell still has a midpoint. A text layer can draw a label
 there. Geometry, label visibility and the presence of a table row are
@@ -612,8 +721,8 @@ three different questions.
 
 ## Competing syntaxes
 
-The same four compiler rows let us compare surface designs without
-also changing the underlying mathematics.
+**B is the selected design.** The same four compiler rows show which
+additional obligations each alternative would create.
 
 ### A. Parallel lists
 
@@ -643,10 +752,9 @@ see only the materialized columns.
 
 The original sketch used `Partition(Split(subsystem, axis: x, …), …)`.
 The parser expects a space expression in that position and reports
-E0006 for the nested call. The named list above already
-round-trips through the formatter. Checking it reports E1403 for
-unknown statistic `Partition`. B lets us explore the semantics
-using the existing grammar.
+E0006 for the nested call. The named list above round-trips through
+the formatter. The analyzer checks every step against the input table
+and supplies the leaf schema before any rows are read.
 
 ### C. Name a recipe
 
@@ -656,7 +764,9 @@ Derive headings = Partition(steps: [$groups])
 Derive cells = Partition(steps: [$groups, Split(y: component, weight: lines)])
 ```
 
-This solves the heading problem without duplicating the first decision.
+Naming a recipe would let two partitions share the first decision.
+The [two-heading experiment](#two-headings-from-four-leaves) already works
+with B and `Distinct` when the second split preserves the x midpoint.
 A reusable instruction describes work. Each use would resolve its
 column references in the receiving table and validate their types.
 The existing `let` rejects this value with E1701. Extending `let`
@@ -718,7 +828,8 @@ parent's lower bound and ends at its upper bound. This proves
 containment, coverage and disjoint interiors. At a path node include
 the terminal remainder for coverage. Shared edges have zero area.
 
-Three useful consequences follow.
+Three consequences help distinguish a change of units, a change of
+measure and a change in row granularity.
 
 1. **Unit invariance.** Multiplying every sibling allocation by the
    same positive constant leaves each boundary unchanged in exact
@@ -751,18 +862,85 @@ visible ink also needs the effects of clipping, strokes, padding,
 overlap and coordinate transformations. Adding the areas of nodes at
 several depths counts the same observations multiple times.
 
+### Axis invariance of proportional area
+
+Fix the input, key hierarchy, allocation rules and initial rectangle.
+Change **only** the axis of one or more steps. Match leaves by complete
+typed key path $p$. For any two axis sequences $\alpha,\beta$ of the
+same length, each reached leaf has
+
+$$
+\frac{A_\alpha(p)}{A(R_0)}
+= \prod_{i=1}^{d}\frac{m_i(p)}{M_i(p)}
+= \frac{A_\beta(p)}{A(R_0)}.
+$$
+
+At step $i$, the same parent members give the same child allocation
+$m_i(p)$ and sibling denominator $M_i(p)$. Multiplying width by a
+fraction has the same effect on area as multiplying height by that
+fraction. Applying this fact at each step proves the equality. A zero
+allocation collapses the same branch under either choice. The formula
+applies up to that stop, with no division inside a collapsed region.
+
+For the weighted compiler example, the first letter below is the
+subsystem axis and the second is the component axis.
+
+| Axes | Parser x interval | Parser y interval | Width × height | Area |
+| --- | --- | --- | --- | ---: |
+| `xx` | [1/5, 3/5] | [0, 1] | 2/5 × 1 | 2/5 |
+| `xy` | [0, 3/5] | [1/3, 1] | 3/5 × 2/3 | 2/5 |
+| `yx` | [1/3, 1] | [0, 3/5] | 2/3 × 3/5 | 2/5 |
+| `yy` | [0, 1] | [1/5, 3/5] | 1 × 2/5 | 2/5 |
+
+This separates two claims a verifier should report independently.
+
+- **Axis invariance** needs the same local fractions. The prototype
+  gives Parser $1/3$ under all four axis choices with equal subsystem
+  shares and additive component weights. With equal allocation at both
+  levels it gives $1/4$ under all four choices.
+- **Global proportionality** follows when the same additive measure
+  supplies every split and children exhaust the parent weight. The
+  product telescopes to $4000/10000=2/5$ in the weighted example.
+  The other two layouts preserve their own areas just as faithfully
+  while answering different questions.
+
+A future comparison can establish the first claim structurally when
+only the axes differ and the validity conditions hold. A check on supplied
+data should instead match the full set of leaf paths and compare each
+area within tolerance. Agreement of the **total** area alone would miss
+any redistribution among leaves.
+
+The law applies to the unpadded layout rectangles. The `xy` to `xx`
+change preserves all four areas and breaks the two-heading construction.
+It can also change adjacency. Reordering keys, drawing depth in place of
+a bound or mapping the rectangles to polar sectors requires another
+argument.
+
 ### Example evidence
 
-A future explanation for the treemap could show where a single box
-came from. The following is illustrative output.
+Trace [the treemap](../examples/treemap.ag) from the repository root.
+The selector names a derived table and a one-based output row.
+
+```sh
+algraf explain examples/treemap.ag --cell cells:2
+```
 
 ```text
-Front end / Parser                       source row 2
-  x    Front end    6,000 / 10,000       [0, 3/5]
-  y    Parser       4,000 /  6,000       [1/3, 1]
-  area              2/5 of the unit square
-  center            (3/10, 2/3)
+Partition cells from primary
+  cells[2]  input rows [2]  area 40%
+    x  subsystem="Front end"  lines  6000 / 10000  [0 .. 0.6]  cumulative area 60%
+    y  component="Parser"  lines  4000 / 6000  [0.3333333333333333 .. 1]  cumulative area 40%
+    x [0 .. 0.6]  y [0.3333333333333333 .. 1]  center (0.3, 0.6666666666666666)
 ```
+
+Add `--json` for numeric evidence under `partitions.cells`. Input rows
+refer to the table read by this `Derive`, numbered from one. Splitting
+the Parser record into two rows changes that list to `[2, 3]` while
+preserving its rectangle.
+
+With an equal first split the same explanation begins with
+`1 / 2` for Front end. The second denominator remains 6,000. Its local
+share remains $2/3$, but the cumulative area becomes $1/3$.
 
 The [existing evidence vocabulary](V1_2_0_SPEC.md#1-interface-and-evidence)
 could distinguish several claims. No new CLI requirement names are
@@ -771,6 +949,8 @@ assumed here.
 | Claim | Candidate evidence |
 | --- | --- |
 | The children of a valid ordinary split tile the parent | **Proven** by monotone boundaries in the model |
+| Changing only the axes preserves each leaf area | **Proven** for valid steps with unchanged local fractions |
+| Changing only the axes preserves the number of subsystem headings | **Refuted** by `xy` versus `xx` with `Distinct(subsystem, midx)` |
 | Every split in this file has a positive denominator | **Checked** by inspecting the supplied rows |
 | Area represents the intended population | **Conditional** on the measure having the intended units and population, as well as the geometric premises |
 | The equal-width example gives Parser its global share of lines | **Refuted** by 1/3 versus 2/5 |
@@ -780,25 +960,34 @@ A small counterexample to a universal claim about equal widths needs
 only two keys with weights 1 and 2. The rule gives halves. The measure
 requires thirds. One positive key could never distinguish the rules.
 
-## Decisions to test
+<a name="decisions-to-test"></a>
 
-**Start the discussion with B, an ordered list of splits returning an
-ordinary table.** This isolates the most important semantic choice,
-whether each step refines the members of its parent. It preserves the
-option of exposing named regions later.
+## Implementation order
 
-| If we want to… | Next decision to test |
-| --- | --- |
-| Reuse the subsystem division for headings and boxes | Compare repeating one step with naming the recipe in C. |
-| Consume precomputed regional shares | Decide whether checked constant reduction belongs here or in a separate aggregation stage. |
-| Draw ancestors | Try the node projection with both synthetic and observed roots. |
-| Accept folded stacks | Compare a separator option with an explicit path constructor using the terminal-sample counterexample. |
-| Draw the sunburst | Define polar extents on a seven-row table independently of how those rows were obtained. |
-| Run a second analysis inside each already named region | Revisit D and require an explicit rule for accessing members. |
+1. **Fixed keys and leaf tables (implemented).** Validate a nonempty list of `Split`
+   calls. Each selects one axis, one key and an optional additive weight.
+   Resolve columns in the input of `Derive` and infer the output schema
+   before reading the rows. Preserve first-seen sibling order, refine
+   inside each parent and emit the keys, bounds and midpoints. Explain
+   the local allocations, denominators and cumulative area per path.
+2. **Node tables.** Add `emit: "nodes"` and an optional root label. Use
+   the icicle to test parent identity, traversal order and separate depth
+   coordinates. The default leaf schema stays unchanged.
+3. **Variable-depth paths.** Extend a final additive split to stack
+   prefixes. Test recursive names and reserve terminal weight even when
+   a prefix has only one continuing child.
+4. **Checked constant reduction.** Accept an explicitly repeated share
+   once per group. Test unequal group sizes and report conflicting values
+   with both source rows.
 
-Signed accumulation, centering, insets, graph routing and flow layouts
-can be explored separately. None is required to resolve the six
-experiments. The smallest useful test of this algebra is still the
-difference between normalized columns and the treemap. Can an author
-change the meaning of the area with one weight argument, and can the
-compiler explain exactly why?
+Regression tests cover the four axis choices under each combination of
+equal and weighted allocation. A second test refines the `1e-18` child
+on a third axis. All eight sequences must both preserve the three leaves
+and diagnose an invalid denominator on that child when its next weight
+is set to zero. These are checks on inputs, independent of future proofs.
+
+Keep named recipes and public regions deferred until a computation needs
+to reuse instructions or inspect the members of a named intermediate
+region. Test polar extents independently on the seven-row node table.
+Signed accumulation, centering, insets, graph routing and flows remain
+separate design questions.

@@ -733,6 +733,7 @@ Density2D(x, y, bandwidth?, grid?)
 Density2DContours(x, y, bandwidth?, grid?, levels?)
 Density2DBands(x, y, bandwidth?, grid?, levels?)
 Distinct(columns...)
+Partition(steps: [Split(x: group), Split(y: name, weight: value)])
 Ecdf(value)
 Qq(value, distribution?, reference?)
 Summary(value, by?, reducer?)
@@ -750,6 +751,23 @@ IntervalMiddles(x, mid, orientation?, width?)
 Centroid(geom)
 Simplify(geom, tolerance?)
 SpatialJoin(point_geom, table:, predicate?)
+```
+
+For a treemap, start with `Partition` and weight both splits by the same
+measure. Each step subdivides the current parent by one distinct scalar
+key in first-seen order. Omit the weight for equal lengths per key.
+Weights sum locally and must be finite and nonnegative with positive
+parent totals. Use unique key names. Only zero allocation stops a branch
+early. Final zero allocations still emit a row. The leaf table contains
+only the keys, `x0`, `x1`, `y0`, `y1`, `midx` and `midy`.
+
+```algraf
+Derive cells = Partition(steps: [
+    Split(x: subsystem, weight: lines),
+    Split(y: component, weight: lines)
+])
+Space((x0 .. x1) * (y0 .. y1), data: cells) { Rect(fill: subsystem) }
+Space(midx * midy, data: cells) { Text(label: component) }
 ```
 
 Important enum values:

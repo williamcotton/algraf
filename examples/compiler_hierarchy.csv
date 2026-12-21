@@ -1,0 +1,5 @@
+subsystem,component,lines
+Front end,Lexer,2000
+Front end,Parser,4000
+Back end,Emitter,2500
+Back end,Linker,1500
