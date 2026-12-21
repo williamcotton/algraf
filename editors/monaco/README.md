@@ -1,9 +1,8 @@
 # algraf-editor
 
-Monaco and React editor integration for Algraf 1.3.0. Pair it with the
-matching `algraf-wasm` runtime to get the same operator help and offline
-`describe` requests as the compiler. The grammar recognizes `Interval`,
-`Arrow`, `..`, `->` and `by`.
+Use `algraf-editor` to edit Algraf charts in Monaco and React. Pair it with
+a compatible `algraf-wasm` runtime for operator help and offline `describe`
+requests. The grammar recognizes `Interval`, `Arrow`, `..`, `->` and `by`.
 
 The package owns editor wiring only: language registration, TextMate grammar
 setup, the default light theme, marker conversion, Monaco providers, structural

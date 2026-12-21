@@ -1,12 +1,12 @@
 # The algebra of Algraf
 
-[Interactive edition](https://williamcotton.github.io/algraf/docs/algebra/) · [Language specification, §39](ALGRAF_SPEC.md#39-structural-algebra-in-10) · [Example gallery](../examples/README.md)
+[Interactive edition](https://williamcotton.github.io/algraf/docs/algebra/) · [Language specification, §39](ALGRAF_SPEC.md#39-structural-algebra) · [Example gallery](../examples/README.md)
 
-This is the mathematical specification of the space algebra used by
-Algraf 1.2.0. A file beginning with `Chart` uses this algebra directly.
-Each experiment below is self-contained. Save the CSV under the name in
-the chart and run one program at a time. The interactive edition supplies
-the files and lets you edit them.
+A `Space` expression determines how many observations each row contributes,
+which positions belong together and how marks connect them. This guide
+develops those rules through small experiments. Save each CSV under the
+name used in its chart and run one program at a time, or edit the examples
+in the interactive edition with the data already loaded.
 
 ## Four readings of one row
 
@@ -938,7 +938,7 @@ this sum. With just one unmatched endpoint a one-row witness is minimal.
 
 ### Check the two claims
 
-With the native 1.2.0 CLI, run these commands from the repository root.
+Run these checks with the native CLI from the repository root.
 
 ```sh
 algraf compare examples/independent_measurements.ag examples/connected_measurements.ag --relation svg

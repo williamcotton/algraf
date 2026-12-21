@@ -2,7 +2,7 @@
 
 Browser runtime loader and structural TypeScript ABI types for Algraf.
 
-The package includes the Algraf 1.3.0 compiler in `dist/algraf.wasm`, along
+The package includes the Algraf compiler in `dist/algraf.wasm`, along
 with `dist/index.mjs`, `dist/index.cjs` and `dist/index.d.ts`. If you serve
 the binary yourself, copy it to the host's public assets on each upgrade
 and pass its URL explicitly.
@@ -47,10 +47,9 @@ const parsed = runtime.ast(source);
 console.log(parsed.ast?.node);
 ```
 
-`runtime.languageReference(options?)` returns Algraf reference Markdown embedded
-in the WASM binary. With no options it returns the full composed reference for
-compatibility with `0.86.x`; pass `part` to request only the language or
-tooling source template:
+`runtime.languageReference()` returns the full Markdown reference embedded
+in the WASM binary. Pass `part` to request just the language or tooling
+sections.
 
 ```ts
 const full = runtime.languageReference();

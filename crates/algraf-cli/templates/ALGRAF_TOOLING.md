@@ -4,7 +4,7 @@
 
 Use `algraf describe` for a short offline index. Follow a dotted topic,
 look up an operator or diagnostic code, or search by the intended result.
-The following commands use the catalog bundled with Algraf 1.3.0 and later.
+The compiler bundles the catalog, examples and input files.
 
 ```sh
 algraf describe
@@ -55,7 +55,7 @@ pdl run prep.pdl --stdout-format arrow-stream | algraf render chart.ag --data - 
 
 ### Reasoning about graphical correctness
 
-The native CLI in 1.2.0 can test analytical requirements outside chart syntax.
+Use the native CLI to test analytical requirements without editing the chart.
 
 ```bash
 algraf explain chart.ag --json

@@ -8,22 +8,24 @@
 
 [Download VS Code VSIX](https://github.com/williamcotton/algraf/releases/latest/download/algraf-vscode-latest.vsix) | [Download browser WASM](https://github.com/williamcotton/algraf/releases/latest/download/algraf-wasm-latest.wasm)
 
-Algraf is a block-scoped, algebraic grammar-of-graphics DSL. You describe a
-chart declaratively in a `.ag` file, point it at CSV/TSV/JSON/SQLite/GeoJSON or
-native CLI Parquet data, or pipe caller-provided Arrow stream data from tools
-such as PDL. The `algraf` binary parses the source, validates it against the
-data, trains scales, and emits deterministic SVG.
+Algraf is a declarative language for data visualization. Write a chart
+in a `.ag` file and use `algraf` to check it against your data, inspect
+what it means and render it as deterministic SVG.
 
-The complete visual gallery lives in [`examples/README.md`](examples/README.md).
+Read CSV, TSV, JSON or GeoJSON, query a local SQLite database, or use
+the native CLI to load Parquet and pipe in Arrow streams from tools
+such as [PDL](https://github.com/williamcotton/pdl).
 
-Live site: [`https://williamcotton.github.io/algraf/`](https://williamcotton.github.io/algraf/)
-Full demos: [`https://williamcotton.github.io/algraf/demos`](https://williamcotton.github.io/algraf/demos)
+[Try Algraf in the browser](https://williamcotton.github.io/algraf/) ·
+[Edit a live demo](https://williamcotton.github.io/algraf/demos/) ·
+[Browse the example gallery](examples/README.md) · [Install the CLI](#install-and-run)
 
 ## Discover Algraf offline
 
-With the [1.3.0 CLI](docs/ALGRAF_SPEC.md#2212-describe-command), start with
-a question or look up a known operator. The installed compiler includes the
-examples and their input files. No checkout is needed.
+Use [`algraf describe`](docs/ALGRAF_SPEC.md#2212-describe-command) to
+search by chart type, look up an operator or find help for a diagnostic.
+The compiler includes runnable examples and their data, so you can try
+a chart without cloning the repository.
 
 ```sh
 algraf describe
@@ -39,44 +41,43 @@ algraf render election-demo/election_map.ag --output election.svg
 Choose a new directory for `--write`. For structured results add `--json`.
 To bootstrap a coding agent, run `algraf init --skill` in your project.
 It writes a small `.agents/skills/algraf/SKILL.md` that points to the
-executable. The existing `--codex`, `--claude` and `--agy` targets install the
+executable. The `--codex`, `--claude` and `--agy` targets install the
 full reference. Try the [interactive topic browser](https://williamcotton.github.io/algraf/docs/tooling/#discovery).
 
-## The v1 language
+## How the algebra shapes a chart
 
-The [1.2.0 CLI](docs/V1_2_0_SPEC.md) can explain a chart, compare two
-programs, verify a requirement, construct a counterexample and simplify a
-program. Try [paired measurements](#which-measurements-count) or
-[the two-county election](#how-much-area-represents-a-vote).
+Start with `Chart`. Inside it, a `Space` expression determines which
+observations share axes, form a group or occupy a panel. Compare
+[three lines on shared axes](examples/weekly_groups.ag) with
+[one panel per city](examples/weekly_facets.ag). Both use the same readings.
 
-[Read the mathematical specification](docs/ALGRAF_ALGEBRA.md) or
+The [reasoning commands](docs/V1_2_0_SPEC.md) can explain a chart, compare
+programs, verify a requirement, find a counterexample or simplify an expression.
+Try two questions with measurable answers.
+
+- [Which measurements count?](#which-measurements-count) Remove one value and
+  see how `+` and `->` handle its partner.
+- [How much area represents a vote?](#how-much-area-represents-a-vote) Compare
+  sizing a pie by diameter with sizing it by area.
+
+Read the [mathematical reference](docs/ALGRAF_ALGEBRA.md) or
 [try the algebra interactively](https://williamcotton.github.io/algraf/docs/algebra/).
-
-**Breaking change in [1.1.0](docs/V1_1_0_SPEC.md).** Start with `Chart`.
-All files use structural algebra. Remove 0.x pins, retain required feature gates
-and check the group and panel keys in older charts. Compare [grouped lines](examples/weekly_groups.ag)
-with [panels](examples/weekly_facets.ag), or see the
-[migration table](docs/ALGRAF_SPEC.md#398-migration) before converting a chart.
-The [architecture guide](docs/V1_ARCHITECTURE_CHANGES.md) maps these features
-to the Rust workspace.
+For older charts, the [migration table](docs/ALGRAF_SPEC.md#398-migration)
+and [language changes](docs/V1_1_0_SPEC.md) cover grouping, band order and
+source headers.
 
 ## A tour in nine parts
 
-Each chart below is a runnable file under [`examples/`](examples/). The examples
-start with one `Space` and one geometry, then add one or two features at a time:
-layers, statistical transforms, facets, multiple data sources, annotations, and
-data-driven paths.
+The [examples](examples/) start with one `Space` and one geometry. Follow
+the tour to add layers, fit a trend, split a chart into panels and combine
+multiple data sources.
 
 ## 1. Scatter: one space, one mark
 
-`Chart` names the data source, `Space(flipper_length * body_mass)` trains the
-cartesian x/y frame, and `Point(fill: species)` maps a categorical column to a
-legend-backed fill scale. This is the smallest complete Algraf chart: one input
-table, one coordinate system, and one mark per row.
-
-New feature: a mapped aesthetic. `fill: species` is not a literal color; it
-binds the `species` column to a categorical scale, colors the points, and emits
-the legend automatically.
+`Chart` names the data source. `Space(flipper_length * body_mass)` puts
+flipper length on the x axis and body mass on the y axis. `Point` draws a
+marker for each complete pair. Mapping `fill: species` gives each species
+a color and creates the legend.
 
 ```algraf
 Chart(data: "penguins.csv", width: 760, height: 500) {
@@ -92,14 +93,9 @@ Chart(data: "penguins.csv", width: 760, height: 500) {
 
 ## 2. Smooth: add a statistical layer
 
-Layers are just more marks in the same `Space`. Here raw points stay visible
-while `Smooth(method: "lm")` derives and draws a fitted trend. Both layers share
-the same trained x/y scales, so the statistical output lands in the same
-coordinate system as the observations.
-
-New feature: a statistical geometry. `Smooth` computes a new table internally
-from the source rows, then renders the fitted values as a line. The chart source
-still reads like a visual specification rather than a data-preparation script.
+Add `Smooth(method: "lm")` to the same `Space` to fit a linear trend to
+the source rows. The fitted line and the raw points share both axes.
+Lowering the opacity of the points makes the line easier to follow.
 
 ```algraf
 Chart(data: "penguins.csv", width: 760, height: 500) {
@@ -114,14 +110,9 @@ Chart(data: "penguins.csv", width: 760, height: 500) {
 
 ## 3. Facets: split one chart into panels
 
-The `/` algebra operator facets a frame. `(time * sales) / region` builds one
-line chart per region while `by product` keeps the product grouping inside
-each panel. Faceting is part of the frame expression, so the panel layout is
-declared beside the x/y mapping instead of as a separate layout mode.
-
-New feature: nested algebra. `*` crosses two columns into x/y, and `/ region`
-splits that frame into repeated panels. Scales, axes, and strip labels are
-trained from the faceted structure.
+In `(time * sales) / region by product`, `time * sales` defines the axes.
+The `/ region` term gives each region its own panel, and `by product`
+keeps the product lines separate within each panel.
 
 ```algraf
 Chart(data: "regional_sales.csv") {
@@ -136,15 +127,11 @@ Chart(data: "regional_sales.csv") {
 
 ## 4. Weather: compose layers with multiple spaces
 
-Separate spaces can share the same x axis while mapping different y columns. A
-forecast ribbon and line use one y field, while observed temperatures are drawn
-as points from another. This is useful when related measures live in the same
-table but should be drawn with different marks or y mappings.
-
-New features: multiple `Space` blocks and interval marks. `Ribbon(ymin, ymax)`
-draws an uncertainty band around the forecast, while the second space overlays
-actual observations without forcing those points to use `temp_forecast` as y.
-The explicit `Scale` and `Guide` calls pin the y domain and axis labels.
+The forecast and the observations share a date axis. In the first
+`Space`, `Ribbon` shades the range from `temp_min` to `temp_max` around
+the forecast line. The second `Space` plots the actual temperatures as
+points. The chart’s `Scale` and `Guide` declarations set the temperature
+range and axis labels for both layers.
 
 ```algraf
 Chart(data: "weather_forecast.csv", width: 760, height: 420, title: "7-Day Weather Forecast & Observations", marginRight: 50) {
@@ -725,9 +712,10 @@ Chart(data: "temperature_readings.csv", width: 710, height: 340,
 
 ![weekly_groups](examples/weekly_groups.svg)
 
-### Tagged measurements in 1.0
+### Daily highs and lows as separate lines
 
-Every row contributes two positions. The generated series key keeps the high and low lines separate inside each city panel.
+With `low + high`, each complete row contributes two positions. The
+generated `series` key keeps the two lines separate within each city panel.
 
 ```algraf
 Chart(data: "temperature_readings.csv", width: 800, height: 330,
@@ -839,16 +827,12 @@ Chart(data: "temperature_readings.csv", width: 800, height: 340,
 
 ## 6. Minard: multiple tables and data-driven paths
 
-Minard's march combines a primary troop table with a city label table. The path
-stroke and width are both data-driven, so direction and surviving troop count
-are encoded by the same geometry. The city labels come from a second table but
-reuse the same longitude/latitude frame, so the route and annotations stay
-aligned.
-
-New features: named tables and data-driven paths. `Table cities = ...` adds a
-secondary source, `Space(..., data: cities)` switches a layer to that table, and
-`Path(..., group: group)` joins rows into route segments. Mapping
-`strokeWidth: survivors` turns a numeric column into visual weight.
+Minard's map of Napoleon's 1812 campaign uses the same longitude and
+latitude axes for two tables. In the troop table, `Path(group: group)`
+connects each route in data order. Color distinguishes advance from
+retreat, and line width shows how many troops survived. `Table cities`
+loads the city names and `Space(long * lat, data: cities)` places them
+along the route.
 
 ```algraf
 Chart(
@@ -884,13 +868,10 @@ Chart(
 
 ## 7. Station labels: declutter nearby text
 
-Direct labels can collide when several points share a row. `declutter: true`
-keeps the text layer deterministic while spreading same-row and same-column
-collisions apart after all offsets are applied.
-
-New features: mapped size scales, tooltips, and opt-in text decluttering. The
-three stations at six trips have neighboring dock capacities, so the text layer
-separates their labels without changing the point positions.
+The three stations at six trips have similar dock capacities. Their labels
+would collide above the points. `declutter: true` separates the labels
+after applying the text offset and leaves each point in place. Point size
+shows revenue, and the tooltip gives the exact figures.
 
 ```algraf
 Chart(data: "station_throughput.csv", width: 760, height: 470, title: "Station throughput vs dock capacity") {
@@ -920,16 +901,12 @@ Chart(data: "station_throughput.csv", width: 760, height: 470, title: "Station t
 
 ![station_throughput](examples/station_throughput.svg)
 
-## 8. Reusable house theme: document-scoped theme reuse
+## 8. Share a house theme across charts
 
-Document-scope `let` bindings are visible to every chart in a file. In v0.92,
-one of those bindings can hold a reusable `Theme(...)`, so a team can define a
-house style once and apply it with `Theme(base: $house, ...)` wherever a chart or
-space needs it. The local `Theme(...)` call still wins for fields it sets.
-
-New features: document-scope `let`, document-bound `Theme(...)` values,
-`Theme(base: $house)` for reusable custom themes, and local theme overrides
-layered on a shared base.
+Define `let house = Theme(...)` at document scope to share a style across
+charts. Each chart or space can inherit it with `Theme(base: $house)` and
+override individual settings. Here the chart inherits the axis text and
+grid styles from `$house`.
 
 ```algraf
 let ink = "#24313d"
@@ -975,17 +952,13 @@ Chart(data: "penguins.csv", width: 760, height: 520,
 
 ## 9. Strategic reserves: an editorial house style
 
-A publication's house style is a declarative composition of theme tokens and
-annotation properties — never a fork of the renderer. This wire-service line
-chart carries its entire look in one `Theme(...)` block plus a few annotation
-arguments: the value axis sits on the right (`axisYPosition`), only horizontal
-grid rules show (`gridX: false`), the value ticks step by 200 (`breaks`), and the
-caption stacks event keys above a de-emphasized `source:` line.
+The chart places the value axis on the right with `axisYPosition` and
+shows only horizontal grid lines with `gridX: false`. The y ticks fall
+every 200 million barrels. `Guide(axis: y, format: ".0f")` displays them
+as whole numbers.
 
-New features: opposite-side axes (`Guide(axis: y, position:)` / `axisYPosition`),
-numeric axis formatting (`format: ".0f"`), per-axis grid control (`gridX`/`gridY`
-or `Guide(axis:, grid:)`), multi-line `caption:` plus a `source:` line styled by
-`plotSource`, and circled event badges on `VLine` (`labelShape: "circle"`).
+Each `VLine` marks an event with a numbered circle. The caption explains
+the numbers, and `plotSource` gives the source credit a lighter color.
 
 ```algraf
 Chart(data: "strategic_reserves.csv", width: 600, height: 560,
@@ -1197,7 +1170,9 @@ builds its compiler from the workspace. If your app copies the packaged
 
 ## Workspace layout
 
-Cargo workspace with ten crates under [`crates/`](crates/):
+The Cargo workspace is organized under [`crates/`](crates/). The
+[architecture guide](docs/V1_ARCHITECTURE_CHANGES.md) traces the path
+from source text to rendered marks.
 
 | Crate | Responsibility |
 | --- | --- |
@@ -1207,7 +1182,9 @@ Cargo workspace with ten crates under [`crates/`](crates/):
 | `algraf-semantics` | Name resolution, validation, IR, geometry registry |
 | `algraf-driver` | Shared source resolution, data/schema loading, analysis prep |
 | `algraf-render` | Scale training, layout, stats, geometries, SVG emission |
-| `algraf-editor-services` | Shared editor features: completion, hover, tokens, actions |
+| `algraf-editor-services` | Completion, hover, tokens, actions and the offline discovery catalog |
+| `algraf-reason` | Verification, comparison, counterexamples and optimization |
+| `algraf-bench` | Benchmark workloads, reports and baseline comparisons |
 | `algraf-lsp` | tower-lsp backend, document cache, LSP transport |
 | `algraf-cli` | The `algraf` binary: arg parsing, command dispatch, I/O |
 | `algraf-wasm` | Browser/WASM runtime over the driver and render pipeline |

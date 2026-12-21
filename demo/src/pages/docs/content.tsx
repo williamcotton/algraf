@@ -672,7 +672,8 @@ algraf --version`}</code></pre>
             <p>
               For a development build, run <Code>cargo install --locked --path crates/algraf-cli</Code>{" "}
               from the repository root. With both installs present, the first executable on your
-              PATH wins. The reasoning commands require version 1.2.0 or later.
+              <Code>PATH</Code> wins. If a command is missing, check which binary runs
+              with <Code>type -a algraf</Code> and list its commands with <Code>algraf --help</Code>.
             </p>
           </>
         ),
@@ -703,7 +704,7 @@ algraf render examples/astronauts.ag --output ages.svg`}</code></pre>
           <>
             <p>
               Search by what you want to draw, then open a topic or edit an example.
-              This page uses the same offline catalog as <Code>algraf describe</Code> in 1.3.0.
+              This page and <Code>algraf describe</Code> use the same offline catalog.
             </p>
             <React.Suspense fallback={<p>Loading topics…</p>}>
               <Discovery />
@@ -778,7 +779,7 @@ algraf optimize examples/astronauts.ag --json`}</code></pre>
       },
       {
         id: "migration",
-        title: "Move an older chart to v1",
+        title: "Update an older chart",
         body: (
           <p>
             Start with <Code>Chart</Code>. Remove old version pins and keep any required features.

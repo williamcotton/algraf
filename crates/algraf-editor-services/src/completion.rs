@@ -561,7 +561,7 @@ fn declaration_value_items(
     match (decl, active_key) {
         ("Space", "missing") => ["gap", "zero", "omit"]
             .into_iter()
-            .map(|s| value_item(&format!("\"{s}\""), "Algraf 1.0 missing-cell policy"))
+            .map(|s| value_item(&format!("\"{s}\""), "Missing-cell policy"))
             .collect(),
         ("Algraf", "version") => vec![value_item(
             "\"1.0\"",

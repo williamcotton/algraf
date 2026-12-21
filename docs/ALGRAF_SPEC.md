@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.3.0 (offline language discovery)
+Status: 1.3.1 (documentation and discovery)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -18,29 +18,26 @@ Chart(data: "financials.csv") {
 }
 ```
 
-The algebra defines the visual space.
+The algebra defines the space. The block defines the scope. Each
+geometry draws inside its inherited space. The Rust compiler parses
+and validates the chart, supplies editor feedback, evaluates data,
+trains scales and emits SVG.
 
-The block defines scope.
+Start directly with `Chart`. An optional [source header](#301-language-version)
+can declare features or pin the language. Compiler releases and language
+versions are independent.
 
-The geometry draws inside the inherited space.
-
-The Rust binary parses, validates, serves editor intelligence, evaluates data, trains scales, and emits SVG.
-
-The specification is intentionally detailed.
-
-It is written to support implementation without relying on the original chat conversation.
-
-[Algraf 1.3.0](V1_3_0_PLAN.md) adds [offline language discovery](#2212-describe-command)
-and a small project skill. [Algraf 1.2.0](V1_2_0_SPEC.md) adds five native commands for reasoning
-about graphics. It retains the [1.1.0 language](V1_1_0_SPEC.md) across all front ends.
-Start a chart directly with `Chart`. A source header (§30.1) can declare
-features or confirm the language version. The release number and language
-version are independent. Earlier releases are available at their Git tags.
-
-[§39](#39-structural-algebra-in-10) defines the structural algebra and
-includes a [migration table](#398-migration). See the [mathematical
-reference](ALGRAF_ALGEBRA.md), [architecture and ADTs](V1_ARCHITECTURE_CHANGES.md)
-and [release plan](V1_3_0_PLAN.md).
+- [Structural algebra](#39-structural-algebra) defines the operators and
+  their interaction with data. The [mathematical reference](ALGRAF_ALGEBRA.md)
+  develops the laws through examples.
+- [Offline discovery](#2212-describe-command) covers searching the language
+  catalog and writing runnable examples. The [reasoning commands](V1_2_0_SPEC.md)
+  explain, compare and verify charts.
+- The [migration table](#398-migration) and [language changes](V1_1_0_SPEC.md)
+  describe how to update older charts.
+- The [architecture guide](V1_ARCHITECTURE_CHANGES.md) maps the language to
+  the Rust workspace. See [release planning](#304-release-planning) for
+  feature history and the [current plan](V1_3_1_PLAN.md).
 
 The keyword `MUST` means required behavior.
 
@@ -88,9 +85,7 @@ The keyword `CST` means concrete syntax tree.
 
 The keyword `IR` means intermediate representation.
 
-The initial implementation target is a single Rust executable named `algraf`.
-
-The executable supports at least two modes.
+The `algraf` executable shares its analysis and rendering pipeline across commands.
 
 `algraf render` renders a source file to SVG.
 
@@ -202,9 +197,10 @@ Algraf MUST support a single-binary installation story.
 
 Algraf MUST support deterministic SVG output.
 
-Algraf MUST support CSV input in the first implementation.
+Algraf MUST support CSV input.
 
-Algraf SHOULD support other tabular inputs later.
+Algraf SHOULD support a range of tabular formats through a shared data
+model (§10).
 
 Algraf SHOULD keep syntax stable once examples are published.
 
@@ -232,45 +228,24 @@ axis value readouts) through inert mark metadata, emitted plot/axis geometry,
 and a fixed, audited runtime; static SVG stays script-free by default (spec
 §14.25, §24.6, §29.3).
 
-Algraf MAY support raster output through a separate backend in later versions.
-
-Algraf MAY support SQL-backed data sources in later versions.
-
-Algraf MAY support a WebAssembly runtime in later versions.
-
-Algraf MAY support IDE preview panes in later versions.
+Hosts MAY provide additional capabilities according to their environment.
+See [raster output](#246-render-execution-boundary),
+[local SQLite queries](#1012-sqlite-sources),
+[WebAssembly](#247-browser--wasm-runtime) and
+[editor previews](#2118-preview-rendering).
 
 ## 3. Non-Goals
 
-Algraf is not a general-purpose programming language.
+Algraf describes charts. Data preparation, spreadsheet calculations and
+general-purpose programming belong in the host or data source. Local
+SQLite queries require the `sql` feature and a capable host (§10.12).
 
-Algraf is not a spreadsheet formula language.
+Chart source cannot execute arbitrary code, define functions, mutate
+variables, run loops, branch on conditions or import modules. Network
+data fetching is disabled by default.
 
-Algraf is not a replacement for SQL.
-
-Algraf is not initially a replacement for ggplot2, plotnine, or Vega-Lite.
-
-Algraf does not initially execute arbitrary user code.
-
-Algraf does not initially support user-defined functions.
-
-Algraf does not initially support mutable variables.
-
-Algraf does not initially support loops.
-
-Algraf does not initially support conditional statements.
-
-Algraf does not initially support dynamic imports.
-
-Algraf does not initially support network data fetching by default.
-
-Algraf does not initially support database query execution.
-
-Algraf does not initially support animated SVG.
-
-Algraf does not initially support HTML canvas.
-
-Algraf does not initially support WebGL.
+Hosts can draw a scene on a canvas or with WebGL using the draw list
+(§24.6). Algraf does not generate animated SVG.
 
 Algraf supports *declarative* interactivity as opt-in metadata and emitted
 chart geometry (tooltips, hover highlighting, host-owned click emitters, and
@@ -280,13 +255,10 @@ plot/axis elements. Algraf does not support event-handler source, an embedded
 scripting language, or user-authored runtime code; static SVG remains
 script-free unless interactive output is explicitly requested.
 
-Algraf does not initially support automatic statistical inference beyond explicitly specified statistics.
-
-Algraf does not initially support arbitrary theme scripting.
-
-Algraf does not initially support plugin execution.
-
-Algraf does not initially support every grammar-of-graphics feature from Wilkinson's GPL.
+Authors select statistical transformations explicitly. Automatic
+inference beyond those transformations, arbitrary theme scripts and
+plugin execution are outside the language. Algraf implements a subset
+of the ideas in Wilkinson's Grammar of Graphics.
 
 ## 4. Core Concepts
 
@@ -308,7 +280,7 @@ A chart MAY later produce multiple pages or panels.
 
 A chart MUST have a deterministic root viewport.
 
-A chart MUST be the top-level construct in version 0.1.
+Each `Chart` MUST appear at document scope.
 
 ### 4.2 Space
 
@@ -318,7 +290,7 @@ A space has exactly one algebraic expression.
 
 A space owns zero or more geometry declarations.
 
-A space MAY own local scale, guide, or annotation declarations in later versions.
+A space MAY contain local scale and guide declarations and annotation marks.
 
 A geometry inside a space inherits the nearest parent space.
 
@@ -333,10 +305,10 @@ along a radius (spec §16.16). Polar accepts two further arguments:
 - `innerRadius`: a number in `[0, 1)`, the fraction of the maximum radius left
   empty at the center (`0` = pie, `> 0` = donut). Out-of-range or non-numeric
   values are `E1903`.
-- `startAngle` (since 0.31): a number of degrees in `[-360, 360]` (default `0`),
+- `startAngle`: a number of degrees in `[-360, 360]` (default `0`),
   rotating the angular origin clockwise from 12 o'clock. Out-of-range or
   non-numeric values are `E1909`.
-- `direction` (since 0.31): `"clockwise"` (default) or `"counterclockwise"`, the
+- `direction`: `"clockwise"` (default) or `"counterclockwise"`, the
   angular sweep sense. Invalid values are `E1910`.
 
 `coords` MUST be `"cartesian"` or `"polar"` (otherwise `E1901`). Polar requires a
@@ -351,8 +323,8 @@ x axis and `b` trains the physical y axis. Scale declarations, guide
 declarations, render metadata, draw-list axes, and interaction sidecars MUST
 interpret `axis: x` and `axis: y` as those physical screen axes.
 
-Version 0.46.0 removes frame-operator calls from source algebra. A source such
-as `transpose(a * b)` MUST NOT be lowered or rendered through a compatibility
+Source algebra excludes frame-operator calls. An expression such as
+`transpose(a * b)` MUST NOT be lowered or rendered through a compatibility
 path. It MUST emit `E1912`; when the operand is a valid two-dimensional
 Cartesian frame, diagnostics SHOULD include the physical-order replacement
 (`b * a`) as help text.
@@ -462,11 +434,11 @@ The default resolution order SHOULD be:
 4. Symbol reference where the property explicitly accepts chart symbols, such as `Space(..., data: bins)`.
 5. Diagnostic if unresolved.
 
-User-facing enum-valued options MUST use string literals in version 0.1.
+User-facing enum-valued options MUST use string literals.
 
 Examples include `Bar(layout: "stack")`, `Smooth(method: "lm")`, and `Theme(name: "minimal")`.
 
-Bare identifiers MUST NOT be accepted as enum values for ordinary properties in version 0.1.
+Bare identifiers MUST NOT be accepted as enum values for ordinary properties.
 
 If a user writes `Bar(layout: stack)`, the analyzer MUST produce a diagnostic suggesting `Bar(layout: "stack")`.
 
@@ -536,7 +508,7 @@ The initial implementation MUST ship with `minimal`.
 
 The initial implementation SHOULD ship with `classic`, `light`, `dark`, and `void`.
 
-Version 0.42.0 MUST also ship neutral presentation presets `gray`, `bw`, and
+Algraf MUST ship neutral presentation presets `gray`, `bw`, and
 `linedraw`.
 
 ## 5. Syntax Overview
@@ -677,7 +649,7 @@ Chart(data: "demographics.csv") {
 }
 ```
 
-Since version 0.88.0, one-sided violins and `Sina` points support ridgeline
+One-sided violins and `Sina` points support ridgeline
 distribution charts:
 
 ```ag
@@ -764,9 +736,6 @@ Block comments are trivia: like line comments they MUST be preserved in the
 CST, MAY be omitted from the AST, and the formatter SHOULD preserve them near
 their original logical position.
 
-> Promoted from v0.1 (where block comments were optional) to a v0.2.0
-> requirement; see `docs/V0_2_PLAN.md`.
-
 ### 6.4 Identifiers
 
 Identifiers name declarations, keywords, geometry types, property keys, and data columns.
@@ -782,8 +751,6 @@ Identifiers are case-sensitive.
 Keywords are reserved where grammar expects keywords.
 
 Data columns with spaces, punctuation, reserved words, or other non-identifier characters MUST be referenced with quoted column identifiers.
-
-Quoted column identifiers are part of version 0.1.
 
 Quoted column identifiers use backticks.
 
@@ -803,13 +770,13 @@ Double quotes are always string literals.
 
 Backticks inside quoted identifiers MUST be escaped with a backslash.
 
-Version 0.20.0 quoted identifiers MUST also support Unicode scalar escapes in
+Quoted identifiers MUST also support Unicode scalar escapes in
 the form `\u{...}`. Quoted identifiers MUST NOT support string-only control
 escapes such as `\n` or `\t`.
 
 ### 6.5 Keywords
 
-The following identifiers are reserved in version 0.1:
+The following identifiers are reserved:
 
 `Algraf`
 
@@ -861,7 +828,7 @@ identifiers.
 are syntactically valid, though style guides SHOULD discourage them because
 they are visually confusing.
 
-`Algraf` introduces the optional source header in version 0.20.0 and is
+`Algraf` introduces the optional source header and is
 reserved only at top level before the first `Chart`.
 
 Reserved words MUST NOT be used as plain column identifiers.
@@ -890,7 +857,7 @@ Required escape sequences:
 
 `\\`
 
-Version 0.20.0 MUST support Unicode scalar escapes in string literals:
+Algraf MUST support Unicode scalar escapes in string literals:
 `\u{...}`. The escape body MUST contain one to six ASCII hex digits and MUST
 decode to a valid Unicode scalar value.
 
@@ -950,7 +917,7 @@ Scientific notation SHOULD be supported:
 
 Negative numbers SHOULD lex as a signed number when the minus appears immediately before digits.
 
-There is no binary subtraction operator in version 0.1.
+There is no binary subtraction operator.
 
 ### 6.9 Boolean Literals
 
@@ -1030,7 +997,7 @@ Diagnostics MUST include source spans.
 
 ## 7. Grammar
 
-This grammar is normative for version 0.1 except where marked implementation-defined.
+This grammar is normative except where marked implementation-defined.
 
 The grammar is expressed as pseudo-EBNF.
 
@@ -1051,8 +1018,8 @@ Trivia is not represented as typed AST children.
 
 A source file MUST contain at least one chart block.
 
-Since version 0.46.1, a source file MAY contain document-scope `Table`
-declarations before or between chart blocks. Since version 0.91.0, a source
+A source file MAY contain document-scope `Table`
+declarations before or between chart blocks. A source
 file MAY also contain document-scope `let` declarations before, between, or
 after document-scope `Table` and `Chart` items. Document-scope tables and lets
 are visible to every chart in the file; document-scope tables use the same
@@ -1127,7 +1094,7 @@ annotations outside the plot area, such as direct end-labels on a slope chart.
 With no axes they set the margin exactly and MAY be `0`, letting an embedded
 sparkline bleed to the viewport edge.
 
-`Chart` MUST NOT include `theme` as a shorthand in version 0.1.
+`Chart` MUST NOT include `theme` as a shorthand.
 
 Themes are declared with `Theme(name: "minimal")` inside the chart body.
 
@@ -1260,13 +1227,13 @@ The derived table name MUST be unique among derived tables.
 
 The derived table name MUST NOT conflict with reserved keywords.
 
-Since version 0.47.0, a `Derive` MAY include `from name` before `=`. The `name`
+A `Derive` MAY include `from name` before `=`. The `name`
 MUST resolve to a chart-scoped named table or derived table. If omitted, the
 stat reads the chart's primary table.
 
 The stat call name is PascalCase.
 
-Version 0.1 MUST support `Bin`.
+Algraf MUST support `Bin`.
 
 Example:
 
@@ -1340,7 +1307,7 @@ This grammar admits algebra expressions as property values.
 
 Semantic analysis decides whether algebra is allowed for that property.
 
-Version 0.1 SHOULD allow only identifiers or literals for most geometry properties.
+Algraf SHOULD allow only identifiers or literals for most geometry properties.
 
 ### 7.6 Declarations
 
@@ -1416,13 +1383,13 @@ stray separator — MUST produce diagnostic `E0021`. Maps are accepted only wher
 a property documents map support (currently a categorical color `Scale`'s
 `range:` and `labels:`, spec §16.13); used elsewhere they produce `E1606`.
 
-Since version 0.92.0, a `VariableRef` is the only value-position spelling for
+A `VariableRef` is the only value-position spelling for
 referencing a `let` binding. The `$` MUST be followed immediately by an
 identifier; `$ name` is malformed. The reference span used by diagnostics and
 editor features MUST include the `$`. `$name` is not accepted in algebra frames,
 stat input lists, table names, or declaration names.
 
-**Temporal literals (since version 0.31).** `datetime("…")` and `date("…")` are
+**Temporal literals.** `datetime("…")` and `date("…")` are
 typed value constructors written as a call value with a single quoted string
 argument. They parse their contents with the same conservative automatic rules as
 schema inference (§10.3) and yield a UTC-equivalent instant; `date(...)` truncates
@@ -1470,10 +1437,9 @@ document-scope item, chart-body item, and space-body item.
 The bound value MUST be a constant: a string, number, boolean, null literal, or
 an array of those (spec §7.8). Column mappings, algebra expressions, the `stdin`
 sentinel, and references to other variables MUST produce diagnostic `E1701`.
-Version 0.1 of variables intentionally excludes user-defined functions and
-column shadowing; the first cut is constant values only.
+Variables cannot define functions or shadow columns.
 
-Version 0.20.0 also permits a `let` binding to hold a `Style(...)` fragment:
+A `let` binding can also hold a `Style(...)` fragment.
 
 ```ag
 let muted = Style(fill: "#6b7280", alpha: 0.55)
@@ -1485,9 +1451,8 @@ inside a geometry call applies a style fragment at that source position; later
 explicit properties or later style fragments override earlier expanded
 properties.
 
-Version 0.91.0 permits document-scope `let` bindings to hold `Theme(...)`
-values. Since version 0.92.0, a document-bound theme is referenced with the
-same sigiled value syntax as other bindings: `Theme(base: $name)`.
+Document-scope `let` bindings can hold `Theme(...)` values. Use
+`Theme(base: $name)` to reference a document-bound theme.
 `Theme(...)` values in chart-scope and space-scope `let` declarations remain
 invalid constants and MUST emit `E1701`.
 
@@ -1513,7 +1478,7 @@ Chart(data: "penguins.csv") {
 
 ### 7.11 Glyph Declaration
 
-A `Glyph` declaration (since version 0.71) is a chart-scoped, reusable,
+A `Glyph` declaration is a chart-scoped, reusable,
 chart-valued mark template. It supersedes the removed `Inset` block.
 
 ```ebnf
@@ -1616,7 +1581,7 @@ Expression `(x * y) / group` MUST produce a facet-wrap layout by default.
 
 Facets MUST share x and y scales by default.
 
-Version 0.41 MUST support panel-local facet scales through
+Algraf MUST support panel-local facet scales through
 `Layout(facetScales: "fixed" | "free-x" | "free-y" | "free")`. `"fixed"` is
 the default and shares both axes; `"free-x"` trains x panel-locally and shares
 y; `"free-y"` shares x and trains y panel-locally; `"free"` trains both axes
@@ -1627,7 +1592,7 @@ Facet columns MUST be chosen automatically when not specified.
 
 Facet column count MAY be overridden with `Layout(facetColumns: n)`.
 
-Version 0.41 MUST support facet grids through `Layout(facetRows: col,
+Algraf MUST support facet grids through `Layout(facetRows: col,
 facetCols: col)`. Either side MAY be omitted; when both are present the renderer
 lays panels out row-major over the row-domain cross product with the
 column-domain. Empty combinations MUST still reserve a panel. `facetRows` and
@@ -1656,18 +1621,19 @@ membership. Extents and connections are binary. Bare chains emit E1308.
 
 ### 8.7.1 Removed Frame Operator Calls
 
-Version 0.46.0 removes prefix frame-operator calls from source algebra. The
-parser MAY retain a recovered call-shaped CST node so diagnostics and editor
+Prefix frame-operator calls are invalid in source algebra. The parser
+MAY retain a recovered call-shaped CST node so diagnostics and editor
 code actions can target legacy source, but the analyzer MUST NOT treat any
 call-shaped frame expression as a valid frame.
 
-The removed v0.33 spelling:
+For example, the following expression MUST emit `E1912` and MUST NOT lower
+to `b * a`.
 
 ```ag
 transpose(a * b)
 ```
 
-MUST emit `E1912` and MUST NOT lower to `b * a`. An unknown call such as
+An unknown call such as
 `flip(a * b)`, an empty call such as `transpose()`, and a malformed call in
 frame position MUST also emit `E1912`.
 
@@ -1776,7 +1742,7 @@ resolved settings
 
 statistical transform if any
 
-Geometries do not define child scopes in version 0.1.
+Geometries do not define child scopes.
 
 ### 9.4 Name Resolution
 
@@ -1802,7 +1768,7 @@ In `Point(shape: "circle")`, `"circle"` is a string literal used as an enum-valu
 
 If a property accepts both column mappings and enum values, unquoted identifiers MUST resolve only as column mappings.
 
-Enum values MUST be written as strings in version 0.1.
+Enum values MUST be written as strings.
 
 ### 9.5 Inheritance
 
@@ -1873,14 +1839,12 @@ Quoted identifiers MUST be used to reference keyword-like column names.
 
 ### 10.1 Initial Data Source Model
 
-Version 0.1 supports CSV files. Version 0.7 adds TSV, JSON, and NDJSON files
-(spec §10.2). Version 0.43 adds native CLI Parquet loading (spec §10.13).
-Version 0.57 adds Arrow IPC stream loading for caller-provided data
-(spec §10.14). All formats load into the same dataframe abstraction and behave
-identically downstream once materialized.
+Algraf reads CSV, TSV, JSON and NDJSON (§10.2). The native CLI can
+also load Parquet (§10.13) and accept Arrow IPC streams as caller-provided
+data (§10.14). All formats use the same dataframe abstraction once loaded.
 
 `Chart(data: "path.csv")` resolves `path.csv` relative to the source file
-directory by default. Since version 0.46.1, `Chart(data: name)` MAY instead
+directory by default. `Chart(data: name)` MAY instead
 name a visible `Table`; in that case the table's source is the chart's primary
 data source. If `Chart` omits its argument list and a visible `Table main = ...`
 exists, `main` is used as the primary source.
@@ -1898,8 +1862,7 @@ re-open a filesystem path. Parquet MUST have native path and byte APIs; native
 filesystem paths SHOULD use the Parquet reader's path/chunk interface rather
 than first buffering the entire file into a `Vec<u8>`.
 
-Version 0.8 and later geospatial releases add geospatial **source constructors**
-on the same seam, selected explicitly rather than by extension (spec §10.11):
+Geospatial **source constructors** select the loader explicitly (§10.11).
 `GeoJson("path")` loads a GeoJSON `FeatureCollection`,
 `Shapefile("path.shp")` loads an ESRI shapefile bundle, and
 `TopoJson("path.topojson", object: "name")` loads a TopoJSON topology object.
@@ -1907,14 +1870,14 @@ They MAY appear wherever a data source is accepted — for example
 `Chart(data: GeoJson("us.geojson"))` and `Table counties = Shapefile("us.shp")`.
 A source constructor's path is its first positional string argument.
 
-Version 0.21 adds `Sqlite("path.db", "SELECT ... ORDER BY ...")` on the same
-source-expression seam (spec §10.12). It MAY appear in `Chart(data:)` and in
+`Sqlite("path.db", "SELECT ... ORDER BY ...")` queries a local database
+(§10.12). It MAY appear in `Chart(data:)` and in
 `Table name = ...` only when the source header enables `features: ["sql"]`.
 The first positional string is a local database path; the second positional
 string is the SQL query.
 
-Version 0.43 adds `Parquet("path.parquet")` on the same source-expression seam
-(spec §10.13). It MAY appear in `Chart(data:)` and in `Table name = ...`.
+`Parquet("path.parquet")` selects the native Parquet loader (§10.13).
+It MAY appear in `Chart(data:)` and in `Table name = ...`.
 The `.parquet` and `.parq` extensions also select the Parquet loader.
 
 `Chart(data: input)` reads caller-provided primary data. In the CLI, caller
@@ -1957,11 +1920,11 @@ The same option also overrides extension inference for a primary
 `--data <path>` override. Path-backed chart declarations continue to select
 format by source syntax or file extension.
 
-`Chart` MUST include `data` in version 0.1 even when the CLI supplies `--data`.
+The CLI `--data` option overrides the chart's primary source. The chart
+MUST still declare its data source, either explicitly or through the
+`Table main` rule (§10.10).
 
-The CLI `--data` option is an override of the source declaration, not a replacement for it.
-
-Version 0.1 MUST NOT support reading both Algraf source and CSV data from the same standard input stream in a single command.
+Algraf MUST NOT support reading both Algraf source and CSV data from the same standard input stream in a single command.
 
 If the source path is `-`, then `--data -` MUST produce a CLI usage error.
 
@@ -2033,8 +1996,8 @@ explicit `--data-format` first; without it, the driver MUST sniff Arrow IPC
 stream and Parquet magic bytes, SHOULD reject sniffed Arrow IPC file bytes with
 a deterministic unsupported-format diagnostic, and MUST then fall back to CSV.
 Sniffing MUST preserve all consumed bytes before handing the stream to the
-selected decoder. JSON and NDJSON caller input require explicit `--data-format`
-in version 0.57; text sniffing for those formats is deferred.
+selected decoder. JSON and NDJSON caller input require explicit `--data-format`.
+Text sniffing for those formats is deferred.
 
 #### 10.2.2 TSV
 
@@ -2113,7 +2076,7 @@ empty or null
 
 If a column has mixed numeric and string values, infer `Mixed` and prefer categorical unless a continuous scale is required.
 
-Version 0.75.0: a column whose non-missing values would otherwise infer
+A column whose non-missing values would otherwise infer
 `Mixed` from only temporal and string cells MUST infer `Temporal` when the
 temporal cells form the majority and the unparseable cells are at most 10% of
 the non-missing values. The unparseable cells become missing and the loader
@@ -2137,20 +2100,20 @@ Empty values SHOULD be represented as missing.
 
 Missing values SHOULD be skipped by geometries unless the geometry has explicit missing-value behavior.
 
-Temporal inference is required in version 0.1.
+Temporal inference is required.
 
-Version 0.1 temporal inference MUST recognize RFC3339 timestamps.
+Temporal inference MUST recognize RFC3339 timestamps.
 
-Version 0.1 temporal inference MUST recognize ISO dates in `YYYY-MM-DD` form.
+Temporal inference MUST recognize ISO dates in `YYYY-MM-DD` form.
 
-Version 0.1 temporal inference MUST recognize ISO datetimes without time zone in `YYYY-MM-DDTHH:MM:SS` form.
+Temporal inference MUST recognize ISO datetimes without time zone in `YYYY-MM-DDTHH:MM:SS` form.
 
-Version 0.1 temporal inference SHOULD recognize ISO datetimes with a space separator in `YYYY-MM-DD HH:MM:SS` form.
+Temporal inference SHOULD recognize ISO datetimes with a space separator in `YYYY-MM-DD HH:MM:SS` form.
 
-Version 0.20.0 temporal inference MUST also recognize strict minute-precision
+Temporal inference MUST also recognize strict minute-precision
 naive datetimes in `YYYY-MM-DD HH:MM` form.
 
-Version 0.28.0 temporal inference MUST additionally recognize the following
+Temporal inference MUST additionally recognize the following
 unambiguous automatic forms:
 
 - ISO-like datetimes `YYYY-MM-DDTHH:MM`, `YYYY-MM-DDTHH:MM:SS`,
@@ -2165,7 +2128,7 @@ Automatic inference MUST NOT guess ambiguous localized date orders such as
 `01/02/2026`, `02-01-2026`, two-digit years, bare years, bare year-month values,
 or time-only values.
 
-Version 0.28.0 MUST support chart-body explicit temporal parse declarations:
+Algraf MUST support chart-body explicit temporal parse declarations:
 
 ```ag
 Parse(column: started_at, as: "datetime", format: "%m/%d/%Y %I:%M %p", timezone: "UTC")
@@ -2182,7 +2145,7 @@ accepts `"seconds"`, `"milliseconds"`, `"microseconds"`, and `"nanoseconds"`.
 `timezone:` applies to naive datetime parses and MUST support `"UTC"` and fixed
 offsets such as `"+02:00"` or `"-05:30"`.
 
-Version 0.31.0 MUST also support, on `timezone:`, named IANA zones such as
+Algraf MUST support, on `timezone:`, named IANA zones such as
 `"America/Chicago"`. An IANA zone interprets a *naive* declared datetime (one
 whose selected pattern produces no offset) at the specific local instant,
 applying that zone's rules including daylight saving, and resolves it to a
@@ -2191,14 +2154,14 @@ DST-aware scale arithmetic is introduced (§16.4). A local time that is ambiguou
 or does not exist (a DST transition) fails to parse for that cell. An
 unrecognized zone name is `E1014`.
 
-Version 0.31.0 MUST support a time-only `format:` (e.g. `"%H:%M"`) when an
+Algraf MUST support a time-only `format:` (e.g. `"%H:%M"`) when an
 `anchor:` argument supplies a date (a string parsed by the §10.3 automatic
 rules); each time is combined with the anchor date, interpreted in the declared
 `timezone:`. Without an anchor, a time-only format leaves cells unparsed.
 Automatic inference of time-only columns stays rejected (a temporal scale needs a
 date anchor). An invalid `anchor:` date is `E1014`.
 
-Version 0.31.0 MUST support `onError:` on `Parse(...)` with `"warn"` (default),
+Algraf MUST support `onError:` on `Parse(...)` with `"warn"` (default),
 `"error"`, or `"missing"`. `"warn"` keeps the aggregated-warning behavior below;
 `"missing"` coerces failures to missing without a warning; `"error"` turns any
 per-column parse failure into a blocking diagnostic (`E1019`). An invalid
@@ -2211,7 +2174,7 @@ and failure count.
 
 Temporal inference MUST distinguish date-only columns from datetime columns where all non-missing values are date-only.
 
-If a column mixes date-only values and datetime values, version 0.1 MUST infer a datetime column and lift date-only values to midnight at `00:00:00`.
+If a column mixes date-only values and datetime values, Algraf MUST infer a datetime column and lift date-only values to midnight at `00:00:00`.
 
 Naive datetime values without an offset MUST be interpreted as timezone-free Gregorian timestamps.
 
@@ -2219,7 +2182,7 @@ Naive datetime values MUST NOT be interpreted in the user's local timezone.
 
 RFC3339 datetime values with offsets MUST be converted to UTC instants for ordering and scale mapping.
 
-If a column mixes naive datetime values and offset-aware RFC3339 datetime values, version 0.1 MUST convert offset-aware values to UTC instants and treat naive values as UTC-equivalent instants for scale mapping.
+If a column mixes naive datetime values and offset-aware RFC3339 datetime values, Algraf MUST convert offset-aware values to UTC instants and treat naive values as UTC-equivalent instants for scale mapping.
 
 The analyzer SHOULD emit a warning when a column mixes naive and offset-aware datetime values.
 
@@ -2252,7 +2215,7 @@ pub enum DataType {
 
 ### 10.5 Data Frame
 
-Version 0.1 MUST use a homegrown columnar dataframe.
+The runtime MUST use an internal columnar dataframe.
 
 The dataframe implementation MUST be internal to the runtime.
 
@@ -2288,13 +2251,13 @@ Full row maps SHOULD NOT be the primary storage format.
 
 Future Polars integration:
 
-Polars MAY be added behind an optional feature after version 0.1.
+Polars MAY be added behind an optional feature in the future.
 
 Polars MUST NOT become required for the core parser, LSP, or SVG renderer.
 
 Polars-backed execution MUST preserve diagnostics, category ordering, missing-value behavior, and SVG determinism.
 
-As of version 0.43, scalar cell access remains available for compatibility and
+Scalar cell access remains available for compatibility and
 final mark property resolution, but scale training and built-in stats SHOULD use
 pre-resolved column views or table scans instead of repeated name lookup plus
 dynamic scalar reads.
@@ -2330,7 +2293,7 @@ The validity bitmap is the source of missingness. The stored sentinel value used
 for a missing scalar cell MUST NOT be observable through `value`, `ColumnView`, or
 `Table::scan`. String and geometry columns MAY keep `Vec<Option<T>>` storage.
 
-As of version 0.19, concrete `DataFrame` ownership is limited to the data
+Concrete `DataFrame` ownership is limited to the data
 crate, driver load results, CLI/LSP preview handoff, and renderer materialized
 stat outputs. Parser, syntax, semantic analysis, and ordinary LSP analysis MUST
 continue to use schemas and IR rather than dataframe internals. Renderer
@@ -2375,7 +2338,7 @@ Derived table names MUST NOT shadow the primary data source.
 
 Derived table columns are referenced like ordinary columns inside spaces bound to that derived table.
 
-Since version 0.47.0, a derived declaration MAY read from a named table or
+A derived declaration MAY read from a named table or
 another derived table in the same chart by spelling `from name` before `=`.
 
 If `from name` is omitted, the derived declaration MUST read from the chart's
@@ -2421,7 +2384,7 @@ pub enum DataValue {
     Float(f64),
     Temporal(DateTimeValue),
     String(String),
-    Geometry(geo_types::Geometry<f64>), // since 0.8 (spec §10.11)
+    Geometry(geo_types::Geometry<f64>), // spec §10.11
 }
 ```
 
@@ -2456,9 +2419,8 @@ continue to supply bytes where host APIs only expose bytes. The synchronous
 provider MUST NOT add network access, environment-variable access, command
 execution, async operations, or caching policy.
 
-Version 0.35 removes the unused async loading adapter. A future async driver
-boundary MAY be reintroduced, but it MUST mirror the synchronous local-source
-surface and MUST NOT add new source kinds, network access, environment-variable
+A future async driver boundary MAY be introduced. It MUST mirror the
+synchronous local-source surface and MUST NOT add new source kinds, network access, environment-variable
 access, command execution, or cache policy.
 
 SQLite sources are local file sources. They MUST open databases read-only, MUST
@@ -2473,8 +2435,8 @@ The LSP SHOULD cap schema preview read size.
 
 ### 10.9 Schema Cache
 
-A schema cache maps a data source to its resolved schema. Since version 0.16
-the cache is owned by the `driver` crate so the LSP, tests, and future callers
+A schema cache maps a data source to its resolved schema. The `driver`
+crate owns the cache so the LSP, tests and other callers
 share one keying and invalidation policy; the LSP holds a concrete instance
 (spec §21.3). The cache stores schemas and load errors only — never full data
 frames.
@@ -2522,7 +2484,7 @@ Hover source previews SHOULD reuse the same cached, bounded schema-sampling
 path. A hover MAY include a few raw source rows for compact CSV/TSV previews,
 but the sample MUST be bounded, labeled provisional, and omitted when the source
 is unavailable, unsupported for row preview, or too large for the editor path.
-Since version 0.48.0, this same preview behavior MUST apply to the path string
+This same preview behavior MUST apply to the path string
 inside recognized source constructors such as `Parquet("file.parquet")` and
 `TopoJson("map.topojson", object: "name")`, for both chart primary sources and
 named table sources. Constructor-backed previews MAY omit raw rows when the
@@ -2543,7 +2505,7 @@ exactly as it binds to a derived table; the space's algebra and geometry
 properties resolve their columns against that table's schema. Named tables stay
 behind the dataframe boundary (§10.5): the parser, semantics, LSP, and renderer
 gain no source-specific knowledge beyond the table's name and resolved schema.
-Since version 0.48.0, LSP hover on a named table declaration name,
+LSP hover on a named table declaration name,
 `Chart(data: name)`, `Space(..., data: name)`, or
 `Derive output from name = ...` reference MUST identify the named table and show
 its sampled schema when one is available. The hover SHOULD include the source
@@ -2557,8 +2519,8 @@ visible. These primary-table spellings do not change `Space(data:)`: a space
 with no `data:` reads the primary table, while `Space(..., data: name)` reads
 the named table directly.
 
-Named tables are independent overlays: version 0.6 defines no join or relational
-operation between tables. When two compatible spaces overlay but back onto
+Named tables support independent overlays. An overlay does not join the rows
+of the contributing tables. When two compatible spaces overlay but back onto
 different tables, their shared position scales MUST be unioned across all
 contributing tables so the layers align (spec §17.5).
 
@@ -2571,7 +2533,7 @@ diagnostics, not emitted by the current driver.)
 
 ### 10.11 Geometry Values (Simple Features)
 
-Since version 0.8, a column MAY hold spatial **geometry** (the Simple Features
+A column MAY hold spatial **geometry** (the Simple Features
 model). Geometry is its own data type, distinct from continuous and categorical:
 
 - `DataType::Geometry` MUST report `is_continuous() == false` and
@@ -2638,7 +2600,7 @@ geometry type is `E1805`. The table-specific source diagnostics `E1106` and
 
 ### 10.12 SQLite Sources
 
-Version 0.21 supports local SQLite data sources behind the `sql` feature gate:
+Algraf supports local SQLite data sources behind the `sql` feature gate:
 
 ```ag
 Algraf(features: ["sql"])
@@ -2688,7 +2650,7 @@ practical.
 
 ### 10.13 Parquet Sources
 
-Version 0.43 supports native CLI Parquet sources:
+Algraf supports native CLI Parquet sources:
 
 ```ag
 Chart(data: Parquet("events.parquet")) {
@@ -2717,7 +2679,7 @@ unsupported nested, dictionary, list, struct, binary, decimal, and other
 non-scalar Arrow shapes MUST be reported as `String` columns rather than
 rejected during metadata inspection. Materializing unsupported arrays that
 cannot be appended as UTF-8 or large UTF-8 strings MUST fail through `E1020`
-rather than panic. In version 0.96.0, Parquet Float16 columns are advertised as
+rather than panic. Parquet Float16 columns are advertised as
 `Float` by schema reads but value materialization fails through `E1020`.
 Unsigned integer values too large for `i64` MAY be saturated or rejected, but the
 chosen behavior MUST be deterministic.
@@ -2740,7 +2702,7 @@ browser/WASM Parquet loading are deferred.
 
 ### 10.14 Arrow IPC Stream Caller Data
 
-Version 0.57 supports Apache Arrow IPC stream input for caller-provided primary
+Algraf supports Apache Arrow IPC stream input for caller-provided primary
 data. The promoted format name is `arrow-stream`.
 
 `arrow-stream` is a data-loader format, not new Algraf source syntax. It is
@@ -2748,8 +2710,8 @@ selected by `--data-format arrow-stream`, by the optional `arrow` alias, by an
 embedded host's explicit data-format override, or by caller-input sniffing. It
 MUST work for `--data -`, `Chart(data: input)`, `Chart(data: stdin)`, and a
 primary `--data <path>` override paired with `--data-format arrow-stream`.
-Path-backed source extension inference does not select Arrow IPC streams in
-version 0.57; a chart path such as `Chart(data: "events.arrow")` continues to
+File extensions do not select Arrow IPC streams. A chart path such as
+`Chart(data: "events.arrow")` continues to
 use the extension policy in §10.2.1 unless a CLI/host override supplies the
 format.
 
@@ -2771,7 +2733,7 @@ fail through `E1021` rather than panic. Unsigned integer values too large for
 `i64` MAY be saturated or rejected, but the chosen behavior MUST be
 deterministic.
 
-Since version 0.96.0, Parquet and Arrow IPC stream readers MUST share the
+Parquet and Arrow IPC stream readers MUST share the
 internal Arrow `RecordBatch` conversion path in `algraf-data`. The shared path
 MUST keep the Parquet fallback policy and Arrow stream error policy explicit,
 and it MUST NOT expose Arrow, Parquet, or IPC symbols through parser,
@@ -2780,8 +2742,8 @@ public `algraf-data` conversion API.
 
 Malformed Arrow IPC streams, invalid stream schemas, truncated batches, and
 Arrow IPC reader errors MUST fail through `E1021`. Sniffed Arrow IPC file bytes
-MUST fail through `E1022` in version 0.57 because the promoted interop boundary
-is the stream format. Sniffed Parquet bytes MAY be loaded when Parquet support
+MUST fail through `E1022` because only the Arrow stream format is supported.
+Sniffed Parquet bytes MAY be loaded when Parquet support
 is enabled; otherwise they fail through the existing Parquet diagnostic path.
 
 The Arrow IPC stream reader MAY materialize the full stream before rendering.
@@ -2794,8 +2756,8 @@ Algraf distinguishes four cache kinds:
 
 - A **schema cache** stores schemas and stable load errors. It is implemented in
   the driver and keyed by `DataSourceKey` plus `SourceFingerprint` (§10.9).
-- A **full-frame cache** would store loaded table data. It is deferred in
-  version 0.19 because no current caller reuses full frames without changing
+- A **full-frame cache** would store loaded table data. It is deferred
+  because no current caller reuses full frames without changing
   one-shot CLI behavior or increasing editor memory pressure.
 - A **render-result cache** would store SVG or a planned render scene. It is
   deferred because render output depends on source text, data fingerprints,
@@ -3549,7 +3511,7 @@ Argument-list recovery MUST stop at `,`, `)`, `}`, a known chart-body keyword, o
 
 Algebra recovery MUST stop at `)`, `,`, `{`, `}`, `Space`, `Derive`, `Scale`, `Guide`, `Theme`, `Layout`, a known geometry call name, or EOF.
 
-Since version 0.100.0, misspelled block-keyword recovery MUST retag an
+Misspelled block-keyword recovery MUST retag an
 identifier only when it has the same first character as the keyword ignoring
 ASCII case and its Unicode-aware, case-insensitive edit distance from the
 keyword is no greater than two. The adaptive closest-match threshold used for
@@ -3587,7 +3549,7 @@ These partial AST shapes are part of the LSP contract and SHOULD have fixtures.
 
 ### 12.18 Incremental Parsing
 
-Version 0.1 MAY reparse whole files.
+The parser MAY reparse whole files.
 
 The parser SHOULD be written so incremental parsing can be added later.
 
@@ -3860,7 +3822,7 @@ pub enum QqDistributionIr { Normal }
 
 The explicit `Derive` stat-option parser and high-level geometry lowering MUST produce `StatOptionsIr` through the same defaulting path, so invalid settings keep identical diagnostic codes and spans regardless of which surface produced them. The renderer MUST read `StatOptionsIr` directly rather than looking up string keys.
 
-Version 0.1 MUST support `StatKind::Bin` for explicit `Derive` declarations.
+Algraf MUST support `StatKind::Bin` for explicit `Derive` declarations.
 
 Other stat kinds MAY be exposed through high-level geometries before they are exposed through `Derive`.
 
@@ -3997,11 +3959,11 @@ and is drawn per segment (spec §16.8). For all other geometries `strokeWidth`
 remains a numeric literal. A `strokeWidth` (or `size`) scale mapped to a
 non-numeric column is `E1607`.
 
-Since version 0.8 the registry MUST include a `Geo` geometry (spec §14.23),
+The registry MUST include a `Geo` geometry (spec §14.23),
 supported only in a spatial space. Its properties are `fill` (column or color),
 `stroke` (color), `strokeWidth` (number), and `alpha` (number).
 
-Since version 0.71 the analyzer resolves a call head `Name(...)` inside a
+The analyzer resolves a call head `Name(...)` inside a
 `Space` body in this order:
 
 1. a built-in geometry from the geometry registry, else
@@ -4111,7 +4073,7 @@ The diagnostic MUST make clear that `colour` is not an alias because `fill` and 
 
 If aliases are supported later, they MUST resolve to explicit `fill` or `stroke` behavior rather than introducing a separate `color` aesthetic.
 
-Version 0.1 MUST avoid property aliases.
+The property registry MUST avoid aliases.
 
 ### 13.13 Type Diagnostics
 
@@ -4175,9 +4137,9 @@ Information diagnostics provide guidance.
 
 Hints provide editor-only suggestions.
 
-Version 0.1 CLI render MUST fail on errors.
+The CLI renderer MUST fail on errors.
 
-Version 0.1 CLI render MAY proceed on warnings.
+The CLI renderer MAY proceed on warnings.
 
 ### 13.17 Semantic Analysis Phases
 
@@ -4332,7 +4294,7 @@ Default shape:
 
 circle
 
-Version 0.3.0 point shapes are:
+Point shapes are:
 
 circle
 
@@ -4353,7 +4315,7 @@ Point MUST skip rows with missing x, or with missing y in 2D spaces.
 
 Point SHOULD skip rows with non-finite x or y after scale mapping.
 
-Version 0.41 point marks MAY use deterministic position adjustments. `jitter:
+Point marks MAY use deterministic position adjustments. `jitter:
 [x, y]` offsets the point by a stable, row-index-derived value in
 `[-0.5, 0.5)` times the requested x/y amount. On continuous and temporal axes
 the amount is in data units; on band and nested-band axes it is a fraction of
@@ -4422,11 +4384,11 @@ Line MUST break paths on missing coordinates rather than connecting across gaps.
 `Line` MUST accept a column-mapped `strokeWidth` (spec §13.8, §16.8); when
 mapped, the width is drawn per segment as in `Path`.
 
-Since version 0.36.0, `Line` MUST accept `dash: "solid" | "dotted" |
+`Line` MUST accept `dash: "solid" | "dotted" |
 "dashed"`. The default is solid. The presets map to deterministic backend
 dash patterns; arbitrary SVG dash arrays are not accepted. User-facing
 `lineCap`, `lineJoin`, and miter-limit properties are deferred and MUST NOT be
-accepted as geometry properties in this version.
+accepted as geometry properties.
 
 #### 14.3.1 Path
 
@@ -4449,7 +4411,7 @@ When `strokeWidth` is a column mapping, `Path` (and `Line`) MUST emit a separate
 segment per adjacent pair of points, each with a width derived from its
 endpoints' scaled values (spec §16.8).
 
-Version 0.23.0 MUST support `taper: true` on `Line`/`Path`, which renders a
+Algraf MUST support `taper: true` on `Line`/`Path`, which renders a
 mapped-`strokeWidth` series as a single filled polygon (a "tapered ribbon")
 instead of per-segment strokes. The polygon offsets the polyline by ±½ the
 scaled `strokeWidth` at each vertex along the per-vertex miter normal; miter
@@ -4459,11 +4421,11 @@ rendering. `taper` has no effect when `strokeWidth` is constant (the series
 falls back to a plain stroked line). Grouping, missing values, and group
 boundaries follow the same rules as the per-segment path.
 
-Since version 0.36.0, `Path` MUST accept the same `dash` presets as `Line`.
+`Path` MUST accept the same `dash` presets as `Line`.
 
 ### 14.4 Step Lines as Path Vertices
 
-Algraf does not expose a `Step` geometry in version 0.36.0. Step lines are
+Algraf does not expose a `Step` geometry. Step lines are
 expressed as a derived primitive table plus `Path`:
 
 ```ag
@@ -4474,7 +4436,7 @@ Space(day * units, data: step_rows) {
 ```
 
 `StepVertices` is specified as a derived stat in §15.15. It is the normative
-source-level feature for step lines in this version. A future `Step` convenience
+source-level feature for step lines. A future `Step` convenience
 geometry MAY be added only if it lowers byte-for-byte to `StepVertices` plus
 `Path`.
 
@@ -4655,7 +4617,7 @@ Bar MUST treat negative values according to stack rules.
 
 Positive and negative stacks SHOULD be separated around baseline.
 
-Version 0.85.0: a Cartesian `Bar` MUST render when exactly one physical
+A Cartesian `Bar` MUST render when exactly one physical
 position axis is temporal and the other physical axis is continuous numeric,
 provided the temporal axis has an active `tickInterval` (§16.11). The interval
 is the temporal slot width. `Bar` MUST paint an inset band inside that slot
@@ -4696,10 +4658,10 @@ positions, not bucket widths; without an active
 When a temporal-position `Bar` cannot render because no active bucket interval
 is available, `R0002` SHOULD include targeted help asking the author to declare
 `Scale(axis: ..., tickInterval: "...")` for elapsed-time bars or
-`Scale(axis: ..., type: "categorical")` for ordinal bucket bars. The v0.84.3
-categorical override path remains unchanged.
+`Scale(axis: ..., type: "categorical")` for ordinal bucket bars. The categorical
+override still selects discrete bars.
 
-Version 0.84.3: when a Cartesian `Bar` cannot render because the trained space
+When a Cartesian `Bar` cannot render because the trained space
 does not contain exactly one categorical position axis and one continuous value
 axis, or a temporal position axis with an active bucket interval, the `R0002`
 diagnostic SHOULD include help pointing authors to `Scale(axis: x, type:
@@ -4708,7 +4670,7 @@ temporal bucket columns that should be rendered as discrete bars. This
 diagnostic help MUST NOT imply that data loading reshapes or retypes the backing
 column.
 
-Version 0.77.0: for `stack` and `fill` layouts, the default legend order for
+For `stack` and `fill` layouts, the default legend order for
 the stacked categorical aesthetic MUST follow rendered visual stack order
 rather than raw scale/domain order (§19.5). Stack accumulation order continues
 to control geometry placement from the baseline outward.
@@ -4761,7 +4723,7 @@ alpha
 Histogram computes counts by bin.
 
 Histogram produces an internal Cartesian frame of bin position by count by
-default. Since version 0.46.0, `orientation: "vertical" | "horizontal"` selects
+default. `orientation: "vertical" | "horizontal"` selects
 which physical axis is synthesized: vertical maps bins to physical x and count
 to physical y; horizontal maps count to physical x and bins to physical y.
 `orientation` defaults to `"vertical"`.
@@ -4775,7 +4737,7 @@ Histogram omits fill, the group drives the categorical fill scale.
 Group order follows first appearance. A temporal input with a within-bin
 group MUST emit E1404. Use `Space(value / cohort)` for separate panels.
 
-Version 0.77.0: the stacked form's default `fill` legend MUST follow the
+The stacked form's default `fill` legend MUST follow the
 rendered visual stack order of the generated stacked bars (§19.5), including
 through the pre-stacked `Rect` desugaring below. The dodged form keeps
 scale/domain legend order.
@@ -4901,11 +4863,11 @@ Frequency polygon shares binning with histogram.
 
 It renders bin centers connected by lines.
 
-Version 0.3.0 MUST advertise `FreqPoly` in the registry.
+Algraf MUST advertise `FreqPoly` in the registry.
 
 `FreqPoly` MUST use the same `Bin` stat and bin settings as `Histogram`.
 
-Since version 0.46.0, `FreqPoly` accepts `orientation: "vertical" |
+`FreqPoly` accepts `orientation: "vertical" |
 "horizontal"` with the same default and generated-axis semantics as
 `Histogram`. Vertical orientation renders a `Line` over `bin_center * count`.
 Horizontal orientation renders a `Line` over `count * bin_center`. `FreqPoly`
@@ -4913,8 +4875,6 @@ with `orientation` in a two-dimensional Cartesian frame MUST remain invalid
 (`E1302`); `orientation` is not a synonym for swapping physical axes.
 
 ### 14.9 Density
-
-> Promoted from a v0.1 `MAY` to a v0.2.0 requirement; see `docs/V0_2_PLAN.md`.
 
 Syntax:
 
@@ -4930,7 +4890,7 @@ One numeric dimension, including compatible tagged alternatives.
 Density computes a kernel density estimate of the input column and renders it
 as a filled area from the curve down to a zero baseline.
 
-Version 0.2.0 MUST advertise `Density` in the registry and implement the KDE
+Algraf MUST advertise `Density` in the registry and implement the KDE
 described in §15.11.
 
 `Density` accepts `bandwidth` (positive number) and `n` (grid points, at least
@@ -4968,7 +4928,7 @@ Supported methods:
 
 `lm`
 
-`loess` MUST be implemented in version 0.23
+`loess` MUST be implemented
 
 Default method:
 
@@ -4978,14 +4938,14 @@ Smooth computes predicted values.
 
 Smooth renders a line.
 
-Version 0.23.0 MUST support `method: "loess"`, locally weighted degree-1
+Algraf MUST support `method: "loess"`, locally weighted degree-1
 regression with tricube weights. The neighborhood fraction is set by
 `span: number` in `(0, 1]` (default `0.75`); larger spans are smoother. `span`
 applies only to `loess`; pairing it with `method: "lm"` MUST emit `E1404`. Loess
 output MUST be deterministic and independent of platform locale or any
 randomization.
 
-Version 0.23.0 MUST support `se: true`, which draws a confidence band around the
+Algraf MUST support `se: true`, which draws a confidence band around the
 fitted line (a filled polygon, drawn beneath the line, using the `fill` color
 when given or the stroke color otherwise). The band half-width is `1.96` times
 the standard error of the fit under a normal approximation (≈ 95%). The band is
@@ -4998,7 +4958,7 @@ Inherit structural groups (§39.3). Use `by species` for separate fits with `str
 
 Smooth MUST report diagnostic if x or y is non-continuous for `lm`.
 
-Since version 0.36.0, Smooth MUST accept `dash: "solid" | "dotted" |
+Smooth MUST accept `dash: "solid" | "dotted" |
 "dashed"` for the fitted line. The confidence band emitted by `se: true` is a
 filled polygon and is not dashed. The default dash style is solid.
 
@@ -5035,7 +4995,7 @@ maximum whisker
 Whiskers extend to the most extreme observation within `1.5 · IQR` of the
 quartiles.
 
-Version 0.23.0: observations beyond the `1.5 · IQR` fences MUST render as small
+Observations beyond the `1.5 · IQR` fences MUST render as small
 open circles centered on the box ("outliers"). `outliers: true` is the default;
 `outliers: false` suppresses them. Outlier order MUST follow the sorted group so
 output stays deterministic.
@@ -5054,7 +5014,7 @@ outliers (boolean, default true)
 
 Boxplot MUST group by the categorical position coordinate and nested coordinate.
 
-Since version 0.100.0, Boxplot width calculation MUST keep the mark width finite
+Boxplot width calculation MUST keep the mark width finite
 and within the available categorical bandwidth. When bandwidth is at least one
 pixel, the existing one-pixel minimum visible width applies; when bandwidth is
 below one pixel, the lower clamp bound MUST not exceed the bandwidth.
@@ -5076,7 +5036,7 @@ continuous x by categorical y
 
 Violin computes density per group.
 
-Version 0.3.0 MUST advertise `Violin` in the registry.
+Algraf MUST advertise `Violin` in the registry.
 
 Violin MUST support categorical x by continuous y spaces and continuous x by
 categorical y spaces.
@@ -5107,7 +5067,7 @@ while the distribution values map to x.
 
 If implemented, quantile lines MUST be deterministic.
 
-Since version 0.100.0, Violin density widths MUST stay finite and within the
+Violin density widths MUST stay finite and within the
 available categorical bandwidth, including sub-pixel bands.
 
 ### 14.12.1 Sina
@@ -5125,7 +5085,7 @@ categorical x by continuous y
 
 continuous x by categorical y
 
-Version 0.88.0 MUST advertise `Sina` in the registry.
+Algraf MUST advertise `Sina` in the registry.
 
 `Sina` MUST support the same grouped distribution frames as `Violin`. It
 computes one Gaussian KDE per category using the same deterministic defaults as
@@ -5144,7 +5104,7 @@ hash-map iteration order.
 `Sina` accepts `fill`, `alpha`, and `size` visual settings. It draws circular
 markers and does not draw outlines.
 
-Since version 0.100.0, `Sina` point-spread widths MUST stay finite and within
+`Sina` point-spread widths MUST stay finite and within
 the available categorical bandwidth, including sub-pixel bands.
 
 ### 14.13 Ribbon
@@ -5258,7 +5218,7 @@ Tile maps fill to a fill scale.
 
 Tile computes cell rectangles from x and y band scales.
 
-Version 0.90.0 MUST support optional `width` and `height` numeric settings on
+Algraf MUST support optional `width` and `height` numeric settings on
 `Tile`. Each setting is a finite band fraction in `(0, 1]`; omitted values
 default to `1.0`. Cartesian tiles MUST stay centered in their resolved x/y band
 cell and paint `bandwidth * width` by `bandheight * height`. Polar annular
@@ -5311,11 +5271,11 @@ A mapped non-numeric cell contributes a zero offset.
 `dy` — offsets the rendered text vertically, in pixels, with the same literal-or-
 column semantics as `dx`.
 
-`nudge` — since version 0.41, a numeric array `[dx, dy]` that offsets text in
+`nudge` — a numeric array `[dx, dy]` that offsets text in
 pixels, after resolving its inherited or explicit coordinates. It composes with
 `dx`/`dy`.
 
-`nudgeData` — since version 0.41, a numeric array `[dx, dy]` in data units. The
+`nudgeData` — a numeric array `[dx, dy]` in data units. The
 renderer converts the values through the trained x/y axes before applying
 pixel-space `nudge` and `dx`/`dy`. On band axes the value is a band-width
 fraction. `nudgeData` is ignored for polar and spatial spaces.
@@ -5331,7 +5291,7 @@ keeps each adjusted group within the plot's horizontal extent when the estimated
 group fits. The result MUST be deterministic: within a column or row, labels are
 laid out to maintain stable non-overlap while minimizing displacement from their
 targets, with stable ordering. Connector lines and arbitrary two-dimensional
-force layout are not provided in this version.
+force layout are unsupported.
 
 Text also accepts `fill`, `alpha`, and `size`.
 
@@ -5342,13 +5302,13 @@ across SVG and draw-list output. `format` requires a numeric label column; using
 it with a non-numeric label, a literal-only label, an unknown format string, or
 with `timeFormat` MUST emit `E1908`.
 
-`timeFormat` (since 0.31) — string literal naming a temporal format (the §19.4
+`timeFormat` — string literal naming a temporal format (the §19.4
 named or custom chrono-style patterns). When `label:` maps a temporal column,
 each label renders that column's UTC instant with the format instead of its
 default text. Applied to a non-temporal `label:`, or with an unknown/invalid
 format, it emits `E1907`.
 
-Label boxes are expressed as `Rect` plus `Text` in version 0.36.0. The rectangle
+Label boxes are expressed as `Rect` plus `Text`. The rectangle
 bounds MUST be data columns or literals supplied by the author. Auto-sized
 padded labels are deferred until the renderer has text measurement semantics.
 
@@ -5395,7 +5355,7 @@ It spans the plot x range.
 
 HLine accepts `dash: "solid" | "dotted" | "dashed"`. The default is solid.
 
-Version 0.82.0 MUST support callout-badge controls on the `label:` of `HLine`
+Algraf MUST support callout-badge controls on the `label:` of `HLine`
 and `VLine` (§14.18 lists the shared rules):
 
 - `labelPosition` — string literal selecting where the label sits along the
@@ -5434,7 +5394,7 @@ It spans the plot y range.
 
 VLine accepts `dash: "solid" | "dotted" | "dashed"`. The default is solid.
 
-Version 0.82.0: `VLine` accepts the same `label:` callout-badge controls
+`VLine` accepts the same `label:` callout-badge controls
 described in §14.17 (`labelPosition`, `labelShape`, `labelFill`, `labelStroke`).
 For `VLine` the badge rides at the `"top"` (default) or `"bottom"` of the rule,
 centered on the line. Two `VLine`s with `label: "1"`/`label: "2"`, `labelShape:
@@ -5456,7 +5416,7 @@ Supported spaces:
 
 Segment maps literal endpoints through scales.
 
-Version 0.23.0 MUST support column mappings for `x`, `y`, `xend`, and `yend` in
+Algraf MUST support column mappings for `x`, `y`, `xend`, and `yend` in
 addition to literals. When any endpoint is a column mapping, Segment draws one
 segment per data row from `(x, y)` to `(xend, yend)`; when all four are literals
 it draws a single annotation segment. Mapped numeric and temporal endpoints map
@@ -5467,13 +5427,11 @@ skipped, with a single aggregated `R0002` warning reporting the skipped count.
 This makes Segment suitable for slope and dumbbell charts where `Line` is not a
 natural fit.
 
-Since version 0.36.0, Segment MUST accept `dash: "solid" | "dotted" |
+Segment MUST accept `dash: "solid" | "dotted" |
 "dashed"`. The default is solid. Dash is a literal stroke style only; mapped
 stroke-style scales and legends are deferred.
 
 ### 14.19.1 Interval Sugar
-
-> Since version 0.37.0.
 
 Syntax:
 
@@ -5513,8 +5471,7 @@ Visual settings lower to the component primitives. `stroke`, `strokeWidth`,
 `stroke`, `alpha`, `size`, and `shape` apply to the `PointRange` point layer
 where accepted. `CrossBar` sends `fill`, `stroke`, `strokeWidth`, and `alpha`
 to the rectangle body and `stroke`, `strokeWidth`, `dash`, and `alpha` to the
-middle segment. Component primitive interaction behavior is used; composite
-interaction metadata is not introduced in version 0.37.0.
+middle segment. Each primitive supplies its own interaction metadata.
 
 The explicit derived-table primitive form and the promoted sugar form MUST
 produce byte-for-byte identical SVG, draw-list JSON, raster output, and
@@ -5566,7 +5523,7 @@ The registry MUST be data-driven enough that LSP docs and completions can use th
 
 Future plugin geometry support MUST be carefully sandboxed.
 
-Version 0.1 SHOULD keep built-in geometries compiled into the binary.
+Algraf SHOULD keep built-in geometries compiled into the binary.
 
 ### 14.23 Geo
 
@@ -5581,8 +5538,8 @@ Supported spaces:
 Spatial (a `Space` over a geometry column, spec §16.15)
 
 `Geo` is a **polymorphic** mark: it dispatches on each row's geometry value and
-projects every coordinate through the spatial scale before emitting SVG. Since
-version 0.8 it MUST render:
+projects every coordinate through the spatial scale before emitting SVG.
+It MUST render the following geometry types.
 
 - `Point` / `MultiPoint` → `<circle>` markers,
 - `LineString` / `MultiLineString` → an unfilled `<path>` (stroked polyline),
@@ -5601,13 +5558,11 @@ planar Cartesian space.
 
 Cartesian polygon recipes SHOULD use geometry-typed data: prebuild GeoJSON,
 TopoJSON, Shapefile, or another geometry source, then render with
-`Space(geom) { Geo(...) }`. A row-oriented x/y `Polygon` geometry is deferred in
-version 0.36.0 because hole policy, missing-value breaks, subgroup ordering, and
+`Space(geom) { Geo(...) }`. A row-oriented x/y `Polygon` geometry is deferred
+because hole policy, missing-value breaks, subgroup ordering, and
 backend parity are not specified for that surface.
 
 ### 14.24 Graticule
-
-> Since version 0.22.
 
 Syntax:
 
@@ -5636,8 +5591,6 @@ A `Graticule` outside a spatial space — a planar Cartesian space with no
 `projection:` — is `E1804`.
 
 ### 14.24.1 Image
-
-> Since version 0.46.0.
 
 Syntax:
 
@@ -5714,8 +5667,6 @@ ratio inside the legend swatch box.
 
 ### 14.25 Declarative Interactions
 
-> Since version 0.30.
-
 Geometries that draw one filled mark per datum MAY carry declarative
 *interaction* metadata. Interactions are **data attached to marks, never
 executable source**: there is no event-handler syntax, expression language, or
@@ -5734,9 +5685,9 @@ mark. The renderer formats a deterministic, locale-independent sequence of
 per-row value identifies the marks that emphasize together on hover (for
 example, the categorical `fill` field also shown in the legend).
 
-`On(event: "click", emit: column)` — since version 0.64.0, an inert event
+`On(event: "click", emit: column)` — an inert event
 emitter attached to the immediately preceding per-datum mark in the same
-`Space`. `event` MUST be the string literal `"click"` in this version. `emit`
+`Space`. `event` MUST be the string literal `"click"`. `emit`
 MUST name a column whose per-row value the host can read from the sidecar. `On`
 MUST NOT create a drawable layer, affect scale training, or contain callbacks,
 scripts, URLs, routing names, state references, or expressions. Algraf emits
@@ -5774,10 +5725,8 @@ draw-list representation in §24.6, and the opt-in interactive SVG runtime in
 
 ### 14.26 Z-Field Graphics
 
-> Since version 0.38.0.
-
-Algraf does not introduce source-level `Contour`, `ContourFilled`, `Raster`, or
-`Summary2D` geometries in version 0.38.0. Z-field graphics are expressed as
+Algraf does not expose source-level `Contour`, `ContourFilled`, `Raster`, or
+`Summary2D` geometries. Z-field graphics are expressed as
 derived tables plus existing primitive marks:
 
 - regular raster-like fields use explicit `Rect` bounds, or `Tile` when the
@@ -5790,14 +5739,14 @@ derived tables plus existing primitive marks:
 
 These forms MUST train `fill`, `stroke`, and legend scales exactly like any
 other primitive layer over the produced columns. No interpolation keyword is
-accepted in this version; raster recipes are nearest-cell / explicit-cell
+accepted. Raster recipes are nearest-cell / explicit-cell
 renderings. A future convenience geometry MAY be added only if it lowers to the
 corresponding derived-table form before rendering and produces identical SVG,
 draw-list, raster, and interaction sidecar bytes.
 
 ### 14.27 Glyph Mark
 
-> Since version 0.71.0. Supersedes the removed `Inset` block.
+Glyphs replace the legacy `Inset` block.
 
 A **glyph** is a chart-valued mark: a chart-scoped `Glyph` declaration (§7.11)
 invoked inside a `Space` body with ordinary geometry-call syntax. A glyph mark
@@ -5891,8 +5840,6 @@ domain (e.g. a categorical color `range:` map) always merge regardless of
 
 #### Glyph-body aesthetic scales
 
-> Since version 0.72.
-
 A `Glyph` body MAY contain a `Scale(size: col, range: [min, max], label: "…")`
 declaration. Column resolution for such a scale uses the glyph's `data:` table
 — the same row context the glyph body's inner `Space` sees — so a column that
@@ -5976,7 +5923,7 @@ Stats MUST not read files.
 
 Stats SHOULD preserve source row indices where practical.
 
-Since version 0.93.0, built-in render stats SHOULD build output dataframes
+Built-in render stats SHOULD build output dataframes
 through shared deterministic stat column helpers. Primitive-construction
 passthrough uses strict integer writes: a float value written to an
 integer-typed passthrough output cell remains missing rather than rounded.
@@ -6017,15 +5964,15 @@ Derived stat declarations MUST produce an output schema.
 
 The output schema MUST be available before spaces using `data: bins` are analyzed.
 
-Since version 0.47.0, derived stat declarations MAY depend on derived tables in
+Derived stat declarations MAY depend on derived tables in
 the same chart only through explicit `from` references, subject to the acyclic
 dependency rules in §10.6.
 
 When no `from` source exists, derived stats read from the primary data table.
 
 Computed stat variables are ordinary named output columns on derived tables.
-Algraf MUST NOT expose an `after_stat(...)` expression language in version
-0.40. A high-level statistical geometry, when supported, MUST document the
+Algraf MUST NOT expose an `after_stat(...)` expression language.
+A high-level statistical geometry, when supported, MUST document the
 equivalent `Derive` output columns and primitive geometry lowering. LSP hover
 and completion MUST expose the output schema for every validated `Derive`.
 
@@ -6033,7 +5980,7 @@ and completion MUST expose the output schema for every validated `Derive`.
 
 Identity behavior is table binding. Users render the original table by omitting
 `data:` or by binding `Space(..., data: table_name)` to an existing table.
-Version 0.40 does not expose a named `Identity(...)` derived stat because it
+Algraf does not expose a named `Identity(...)` derived stat because it
 would duplicate ordinary table binding without creating useful columns.
 
 Point, Line, Rect, Area, Ribbon, Tile, Text, HLine, VLine, and Segment usually use identity stat.
@@ -6067,7 +6014,7 @@ produce one vertical jump whose height reflects their multiplicity.
 ### 15.4.3 QQ Stat
 
 `Qq(value, distribution: "normal", reference: true)` computes quantile-quantile
-rows for one numeric input column. Version 0.40 MUST support only
+rows for one numeric input column. Algraf MUST support only
 `distribution: "normal"`; other distribution families are deferred. Missing,
 null, and non-finite values are skipped. Sample values are sorted ascending.
 
@@ -6144,9 +6091,9 @@ last interval open-ended. Values below the first break, missing values, and
 non-finite values produce null class cells. Output row order matches source row
 order because the transform appends a column rather than summarizing rows.
 
-Quantile regression is deferred past version 0.40. Boxplot, violin quantile
+Quantile regression is deferred. Boxplot, violin quantile
 lines, `Summary`, and `SummaryBin` cover deterministic distribution-summary
-use cases without adding a model dependency or WASM footprint in this release.
+use cases without adding a model dependency to the WASM runtime.
 
 ### 15.5 Count Stat
 
@@ -6252,7 +6199,7 @@ Bin stat MUST output `bin_start`, `bin_end`, `bin_center`, and `count`.
 
 Bin stat SHOULD output `density`.
 
-Version 0.23.0: when the Bin stat receives a second, categorical group column
+When the Bin stat receives a second, categorical group column
 (the grouped-`Histogram` desugaring, spec §14.5), it MUST bin every group over
 the same shared edges and emit one row per `(bin, group)`, adding the group key
 column, the pre-stacked `stack_lower`/`stack_upper` y-bounds, and the per-group
@@ -6271,13 +6218,13 @@ For numeric inputs, bin boundary columns are numeric.
 
 For temporal inputs, bin boundary columns are temporal if temporal binning is implemented.
 
-Version 0.1 MUST support numeric binning.
+Algraf MUST support numeric binning.
 
-Version 0.2.0 MUST support temporal binning for `Bin` and `Histogram`.
+Algraf MUST support temporal binning for `Bin` and `Histogram`.
 
 For temporal inputs, `bins`, `boundary`, and `closed` use the same interval assignment semantics as numeric binning over UTC-equivalent microsecond instants.
 
-Version 0.20.0 MUST support calendar-aware temporal bins with
+Algraf MUST support calendar-aware temporal bins with
 `interval: "<unit>"` on `Bin`, `Histogram`, and `FreqPoly`. Supported units are
 `minute`, `hour`, `day`, `week`, `month`, `quarter`, and `year`. `interval` is
 valid only for temporal inputs and MUST NOT be combined with `bins`,
@@ -6296,7 +6243,7 @@ Smooth stat computes fitted y values.
 
 Method `lm` fits linear regression.
 
-Version 0.23.0: method `loess` fits locally weighted degree-1 regression with
+Method `loess` fits locally weighted degree-1 regression with
 tricube weights and a neighborhood fraction set by `span` in `(0, 1]` (default
 `0.75`). The result MUST be deterministic. `span` paired with `lm` MUST emit
 `E1404`.
@@ -6309,7 +6256,7 @@ y
 
 group
 
-Version 0.23.0: when `se: true`, the Smooth stat MUST append `ymin`, `ymax`, and
+When `se: true`, the Smooth stat MUST append `ymin`, `ymax`, and
 `se` columns, where `se` is the standard error of the fitted `y` and
 `ymin`/`ymax` are `y ∓ 1.96 · se` (a ≈95% band under a normal approximation).
 Without `se`, only `x` and `y` (and `group` when grouped) are emitted. A
@@ -6338,7 +6285,7 @@ ymax
 
 outlier values MAY be separate.
 
-Version 0.1 MUST use Hyndman and Fan Type 7 quantiles, matching the default quantile method used by R.
+The boxplot statistic MUST use Hyndman and Fan Type 7 quantiles, matching the default quantile method used by R.
 
 Boxplot whiskers MUST extend to the most extreme data points within `1.5 * IQR` of the first and third quartiles.
 
@@ -6375,8 +6322,6 @@ emit warning count in render metadata.
 do not warn for every row.
 
 ### 15.11 Density Stat
-
-> Promoted to a v0.2.0 requirement; see `docs/V0_2_PLAN.md`.
 
 The Density stat computes a Gaussian kernel density estimate over a numeric
 input column.
@@ -6445,8 +6390,6 @@ Both stats accept `bins`, which MUST be at least 1 and defaults to 30.
 
 ### 15.13 Geometry-Producing Stats
 
-> Since version 0.22.
-
 Two derived stats consume a geometry column and produce a geometry column,
 bridging spatial data into the derived-table model (§15.3):
 
@@ -6469,8 +6412,6 @@ single geometry column; a non-geometry input is `E1404`. `Centroid` takes no
 settings; an unknown `Simplify` setting or a negative `tolerance` is `E1404`.
 
 ### 15.14 Spatial Join
-
-> Since version 0.22.
 
 `SpatialJoin(geom, table: regions, predicate: "within")` joins a point geometry
 column against a chart-scoped polygon `Table` by spatial predicate, appending the
@@ -6499,8 +6440,6 @@ Chart(data: GeoJson("stations.geojson")) {
   is deterministic.
 
 ### 15.15 Primitive-Construction Stats
-
-> Since version 0.36.0.
 
 Primitive-construction stats generate ordinary rows for existing primitive marks
 instead of introducing ggplot-compatible mark aliases.
@@ -6550,8 +6489,6 @@ MUST be an integer in `[2, 1024]`. The control point is the source segment
 midpoint plus `curvature * segment_length` along the left-hand perpendicular;
 sampling includes both endpoints and is deterministic.
 
-> Since version 0.37.0.
-
 `IntervalSegments(position, lower, upper, orientation: "vertical" |
 "horizontal", capWidth: n)` emits primitive `Segment` endpoint rows. Vertical
 orientation maps `position` to `x`/`xend` and `lower`/`upper` to `y`/`yend`;
@@ -6583,8 +6520,6 @@ output ordering. They do not create stroke-style legends, position adjustments,
 or source-level aliases such as `geom_step`, `geom_curve`, or `linetype`.
 
 ### 15.16 Z-Field Stats
-
-> Since version 0.38.0.
 
 Z-field stats consume numeric x/y coordinates plus either a third positional
 numeric input or a named `z:` numeric column. Missing z input is `E1406`,
@@ -6643,7 +6578,7 @@ columns are:
 All z-field stats are pure, read no external resources, and MUST return stable
 row ordering independent of input row order. Their output schemas MUST be
 available to analysis, completion, hover, and inlay-hint code before render-time
-materialization. Contour labels are not automatic in version 0.38.0; authors MAY
+materialization. Contour labels are not automatic. Authors MAY
 overlay `Text` using separately derived or authored label positions.
 
 ## 16. Scale Training
@@ -6674,20 +6609,10 @@ guide models
 
 ### 16.2 Position Scale Types
 
-Supported position scales:
+Position scales support continuous linear and categorical band mappings.
+Algraf MUST also implement temporal linear, `log10` and `sqrt` position scales.
 
-continuous linear
-
-categorical band
-
-temporal linear MUST be implemented in version 0.1
-
-log10 MUST be implemented in version 0.2
-
-sqrt MUST be implemented in version 0.23
-
-`reverse: true` for position axes MUST be supported since version 0.2.0
-(§16.13).
+`reverse: true` for position axes MUST be supported (§16.11).
 
 ### 16.3 Continuous Scale
 
@@ -6721,7 +6646,7 @@ If value is zero, use `[-0.5, 0.5]` or implementation-defined default.
 
 A temporal scale maps date or datetime values to pixel range.
 
-Temporal scales are required in version 0.1.
+Temporal scales are required.
 
 Temporal domains are represented internally as normalized temporal values.
 
@@ -6737,33 +6662,32 @@ Temporal scales MUST preserve the distinction between date-only values and datet
 
 If a column mixes date-only and datetime values, the scale treats the column as datetime and formats labels as datetimes.
 
-Version 0.1 temporal scale mapping MUST NOT perform timezone-aware calendar arithmetic.
+Temporal scale mapping MUST NOT perform timezone-aware calendar arithmetic.
 
-Daylight-saving transitions MUST NOT affect temporal scale positions in version 0.1.
+Daylight-saving transitions MUST NOT affect temporal scale positions.
 
-Accepted version 0.1 input formats are defined in section 10.3.
+Accepted input formats are defined in section 10.3.
 
 Temporal ticks SHOULD use nice calendar intervals.
 
-Version 0.28.0 temporal ticks SHOULD use a deterministic calendar and clock
+Temporal ticks SHOULD use a deterministic calendar and clock
 interval ladder before falling back to numeric interpolation. The ladder SHOULD
 include millisecond, second, minute, hour, day, week, month, and year boundaries
 where the microsecond representation supports them. Tick counts MUST remain
 bounded and deterministic.
 
-Version 0.75.0 extends the automatic ladder between its daily and yearly
-rungs. Spans between roughly two weeks and four months MUST offer
+Spans between roughly two weeks and four months MUST offer
 Monday-anchored week boundaries (1- and 2-week strides). Month boundaries MUST
 offer 1-, 2-, 3-, and 6-month strides counted on the epoch month grid
 (January 1970), so multi-month strides keep the same calendar phase every year
 (a 3-month stride reads January/April/July/October). Year boundaries MUST
 extend their stride ladder far enough (through at least 1000-year strides)
-that century-scale domains stay on calendar boundaries. After this extension
-the equal-spaced numeric fallback MUST be unreachable for date-precision
+that century-scale domains stay on calendar boundaries. The
+equal-spaced numeric fallback MUST be unreachable for date-precision
 domains spanning at least two calendar days; it remains only as a final
 safety net.
 
-Version 0.75.0 default temporal tick labels MUST adapt to tick granularity
+Default temporal tick labels MUST adapt to tick granularity
 when no explicit `timeFormat` or `labels:` apply: ticks that all fall on
 year starts read `%Y` (`2024`), ticks that all fall on month starts read
 `%Y-%m` (`2024-04`), and other day-aligned ticks read `%Y-%m-%d`. Ticks with
@@ -6784,7 +6708,7 @@ date-only labels may use `Jan 02` or `2026-01-02`.
 
 hourly labels may use `Jan 02 15:04`.
 
-sub-second labels are not required in version 0.1.
+sub-second labels are not required.
 
 ### 16.5 Categorical Band Scale
 
@@ -6816,7 +6740,7 @@ band center
 
 band width
 
-Version 0.84.3: a categorical band axis whose backing column is temporal MAY
+A categorical band axis whose backing column is temporal MAY
 format tick labels with `Guide(axis:, timeFormat:)` (§19.4). This formatting is
 presentation-only: the band domain and interaction metadata continue to use the
 deterministic category keys defined for `Scale(axis:, type: "categorical")`
@@ -6881,7 +6805,7 @@ Fill and stroke:
 
 categorical palette or continuous gradient.
 
-Continuous fill and stroke gradients are required in version 0.1.
+Continuous fill and stroke gradients are required.
 
 Continuous fill and stroke domains MUST support numeric and temporal columns.
 
@@ -6923,7 +6847,7 @@ categorical symbol sequence.
 
 ### 16.9 Color Palettes
 
-Version 0.1 MUST define default categorical palette.
+Algraf MUST define a default categorical palette.
 
 Palette MUST be deterministic.
 
@@ -6992,7 +6916,7 @@ Scale(strokeWidth: survivors, domain: [0, null], range: [0, 30])
 Scale(stroke: direction, range: ["A" => "burlywood", "R" => "black"])
 ```
 
-Version 0.2.0 MUST implement source-level `Scale` declarations.
+Algraf MUST implement source-level `Scale` declarations.
 
 `Scale` declarations MAY appear at chart scope or space scope.
 
@@ -7003,9 +6927,9 @@ with no target MUST emit `E1204`.
 
 Axis scale targets use `Scale(axis: x, ...)` or `Scale(axis: y, ...)`; axis selectors MUST be bare `x` and `y`, not string literals.
 
-Version 0.2.0 MUST support continuous position scale types `"linear"` and `"log10"`.
+Algraf MUST support continuous position scale types `"linear"` and `"log10"`.
 
-Version 0.23.0 MUST support the continuous position scale type `"sqrt"`, a
+Algraf MUST support the continuous position scale type `"sqrt"`, a
 square-root transform for non-negative continuous axes. Tick values are nice
 data values (as for `"linear"`), positioned along the axis by their square root.
 A `"sqrt"` scale on a non-numeric axis MUST emit `R0004`, as MUST a `"sqrt"`
@@ -7013,7 +6937,7 @@ scale whose declared `domain` contains a negative bound. When the trained domain
 or declared bound is negative the renderer falls back to a linear axis rather
 than producing `NaN` positions.
 
-Version 0.65.0 MUST support the position scale type `"categorical"`, which
+Algraf MUST support the position scale type `"categorical"`, which
 forces the targeted scalar position axis to train as a categorical band axis
 without changing the backing column's inferred data type. The override applies
 to non-geometry scalar axes, including numeric and temporal columns. Category
@@ -7032,7 +6956,7 @@ and order the formatted category keys. Geometry columns and blended/union axes
 MUST NOT be silently coerced to categorical axes; implementations MUST diagnose
 those unsupported combinations.
 
-Version 0.75.0 MUST support the explicit position scale type `"temporal"`:
+Algraf MUST support the explicit position scale type `"temporal"`:
 
 ```ag
 Scale(axis: x, type: "temporal")
@@ -7050,9 +6974,9 @@ back to the column's natural axis. `integer: true` combined with
 explicit opt-out for authors who want temporal values treated as ordered
 category bands.
 
-Version 0.2.0 MUST support numeric position domains with `domain: [min, max]`.
+Algraf MUST support numeric position domains with `domain: [min, max]`.
 
-Version 0.6.0 MUST allow either element of a numeric `domain` (and `range`)
+Algraf MUST allow either element of a numeric `domain` (and `range`)
 array to be `null`, meaning "infer this bound from the data" (e.g.
 `domain: [0, null]`). A `domain`/`range` array that is not two elements, or whose
 non-null elements are not finite numbers, MUST emit a diagnostic (`E1204` for
@@ -7061,11 +6985,11 @@ non-null elements are not finite numbers, MUST emit a diagnostic (`E1204` for
 scales. A numeric `range` on an axis or color scale MUST emit `E1603`. (`E1605`
 is reserved for a `null` bound used where data inference is not meaningful.)
 
-Version 0.6.0 MUST support a numeric output `range: [lo, hi]` on `size` and
+Algraf MUST support a numeric output `range: [lo, hi]` on `size` and
 `strokeWidth` scales, mapping the trained domain into that pixel range
 (spec §16.8). Either bound MAY be `null` to use the default range end.
 
-Version 0.61.0 MUST support string-array `domain:` values on position-axis
+Algraf MUST support string-array `domain:` values on position-axis
 scales for categorical and nested-band axes:
 
 ```ag
@@ -7081,12 +7005,12 @@ incomplete. Empty string domains and duplicate declared categories MUST emit
 array domains that cannot apply to a continuous position axis MUST emit `R0004`
 at render time.
 
-Algraf does not expose a visible no-op `Blank` mark in version 0.36.0. The
+Algraf does not expose a visible no-op `Blank` mark. The
 limit-anchor use case MUST be expressed with explicit scale domains, for
 example `Scale(axis: x, domain: [0, 100])` or `Scale(axis: y, domain: [0,
 null])`.
 
-Version 0.40 MUST support exact `breaks:` arrays for position axes and
+Algraf MUST support exact `breaks:` arrays for position axes and
 continuous/binned color, `size`, and `strokeWidth` legends. Numeric break arrays
 MUST contain finite strictly increasing values. Temporal axis breaks MAY be
 written as temporal literals such as `date("2026-01-01")` or
@@ -7096,7 +7020,7 @@ internal representation as temporal domains. A `labels:` array paired with
 length as `breaks`, otherwise `E1604`. A labels array without breaks MUST emit
 `E1604`.
 
-Version 0.75.0 MUST support generated calendar tick cadences on temporal axes
+Algraf MUST support generated calendar tick cadences on temporal axes
 through `tickInterval`:
 
 ```ag
@@ -7129,11 +7053,9 @@ so a cadence keeps the same calendar phase on any domain:
 - hour, minute, second, and millisecond steps restart at every UTC-equivalent
   midnight, so `"6 hours"` reads 00:00/06:00/12:00/18:00.
 
-Version 0.75.0 also makes explicit temporal `breaks:` exact in rendering:
-declared break instants inside the trained domain all become ticks, with no
-index thinning (before 0.75.0, arrays longer than the automatic budget were
-deterministically thinned). Label overlap remains the responsibility of
-guide-planning label thinning (§19.4).
+With explicit temporal `breaks:`, every declared instant inside the trained
+domain becomes a tick. Guide planning handles label overlap by thinning
+labels (§19.4) while preserving the tick positions.
 
 Ticks outside the trained domain are not emitted; ticks on exact domain
 boundaries are. Generated ticks MUST remain bounded: when the requested
@@ -7149,13 +7071,13 @@ keeps the ticks and grid lines.
 `tickInterval` unchanged: the scale controls tick positions, the guide
 controls their presentation.
 
-Version 0.85.0: when `Bar` uses one temporal position axis and one continuous
+When `Bar` uses one temporal position axis and one continuous
 numeric value axis, the active temporal `tickInterval` also supplies the bar
 slot width centered on each row's temporal value (§14.6). The painted bar is
 inset inside that slot with regular bar spacing. Exact `breaks:` remain tick
 positions only and do not provide a temporal bar width by themselves.
 
-Version 0.40 MUST support scale expansion through `expand:` or `expansion:`.
+Algraf MUST support scale expansion through `expand:` or `expansion:`.
 A single number is interpreted as multiplicative expansion with additive
 expansion `0`. A two-number array is `[mult, add]`. Continuous axes expand by
 `span * mult + add` on both sides before explicit domain bounds are applied.
@@ -7167,20 +7089,20 @@ bound maps to for Cartesian data-mark clipping, while a `null` or absent bound
 leaves that edge open (§18.5). Visual coordinate zoom is a separate `Space`
 coordinate-view control (§16.17).
 
-Version 0.2.0 MUST support `reverse: true` for position axes.
+Algraf MUST support `reverse: true` for position axes.
 
-Version 0.3.0 MUST support `integer: true` for continuous position axes, which
+Algraf MUST support `integer: true` for continuous position axes, which
 constrains axis ticks to whole integers (see §16.10). `integer` applies only to
 axis scales; using it on a `fill`/`stroke` scale MUST emit `E1204`, as must a
 non-boolean value.
 
-Version 0.2.0 MUST support categorical `fill` and `stroke` palette selection with `palette: "default"` and `palette: "accent"`.
+Algraf MUST support categorical `fill` and `stroke` palette selection with `palette: "default"` and `palette: "accent"`.
 
-Version 0.3.0 MUST support continuous `fill` and `stroke` gradient selection
+Algraf MUST support continuous `fill` and `stroke` gradient selection
 with `gradient: [...]`.
 
 `gradient` MUST accept an ordered array of two or more color string literals.
-Version 0.68.5 MUST accept gradient color literals written as hex colors
+Algraf MUST accept gradient color literals written as hex colors
 (`#rgb` or `#rrggbb`), alpha hex colors (`#rgba` or `#rrggbbaa`), safe
 enumerated color names, `rgb(r, g, b)`, or `rgba(r, g, b, a)`. `rgb`/`rgba`
 channels MUST be numeric bytes in `[0, 255]`; `rgba` alpha MUST be a finite
@@ -7191,13 +7113,13 @@ literals.
 Gradient stops MUST be interpolated evenly across the trained continuous
 domain.
 
-Version 0.90.0 MUST accept the named gradient string `"viridis"` anywhere a
+Algraf MUST accept the named gradient string `"viridis"` anywhere a
 continuous color scale accepts `gradient:`. The name lowers to the deterministic
 four-stop palette `#440154`, `#31688e`, `#35b779`, `#fde725` and uses the same
 validation, interpolation, domain, legend, and backend behavior as an explicit
 array of those color stops. Unknown gradient names MUST emit `E1601`.
 
-Version 0.20.0 MUST also support positioned gradient stops:
+Algraf MUST support positioned gradient stops:
 
 ```ag
 Scale(fill: value, gradient: [
@@ -7216,7 +7138,7 @@ arrays MUST emit `E1601`; using `gradient` with a categorical mapping MUST emit
 
 Invalid scale/domain combinations MUST emit targeted diagnostics.
 
-Version 0.40 MUST support `mode: "binned"` for numeric `fill` and `stroke`
+Algraf MUST support `mode: "binned"` for numeric `fill` and `stroke`
 scales. Binned color scales classify the original numeric column during scale
 training and rendering; authors do not need a prepared categorical helper
 column. Explicit `breaks:` define left-closed/right-open bins, with the final
@@ -7227,7 +7149,7 @@ binned color scale is an ordered color-string array; when both `range:` and
 entries are discrete, ordered by bin, and use generated labels like
 `0-10`/`10+` unless overridden by a `labels:` array.
 
-Version 0.40 MUST support `mode: "identity"` for string-like `fill` and
+Algraf MUST support `mode: "identity"` for string-like `fill` and
 `stroke` mappings. Identity color scales use the data cell directly as the SVG
 color only after deterministic safety validation. Accepted values are hex
 colors (`#rgb` or `#rrggbb`) or the implementation's enumerated safe SVG color
@@ -7236,7 +7158,7 @@ accepted. Identity color scales produce no legend by default and MUST reject
 other mapping controls such as `palette`, `gradient`, `range`, `breaks`,
 `labels`, and `domain`.
 
-Version 0.2.0 MUST support a `label` argument on `fill`/`stroke` scales that
+Algraf MUST support a `label` argument on `fill`/`stroke` scales that
 overrides the column-derived legend title (see §16.13).
 
 Z-field derived columns such as `level`, `level_mid`, `density`, and `value`
@@ -7265,8 +7187,6 @@ Nested behavior is encapsulated in `ScaledSpace`.
 
 ### 16.13 Scale-Driven Legend Labels
 
-> Promoted to a v0.2.0 requirement; see `docs/V0_2_PLAN.md`.
-
 A `fill` or `stroke` scale MAY carry a `label` string:
 
 ```ag
@@ -7277,7 +7197,7 @@ When present, the label MUST be used as the legend title for that aesthetic
 instead of the column-derived default. `label` MUST be a string literal; a
 non-string value MUST emit `E1204`.
 
-Version 0.90.0: legend title lookup MUST match both the aesthetic and the mapped
+Legend title lookup MUST match both the aesthetic and the mapped
 column. For example, `Scale(fill: passengers, label: "Passengers")` titles only
 the `fill: passengers` legend; a separate `Scale(fill: p_group, ...)` keeps its
 own title or the column-derived fallback.
@@ -7309,7 +7229,7 @@ scale MUST emit `E1603`.
 A `size` scale (`Scale(size: col, range:, label:)`) whose only downstream
 consumer is a `Glyph` call's `size:` argument MUST produce a size-legend
 candidate, with the scale's `label:` — or the default column display name when
-`label:` is omitted — as the swatch title (since version 0.72). The candidate
+`label:` is omitted — as the swatch title. The candidate
 dedupes against any same-aesthetic, same-title chart-scope scale via the
 normal legend-merge rules. Glyph-body scales take precedence over chart-scope
 scales for the same `(aesthetic, column)` pair (§14.27).
@@ -7333,8 +7253,6 @@ or `strokeWidth` scales it MUST emit a targeted semantic diagnostic. Unknown or
 invalid format strings MUST emit `E1907`.
 
 ### 16.14 Projection
-
-> Since version 0.8.
 
 A spatial space MAY declare a cartographic **projection** as a `Space` argument:
 
@@ -7375,8 +7293,6 @@ Overlaid spatial spaces MUST declare the same projection; a conflict is `E1803`
 
 ### 16.15 Spatial Scale
 
-> Since version 0.8.
-
 A spatial frame (§8.8) trains a **spatial scale** in place of independent x/y
 position scales. The renderer MUST:
 
@@ -7409,17 +7325,14 @@ A spatial frame whose column is not a geometry column is `E1801`.
 
 ### 16.16 Polar Coordinate Transform
 
-> Since version 0.26.
-
 A space with `coords: "polar"` (§4.2) trains its position scales exactly as a
 Cartesian space — continuous, temporal, and band domains are unchanged — and
 remaps only the pixel **range** each axis occupies:
 
 - The **theta axis** (selected by `theta`) maps its domain to an angular range
-  whose origin and sweep are configurable (since version 0.31). The default
+  whose origin and sweep are configurable. The default
   origin is the 12-o'clock position (`-π/2`) and the default sweep is clockwise,
-  giving the range `[-π/2, 3π/2]` and reproducing the fixed behavior of versions
-  0.26–0.30. A space MAY rotate the origin with `startAngle` (degrees clockwise
+  giving the range `[-π/2, 3π/2]`. A space MAY rotate the origin with `startAngle` (degrees clockwise
   from 12 o'clock, in `[-360, 360]`; otherwise `E1909`) and reverse the sweep
   with `direction` (`"clockwise"` default | `"counterclockwise"`; otherwise
   `E1910`). The theta-domain minimum maps to `startAngle` and the maximum to one
@@ -7444,7 +7357,7 @@ wraps around the angle and the radius spans the full `[innerRadius · R, R]`
 annulus — this is the pie/donut form. Polar is opt-in; a space without `coords`
 is Cartesian and its output is unchanged.
 
-**Radial bar chart (since version 0.31).** A `Bar` in a polar space MAY carry a
+**Radial bar chart.** A `Bar` in a polar space MAY carry a
 categorical `radius:` mapping (idiomatically with `theta: "y"`). This selects the
 *radial bar* mode: each distinct category of the mapped column occupies its own
 concentric ring (the annulus is divided into equal-width rings, outermost first),
@@ -7457,8 +7370,6 @@ around the circle) and the coxcomb path (categorical angle, value radius). The
 as other polar bars and adds no new geometry.
 
 ### 16.17 Cartesian Coordinate View
-
-> Since version 0.41.
 
 A Cartesian `Space` MAY declare visual coordinate controls:
 
@@ -7491,15 +7402,13 @@ clipped plot carries the resolved `clip_rect`. Host runtimes MAY use
 unit to y pixels per data unit. The renderer MUST preserve the chart viewport,
 margins, legends, facet strips, and facet grid allocation, then shrink and
 center the Cartesian plot rectangle inside its allocated panel when needed.
-Continuous and temporal axes use data-domain spans. Version 0.90.0: categorical
+Continuous and temporal axes use data-domain spans. Categorical
 band axes use their trained band-step count as the span, and nested categorical
 axes use their trained outer-band count. `aspect: 1` makes equal x/y data-unit
 distances, or equal x/y band steps, visually equal after the final layout.
 `aspect` is ignored for polar and spatial spaces.
 
 ### 16.18 Scale Training Scope
-
-> Since version 0.71.0.
 
 `Scale(...)` gains an optional `train:` property controlling how the scale is
 trained across repeated instances of an enclosing glyph mark (§14.27):
@@ -7569,7 +7478,7 @@ pub struct Layout {
 
 ### 17.3 Margin Calculation
 
-Version 0.1 MAY use fixed margins.
+The layout engine MAY use fixed margins.
 
 Recommended defaults:
 
@@ -7585,7 +7494,7 @@ If a legend is present, the side named by the resolved theme's
 `legendPosition` increases to reserve the measured legend rectangle. Valid
 positions are `"right"` (default), `"bottom"`, `"top"`, and `"left"`.
 
-Version 0.79.0: the measured legend rectangle MUST be derived from the
+The measured legend rectangle MUST be derived from the
 collected legend titles and entry labels before the final layout pass. Right
 and left legends reserve measured width plus the plot/legend gap; top and
 bottom legends reserve measured wrapped height plus the plot/legend gap.
@@ -7600,7 +7509,7 @@ If x tick labels rotated, bottom margin increases.
 
 Dynamic text measurement is hard in pure SVG.
 
-Version 0.1 MAY approximate text dimensions.
+The layout engine MAY approximate text dimensions.
 
 `Chart` MAY set a per-side margin via `marginTop`, `marginRight`,
 `marginBottom`, and `marginLeft` (each a non-negative integer in pixels). When
@@ -7619,7 +7528,7 @@ the viewport edge (useful for embedded sparklines). Chart title, subtitle, and
 caption reserve still act as a floor on the sides that carry them, so explicit
 text is never clipped.
 
-Version 0.82.0: layout reserves the axis rectangle on the side chosen by the
+Layout reserves the axis rectangle on the side chosen by the
 resolved axis position (§19.2, §19.3). The larger axis-bearing margin and the
 smaller opposite margin swap with the side: a right y axis reserves the wide
 margin on the right (the left becomes light padding), and a top x axis reserves
@@ -7628,7 +7537,7 @@ height are reserved on whichever side now carries the axis. The
 `marginTop`/`marginRight`/`marginBottom`/`marginLeft` floors continue to compose
 as `max(computed, configured)` on whichever side carries the axis.
 
-Version 0.82.0: `Chart(caption: "...")` MUST honor newline (`\n`) characters,
+`Chart(caption: "...")` MUST honor newline (`\n`) characters,
 rendering each line as a separate stacked text line below the plot in source
 order, reusing the per-line escaping rule from `Text` (§14.16). `Chart` MAY
 include a `source: "..."` string that renders as a final, de-emphasized line (or
@@ -7639,7 +7548,7 @@ non-string `caption:` or `source:` MUST emit the chart-argument type diagnostic.
 Badge sizing and these reserves use the deterministic approximate
 text-measurement model so output stays byte-stable.
 
-Version 0.83.0: the chart title, subtitle, caption, and source honor the
+The chart title, subtitle, caption, and source honor the
 `align` of their theme text token (§20.1, §20.8). Title and subtitle align to
 the plot rectangle's horizontal extent (`left` → plot left edge and no
 `text-anchor` attribute, preserving default output; `center` → plot center with
@@ -7665,13 +7574,13 @@ Expression:
 
 Facet layout maps each species to a panel.
 
-Facet settings are supported in version 0.1 through `Layout`.
+Facet settings are supported through `Layout`.
 
 ```ag
 Layout(facetColumns: 3)
 ```
 
-Version 0.1 MUST implement facet wrap.
+Algraf MUST implement facet wrap.
 
 Facets share x and y scales by default.
 
@@ -7683,7 +7592,7 @@ Facet rows are derived from panel count and column count.
 
 Facet labels are guides.
 
-Version 0.41 MUST also support facet grids through `Layout(facetRows: col,
+Algraf MUST support facet grids through `Layout(facetRows: col,
 facetCols: col)`. Row and column facet domains use first-appearance categorical
 order, and panels are assigned row-major. Empty row/column combinations MUST
 still reserve plot rectangles and strips. When either `facetRows` or `facetCols`
@@ -7699,7 +7608,7 @@ accepted string modes are `"fixed"` (default), `"free-x"`/`"free_x"`,
 `"free-y"`/`"free_y"`, and `"free"`. Free scales are panel-local for axes named
 by the mode; the other axes continue to share the full faceted data domain.
 Coordinate zoom, when present, is applied after each panel's fixed or free
-domain has been trained. Since version 0.71.0 `facetScales` is facet sugar over
+domain has been trained. `facetScales` is facet sugar over
 the per-`Scale` `train:` mechanism (§16.18): a free axis is equivalent to
 `train: "local"` on that position scale.
 
@@ -7734,16 +7643,16 @@ Compatible spaces MAY share position scales.
 
 Incompatible spaces MAY require separate panels or produce diagnostics.
 
-Version 0.1 SHOULD allow overlays when x and y domains are compatible.
+Algraf SHOULD allow overlays when x and y domains are compatible.
 
-Version 0.6.0: when compatible spaces overlay but back onto different tables
+When compatible spaces overlay but back onto different tables
 (e.g. one bound to `Chart(data:)` and another to a named `Table`, spec §10.10),
 their continuous and temporal position-scale domains MUST be unioned across all
 contributing tables, so the secondary layer aligns with the primary in the
 shared plot area. A bound that a space has locked (a `fill`-layout bar, a `Rect`)
 is not widened by this union.
 
-Version 0.78.0: the zero-baseline requirement participates in that union. When
+The zero-baseline requirement participates in that union. When
 any overlaid space requires a numeric axis domain to include zero (a `Bar`, or
 an `Area` with a zero baseline), every compatible overlaid space sharing that
 axis MUST adopt the requirement, so all spaces resolve the same domain padding
@@ -7756,7 +7665,7 @@ values and do not adopt the requirement. An explicit chart-level
 config and therefore overrides the shared trained domain in all of them at
 once.
 
-Version 0.8: overlaid **spatial** spaces share one spatial scale (§16.15). The
+Overlaid **spatial** spaces share one spatial scale (§16.15). The
 renderer MUST union the projected bounding boxes of all spatial spaces and fit
 them once, so a projected `long * lat` point overlay aligns with a `Space(geom)`
 basemap under the same projection. All overlaid spatial spaces MUST declare the
@@ -7782,8 +7691,6 @@ Background renders first.
 Grid renders before data marks.
 
 ### 17.7 Legend Merging for Glyphs
-
-> Since version 0.71.0.
 
 Glyph internal scales flow into the chart legend collection exactly like any
 mark's scales, deduplicated by `(aesthetic, domain)`. N glyph instances that
@@ -7813,7 +7720,7 @@ The renderer MUST produce valid XML-compatible SVG.
 
 The renderer SHOULD include `xmlns`.
 
-Version 0.1 SVG output MUST use inline attributes for mark, guide, and theme styling.
+SVG output MUST use inline attributes for mark, guide, and theme styling.
 
 Polar geometries (§16.16) emit `<path>` elements using the SVG arc (`A`) command:
 a solid wedge (`M … A … L center Z`) or an annular segment (outer arc forward,
@@ -7821,7 +7728,7 @@ inner arc back). Polar `Line`/`Area` emit closed `<path>` polygons. Arc and
 polygon coordinates use the same 3-decimal deterministic formatting as all other
 SVG numbers (§18.8).
 
-Version 0.1 SVG output MUST NOT depend on embedded CSS for core visual appearance.
+SVG output MUST NOT depend on embedded CSS for core visual appearance.
 
 Class attributes MAY still be emitted for debugging, testing, and downstream selection, but the SVG MUST render correctly if class selectors are ignored.
 
@@ -7898,9 +7805,8 @@ y range is `[plot.y + plot.height, plot.y]`.
 
 ### 18.5 Clipping
 
-Version 0.80.0 introduced deterministic Cartesian data-mark clipping. Version
-0.84.0 refines that rule from a panel-wide default into a per-edge,
-domain-derived mask. A Cartesian panel MUST clip a visual edge when, and only
+Cartesian clipping is determined separately for each edge of the plot.
+A Cartesian panel MUST clip a visual edge when, and only
 when, the domain bound that maps to that edge is pinned by an explicit numeric
 `Scale(axis: ..., domain: ...)` bound, or when `Space(zoomX:)`/`Space(zoomY:)`
 narrows that axis. A `null` or absent domain bound leaves its edge open, and a
@@ -7934,7 +7840,7 @@ SVG clip path IDs MUST be deterministic.
 
 If multiple charts appear in one document later, IDs MUST be unique.
 
-Version 0.1 can derive IDs from stable counters.
+The renderer can derive IDs from stable counters.
 
 ### 18.6 Rendering Trait
 
@@ -7995,7 +7901,7 @@ equivalent op (§24.6). Because both backends observe the same primitive calls,
 they agree on coordinates and colors by construction, and a new geometry or
 guide primitive reaches every backend at once.
 
-Version 0.83.0: the text-mark primitive carries an optional `font-weight` and
+The text-mark primitive carries an optional `font-weight` and
 `font-style` so themed text tokens (§20.8) can be bold or italic. The SVG
 backend emits `font-weight` only for a non-`normal` resolved weight and
 `font-style` only for `italic`. The draw-list scene models text alignment
@@ -8110,9 +8016,9 @@ Debug comments MUST be optional.
 
 Given same source, data, binary version, options, target platform, and configured font metrics, SVG output MUST be byte-stable except for explicitly documented metadata.
 
-Cross-platform byte stability is a goal, not a version 0.1 guarantee.
+Byte stability across platforms is a goal. Platform differences can affect output.
 
-Version 0.1 MUST document the platforms used for snapshot baselines.
+The test suite MUST document the platforms used for snapshot baselines.
 
 No timestamps should appear by default.
 
@@ -8130,7 +8036,7 @@ Rust `HashMap` iteration MUST NOT be used to determine SVG element order, catego
 
 Text measurement MUST use deterministic approximations or bundled/static metrics.
 
-The renderer MUST NOT depend on host font discovery for layout decisions in version 0.1.
+The renderer MUST NOT depend on host font discovery for layout decisions.
 
 Floating point formatting MUST use locale-independent formatting.
 
@@ -8139,7 +8045,7 @@ Floating point output precision MUST be fixed by renderer configuration.
 ### 18.13 Render Mark Budgets
 
 Static SVG and draw-list output MUST have a deterministic raw-mark budget.
-Version 0.43 uses a default budget of 100,000 raw marks per geometry layer for
+The renderer uses a default budget of 100,000 raw marks per geometry layer for
 row-to-mark geometries such as `Point`, `Bar`, `Rect`, `Tile`, `Text`, `Rug`,
 `Segment`, `HexBin`, and `Geo`.
 
@@ -8190,7 +8096,7 @@ Continuous x axis uses nice ticks.
 
 Temporal x axis uses formatted temporal ticks.
 
-Version 0.82.0 MUST support `Guide(axis: x, position: "top")` to render the x
+Algraf MUST support `Guide(axis: x, position: "top")` to render the x
 axis (ticks, tick labels, and title) on the top edge of the plot rectangle.
 `position` for the x axis accepts only `"top"` or `"bottom"` (default
 `"bottom"`); any other value, or a value not valid for the x axis (e.g.
@@ -8209,7 +8115,7 @@ Continuous y axis uses nice ticks.
 
 Categorical y axis uses category labels.
 
-Version 0.82.0 MUST support `Guide(axis: y, position: "right")` to render the y
+Algraf MUST support `Guide(axis: y, position: "right")` to render the y
 axis (ticks, tick labels, and title) on the right edge of the plot rectangle.
 `position` for the y axis accepts only `"left"` or `"right"` (default
 `"left"`); any other value, or a value not valid for the y axis (e.g. `"top"`),
@@ -8235,7 +8141,7 @@ density y label: `density`
 
 fill-normalized stack y label: `proportion`
 
-Version 0.2.0 MUST support axis label overrides:
+Algraf MUST support axis label overrides:
 
 ```ag
 Guide(axis: x, label: "Flipper Length (mm)")
@@ -8243,16 +8149,14 @@ Guide(axis: x, label: "Flipper Length (mm)")
 
 Axis references MUST use bare `x` and `y` selector values.
 
-Axis references MUST NOT use string literals such as `"x"` in version 0.1.
+Axis references MUST NOT use string literals such as `"x"`.
 
-Axis references MUST NOT use string literals such as `"x"` in version 0.2.0.
-
-Version 0.6.0 MUST support `Guide(axis: x, label: null)` (and `axis: y`) to
+Algraf MUST support `Guide(axis: x, label: null)` (and `axis: y`) to
 suppress that axis's title, reusing the `null` = "suppress" convention. Axis
 ticks and grid lines are unaffected. `label` accepts a string literal or `null`;
 any other value MUST emit `E1204`.
 
-Version 0.83.0: a `hidden` axis text token (§20.8) suppresses axis text and
+A `hidden` axis text token (§20.8) suppresses axis text and
 reclaims its layout reserve. `axisTitle: Text(hidden: true)` suppresses both
 axis titles (composing with `Guide(axis:, label: null)`; either suppresses the
 title) and releases the title's share of the axis margin. `axisText:
@@ -8260,21 +8164,21 @@ Text(hidden: true)` suppresses tick labels on both axes while keeping tick marks
 and the axis line, and releases the tick-label share of the margin. The two
 compose: hiding both collapses the axis band to the axis line.
 
-Version 0.20.0 MUST support `Guide(axis: x, timeFormat: "iso-minute")` and
+Algraf MUST support `Guide(axis: x, timeFormat: "iso-minute")` and
 `Guide(axis: y, timeFormat: "iso-minute")` for temporal axes. `iso-minute`
 renders datetime labels as `YYYY-MM-DD HH:MM`; `iso-date` renders the UTC date
 portion as `YYYY-MM-DD`. `timeFormat` without `axis: x` or `axis: y`, unknown
 format names, and non-temporal application contexts MUST produce targeted
 diagnostics or be ignored with diagnostics during semantic analysis.
 
-Version 0.28.0 MUST also support named temporal formats `iso-second`,
+Algraf MUST support named temporal formats `iso-second`,
 `iso-millis`, `rfc3339`, `year`, `month`, `month-day`, `time-minute`, and
 `time-second`. It MUST accept custom chrono/strftime-style format strings such
 as `"%b %-d, %Y"` and `"%Y-%m-%d %H:%M:%S"` after semantic validation. Temporal
 formatting MUST be independent of the host locale, local timezone, and wall
 clock.
 
-Version 0.31.0 MUST support off-axis temporal formatting through a `timeFormat:`
+Algraf MUST support off-axis temporal formatting through a `timeFormat:`
 argument on the `Text` geometry, reusing the same named and custom formats as
 `Guide(timeFormat: …)`. When a `Text` maps `label:` to a temporal column and
 declares `timeFormat:`, each label MUST render the column's UTC instant with that
@@ -8282,7 +8186,7 @@ format rather than the default label text. A `timeFormat:` whose name/pattern is
 unknown or invalid, or applied where `label:` is not a temporal column, MUST emit
 `E1907`. Output stays locale-, timezone-, and wall-clock-independent.
 
-Version 0.23.0 MUST support `Guide(axis: x, tickLabelAngle: -45)` and
+Algraf MUST support `Guide(axis: x, tickLabelAngle: -45)` and
 `Guide(axis: y, tickLabelAngle: 30)` to rotate tick labels by an explicit angle
 in degrees. `tickLabelAngle` MUST accept only finite numeric literals in the
 inclusive range `[-90, 90]`; non-numeric, non-finite, or out-of-range values
@@ -8298,7 +8202,7 @@ same spacing. X-axis label thinning MUST evaluate candidates in visual pixel
 order, not source/domain order, so reversed axes preserve edge labels and use
 the same non-overlap rule as non-reversed axes.
 
-Version 0.40 MUST support `Guide(axis: x, tickLabelRows: n)` and
+Algraf MUST support `Guide(axis: x, tickLabelRows: n)` and
 `Guide(axis: y, tickLabelRows: n)` for deterministic tick-label dodging.
 `tickLabelRows` accepts integer literals from 1 through 8; other values MUST
 emit `E1204`. The default is 1. For the x axis, labels are assigned to rows by
@@ -8307,7 +8211,7 @@ labels are assigned to offset columns by tick index modulo `n`. Guide planning
 MUST reserve the additional margin implied by the configured rows using the
 same deterministic text measurement model as rotated labels.
 
-Version 0.82.0 MUST support `Guide(axis: x, format: "...")` and `Guide(axis: y,
+Algraf MUST support `Guide(axis: x, format: "...")` and `Guide(axis: y,
 format: "...")` to format numeric (continuous, non-temporal) axis tick labels
 using the deterministic numeric format vocabulary defined for `Text` (§14.16):
 `.0f`, `.1f`, `.2f`, `$.2f`, `.0%`, `.1%`, `.2%`. This gives editorial control
@@ -8317,7 +8221,7 @@ string, `format` combined with `timeFormat`, or `format` without `axis: x` or
 categorical axis has no effect (those axes use `timeFormat` and category labels
 respectively). Output is identical across SVG, raster, and draw-list backends.
 
-Version 0.84.3: `Guide(axis: x, timeFormat: "...")` and
+`Guide(axis: x, timeFormat: "...")` and
 `Guide(axis: y, timeFormat: "...")` MUST also apply to categorical band axes
 whose backing column is temporal, including axes produced by
 `Scale(axis: x, type: "categorical")` or
@@ -8326,7 +8230,7 @@ category's UTC-equivalent instant with the requested named or custom format
 while preserving the underlying category key and band order. A categorical axis
 with no temporal backing values MUST keep its category labels unchanged.
 
-Version 0.82.0 MUST support per-axis grid-line visibility. `Guide(axis: x,
+Algraf MUST support per-axis grid-line visibility. `Guide(axis: x,
 grid: false)` suppresses the vertical grid lines at x ticks; `Guide(axis: y,
 grid: false)` suppresses the horizontal grid lines at y ticks. A bare
 `Guide(grid: false)` continues to toggle all grid lines. A theme MAY set the
@@ -8346,7 +8250,7 @@ Fill mapping creates fill legend.
 Stroke mapping creates stroke legend.
 
 Discrete color legends default to scale/domain order, except for visibly
-stacked layouts. Version 0.77.0: when a discrete `fill` or `stroke` legend's
+stacked layouts. When a discrete `fill` or `stroke` legend's
 aesthetic forms the stack groups of `Bar(layout: "stack" | "fill")`,
 `Area(layout: "stack" | "fill")`, or the grouped stacked Histogram's
 pre-stacked `Rect` desugaring (§14.7), the default legend entry order MUST
@@ -8377,7 +8281,7 @@ identity-color legends, keep their existing order. Polar stacked marks
 (§16.16) keep scale/domain legend order. Legend suppression (`Guide(fill:
 null)`, `Guide(stroke: null)`, `Guide(legend: false)`) is unaffected.
 
-Version 0.90.0: continuous `fill` and `stroke` legends MUST render as compact
+Continuous `fill` and `stroke` legends MUST render as compact
 colorbars. Right and left legend positions use a vertical colorbar; top and
 bottom legend positions use a horizontal colorbar. Tick labels come from exact
 `breaks:`/`labels:` when supplied and otherwise from the existing deterministic
@@ -8411,13 +8315,13 @@ child scale training. A position or data-trained scale under `train: "local"`
 MUST NOT emit a chart-level legend (§17.7).
 
 Alpha mappings are accepted where geometry registries allow them, but alpha
-scale targets and alpha legends are deferred past version 0.40. Dash/stroke
+scale targets and alpha legends are deferred. Dash/stroke
 style scale targets and dash legends are also deferred; dash remains an
 enumerated literal setting where supported.
 
 Legend merging MAY combine aesthetics mapped to same column.
 
-Version 0.1 MAY keep legends separate.
+The renderer MAY keep legends separate unless §19.7 requires merging.
 
 ### 19.6 Guide Suppression
 
@@ -8435,17 +8339,17 @@ Guide(legend: false)
 Guide(grid: false)
 ```
 
-Version 0.2.0 MUST support `Guide(legend: false)`.
+Algraf MUST support `Guide(legend: false)`.
 
-Version 0.2.0 MUST support aesthetic-specific legend suppression with `Guide(fill: null)` and `Guide(stroke: null)`.
+Algraf MUST support aesthetic-specific legend suppression with `Guide(fill: null)` and `Guide(stroke: null)`.
 
-Version 0.2.0 MUST support grid suppression with `Guide(grid: false)`.
+Algraf MUST support grid suppression with `Guide(grid: false)`.
 
 `Guide` declarations MAY appear at chart scope or space scope.
 
 Space-local guide declarations override chart-level guide declarations for that space.
 
-Version 0.90.0 MUST support geometry-level `legend: false` on built-in
+Algraf MUST support geometry-level `legend: false` on built-in
 geometries that can produce mapped aesthetic legends. The setting suppresses
 only legend candidates contributed by that one layer, including `fill`,
 `stroke`, `size`, `strokeWidth`, `shape`, and image legends. It MUST NOT affect
@@ -8455,11 +8359,8 @@ false)`, `Guide(fill: null)`, and `Guide(stroke: null)`.
 
 ### 19.7 Legend Merging
 
-> Promoted from a v0.1 `MAY` to a v0.2.0 requirement for `fill`/`stroke`;
-> see `docs/V0_2_PLAN.md`.
-
 When `fill` and `stroke` map to the same categorical column with compatible
-domains, version 0.2.0 MUST merge them into a single legend rather than
+domains, the renderer MUST merge them into a single legend rather than
 emitting two legends with the same title.
 
 Two discrete legends have compatible domains when their entry labels are
@@ -8473,17 +8374,15 @@ When `shape` maps to the same categorical column with a compatible domain as a
 `fill` or `stroke` legend, the implementation MUST fold the shape legend into
 that color legend — drawing each swatch as the category's marker glyph filled
 with the color legend's color — rather than emitting a separate shape legend
-with the same title. Version 0.77.0: the fold matches shapes to color entries
+with the same title. The fold matches shapes to color entries
 by label rather than by position, so a color legend displayed in stacked
 visual order (§19.5) keeps each category's marker glyph aligned.
 
 Aesthetics mapped to different columns MUST keep separate legends.
 
-Continuous (gradient) legends are not merged in version 0.2.0.
+Continuous (gradient) legends are not merged.
 
 ### 19.8 Polar Guides
-
-> Since version 0.26.
 
 A polar space (§16.16) replaces the Cartesian grid and axes with:
 
@@ -8547,7 +8446,7 @@ pub struct TextStyle {
     pub font_family: String,
     pub size: f64,
     pub fill: String,
-    // Since 0.83.0 (spec §20.8). `weight`/`align` are `Option` so an unset
+    // `weight`/`align` are `Option` (§20.8) so an unset
     // value selects the element's natural default (title weight 600;
     // caption/source right alignment) without divergent per-theme defaults.
     pub weight: Option<FontWeight>,
@@ -8595,7 +8494,7 @@ pub enum LegendPosition {
 
 These fields are the override targets for custom themes (spec §20.8).
 
-Version 0.82.0 adds editorial-chrome fields:
+The following fields control attribution, grid lines and axis placement.
 
 - `plot_source: TextStyle` — styles the `source:` attribution line (§17.3),
   defaulting to a smaller, lighter variant of `plot_caption`.
@@ -8605,8 +8504,8 @@ Version 0.82.0 adds editorial-chrome fields:
   (`AxisPosition` is `Left`/`Right`/`Top`/`Bottom`), overridden per chart by
   `Guide(axis:, position:)` (§19.2, §19.3).
 
-Version 0.83.0 adds typographic fields to `TextStyle`, settable on every text
-token via the §20.8 `Text(...)` override form:
+Every text token accepts the following `TextStyle` settings through
+`Text(...)` overrides (§20.8).
 
 - `weight: Option<FontWeight>` — font weight. `None` selects the token's natural
   default; the chart title resolves `None` to `600` (so default output is
@@ -8621,7 +8520,7 @@ token via the §20.8 `Text(...)` override form:
 - `hidden: bool` — when `true`, the text element is suppressed entirely and its
   layout reserve is reclaimed (§17.3, §19.4).
 
-Version 0.88.0 adds guide-line styling fields:
+These fields control the appearance of guide lines.
 
 - `LineStyle.dash` — optional named SVG dash style for grid and axis guide
   lines. `None` means solid.
@@ -8695,7 +8594,7 @@ request a neutral light theme by an explicit name. Later versions MAY give
 `light` distinct values; until then renderers MUST treat it as equivalent to
 `minimal`.
 
-Version 0.42.0 also ships these neutral presentation presets:
+The following presets use neutral backgrounds and grid colors.
 
 - `gray`: white chart background, light gray panel background, white major grid,
   very light minor grid, dark axis/text defaults.
@@ -8715,12 +8614,11 @@ Theme(base: "minimal")
 Theme(base: $house)
 ```
 
-Version 0.91.0 supports both `Theme(name: "minimal")` and
-`Theme(base: "minimal")` for source-level built-in theme selection. Since
-version 0.92.0, `Theme(base: $house)` is the spelling for inheriting a
-document-bound custom theme.
+Use `Theme(name: "minimal")` or `Theme(base: "minimal")` to select a
+built-in theme. Use `Theme(base: $house)` to inherit a document-bound
+custom theme.
 
-`Chart(theme: "minimal")` MUST NOT be accepted in version 0.1.
+`Chart(theme: "minimal")` MUST NOT be accepted.
 
 Example:
 
@@ -8790,8 +8688,8 @@ Grouped, geometry-style overrides reuse existing property value forms:
 - text styles: `plotTitle`, `plotSubtitle`, `plotCaption`, `plotSource`,
   `axisTitle`, `axisText`, `stripText`, `legendTitle`, and `legendText` accept
   `Text(fontFamily?, size?, fill?, weight?, style?, align?, hidden?)`.
-  `plotSource` (since 0.82.0) styles the `source:` line (§17.3). The typographic
-  properties (since 0.83.0) are:
+  `plotSource` styles the `source:` line (§17.3). The typographic
+  properties are:
   - `weight` — `"normal"`, `"bold"`, or an integer in `100`–`900` (multiples of
     `100`), mapping to SVG `font-weight`. A non-`100` multiple, an out-of-range
     integer, or an unknown string MUST emit `E1705`.
@@ -8805,7 +8703,7 @@ Grouped, geometry-style overrides reuse existing property value forms:
     layout reserve reclaimed (§17.3, §19.4). A non-boolean MUST emit `E1705`.
   An unknown sub-property key inside `Text(...)` MUST emit `E1705`.
 - line styles: `gridMajor` and `gridMinor` accept
-  `Line(stroke?, strokeWidth?, dash?)`. Since 0.88.0, `axisLine` and
+  `Line(stroke?, strokeWidth?, dash?)`. `axisLine` and
   `axisTicks` accept the same `Line(...)` style, and `dash` accepts `"solid"`,
   `"dotted"`, or `"dashed"`. `"solid"` clears any dash pattern.
 - rectangle styles: `panelBackground` accepts
@@ -8817,14 +8715,14 @@ The remaining overrides are direct scalar values mapping to the theme fields
 - color strings: `background`, `plotBackground`, `axisColor`, `gridColor`,
   `textColor`
 - numbers: `fontSize`, `titleSize`, `pointSize`, `lineWidth`
-- axis tick length (since 0.88.0): `axisTickLength` number in pixels, clamped
+- axis tick length: `axisTickLength` number in pixels, clamped
   to a non-negative value by the renderer
 - string: `fontFamily`
-- booleans: `grid`, `axes`, and (since 0.82.0) `gridX`/`gridY` for per-axis
+- booleans: `grid`, `axes`, and `gridX`/`gridY` for per-axis
   grid-line defaults (§19.4)
 - legend controls: `legendPosition` string (`"right"`, `"bottom"`, `"top"`,
   or `"left"`) and numeric `legendSpacing`
-- axis sides (since 0.82.0): `axisYPosition` string (`"left"`/`"right"`) and
+- axis sides: `axisYPosition` string (`"left"`/`"right"`) and
   `axisXPosition` string (`"top"`/`"bottom"`), each scoped to its axis; a
   wrong-axis or unknown value MUST emit `E1705` (§19.2, §19.3)
 
@@ -8833,7 +8731,7 @@ Legacy scalar fields remain compatibility shorthands. For example,
 `panelBackground: Rect(fill: "#fafafa", stroke: "#333333", strokeWidth: 1)`
 also controls the panel border.
 
-Since 0.88.0, `axisColor` also updates the default stroke color used by
+`axisColor` also updates the default stroke color used by
 `axisLine` and `axisTicks` unless those structured styles override it.
 
 Override values reuse the standard property value forms and MAY reference `let`
@@ -8847,7 +8745,7 @@ string for `fontSize`) MUST produce diagnostic `E1705`. Invalid `base:` values,
 missing document-bound bases, conflicting `name:`/`base:` selectors, and custom
 theme base cycles also MUST produce `E1705`.
 
-Since version 0.95.0, the implementation MUST keep `Theme(...)` override key
+The implementation MUST keep `Theme(...)` override key
 spellings in one registry-owned metadata table. Theme argument documentation,
 valid-argument helpers, editor completion candidates, and unknown-key
 suggestions MUST derive from that registry-owned key set. Per-key analyzer value
@@ -8922,7 +8820,7 @@ pub struct Backend {
 }
 ```
 
-Since version 0.16 the schema cache is the driver-owned, fingerprint-validated
+The schema cache is the driver-owned, fingerprint-validated
 service of §10.9 rather than an LSP-local map; `DataSourceKey` and the cached
 schema/error types live in `driver`. Primary and named-table schema resolution
 both go through this one cache, so they share keying and invalidation. The LSP
@@ -8999,7 +8897,7 @@ pub struct AnalysisState {
 
 ### 21.4 Document Synchronization
 
-Version 0.1 MAY use full text synchronization.
+The language server MAY use full text synchronization.
 
 Full sync is simpler and acceptable for small DSL files.
 
@@ -9202,8 +9100,6 @@ parentheses around mixed algebra operators where clarity requires
 
 Formatter MUST preserve comments where practical.
 
-Formatter MAY be deferred in version 0.1.
-
 The LSP SHOULD provide range formatting (`textDocument/rangeFormatting`). Because
 the Algraf formatter is holistic and deterministic, a range request reformats
 the whole document and returns a single edit rather than implementing a partial
@@ -9211,7 +9107,7 @@ formatter. On-type formatting is deferred: reformatting on each keystroke would
 surprise authors, which §21.1-style high-confidence behavior avoids.
 
 On-type formatting (`textDocument/onTypeFormatting`) remains deferred and MUST
-NOT be advertised in this version. The reasons are intrinsic to the holistic
+NOT be advertised. The reasons are intrinsic to the holistic
 formatter: (1) it only reflows documents that parse without errors (spec
 §21.10), and source is most often mid-edit — and thus invalid — at the moment a
 trigger character is typed, so the formatter would no-op or, worse, reflow a
@@ -9244,7 +9140,7 @@ number
 
 comment
 
-Version 0.2.0 MUST implement semantic tokens for these categories.
+The language server MUST implement semantic tokens for these categories.
 
 ### 21.12 Code Actions
 
@@ -9276,9 +9172,9 @@ Space((type / quarter) * amount) {
 }
 ```
 
-Version 0.2.0 MUST implement code actions for high-confidence existing diagnostics, including quoted enum/string fixes, quoted color literals, misspelled geometry suggestions and unsupported 3D Cartesian nesting suggestions.
+The language server MUST implement code actions for high-confidence existing diagnostics, including quoted enum/string fixes, quoted color literals, misspelled geometry suggestions and unsupported 3D Cartesian nesting suggestions.
 
-Version 0.4.0 adds:
+The LSP also provides the following actions.
 
 - A `quickfix` for `E1101` (unknown column) that applies the suggested column
   name, quoting it when it is not a plain identifier.
@@ -9345,7 +9241,7 @@ and MUST NOT be renameable; prepare-rename returns nothing for them.
 The LSP MAY provide inlay hints (`textDocument/inlayHint`) when there is an
 active hint family worth advertising.
 
-As of version 0.39.5, Algraf does not advertise an active inlay-hint provider.
+Algraf does not advertise an active inlay-hint provider.
 Derived-table schemas are inspected through hover on `Derive` names and
 `data:` references (spec §21.7), not through grey inline text after each
 declaration. Legacy clients that still issue `textDocument/inlayHint` MAY
@@ -9509,7 +9405,7 @@ explaining that the host must pass `--var name=...`; it MUST NOT reinterpret
 
 If the source contains gated `Sqlite(...)`, the CLI MUST require
 `Algraf(features: ["sql"])`. No CLI flag enables network,
-environment-variable, or command sources in version 0.21.
+environment-variable, or command sources.
 
 The render command MUST enforce the render mark budget from §18.13. The default
 budget is 100,000 raw marks. `--mark-budget <n>` sets the budget for one render
@@ -9603,7 +9499,7 @@ Theme precedence from weakest to strongest is:
 3. Space-local `Theme(...)`.
 4. CLI `--theme <name>`.
 
-In version 0.1, CLI `--theme <name>` replaces the base theme name while preserving the same override order.
+The CLI `--theme <name>` replaces the base theme name while preserving the same override order.
 
 When custom theme fields are added later, CLI `--theme <name>` MUST replace the base theme but MUST NOT discard explicit source-level field overrides unless an explicit reset option is added.
 
@@ -9820,7 +9716,7 @@ diagnostic headings and checked-in examples for runnable bundles.
 
 ### 23.1 Workspace Layout
 
-The workspace contains twelve crates. The [1.0 architecture map](V1_ARCHITECTURE_CHANGES.md#13-workspace-map)
+The workspace contains twelve crates. The [architecture map](V1_ARCHITECTURE_CHANGES.md#13-workspace-map)
 shows their dependencies and the mapping from design roles to code.
 
 ```text
@@ -9894,7 +9790,7 @@ geometry registry
 
 semantic diagnostics
 
-Since version 0.98.0, Unicode-aware closest-match/edit-distance helpers and
+Unicode-aware closest-match/edit-distance helpers and
 URL-like string detection that have no syntax, semantics, data, or render
 dependency MUST live in `algraf-core`. Parser recovery, analyzer suggestions,
 semantics image-source validation, and render asset loading SHOULD use those
@@ -9974,7 +9870,7 @@ guide measurements, legends) and a closed set of private backends emit output
 from it — the canonical SVG backend, a serializable draw-list backend, and a
 render-model raster backend.
 
-Since version 0.94.0, public render entry points MUST accept a `RenderOptions`
+Public render entry points MUST accept a `RenderOptions`
 object for optional named tables, image assets, render limits, and CLI theme
 override state. The default options value represents the common embedding case
 with no named tables, no preloaded image assets, default limits, and no CLI
@@ -10079,7 +9975,7 @@ preparation and loading paths MUST be able to use an injected provider.
 
 `similar` or `pretty_assertions` for test diffs
 
-Polars is not a version 0.1 dependency.
+Algraf does not depend on Polars.
 
 Future Polars support MAY be added behind an optional feature if it implements the internal table abstraction without changing language semantics.
 
@@ -10097,7 +9993,7 @@ Renderer returns result plus render diagnostics or render error.
 
 Panic is reserved for programmer bugs.
 
-Since version 0.100.0, user-reachable invariant cleanup MUST preserve
+User-reachable invariant cleanup MUST preserve
 non-panicking release behavior. Impossible internal states MAY use
 `debug_assert!` in debug builds and tests, but release builds MUST fall back to a
 deterministic diagnostic or deterministic no-op where practical.
@@ -10112,7 +10008,7 @@ missing-file, unreadable-file, malformed CSV/JSON, SQLite query/safety/type
 errors, and geospatial parse conditions identically (codes `E1005`–`E1013`,
 `E1805`).
 
-Since version 0.100.0, driver path-backed source resolution SHOULD carry path,
+Driver path-backed source resolution SHOULD carry path,
 format, SQLite query, and TopoJSON object requirements through variant shape
 rather than resolving to a loose struct and asserting required fields later.
 
@@ -10140,7 +10036,7 @@ Renderer should emit strings without mutating shared global state.
 
 ### 23.6 Parallelism
 
-Version 0.1 does not need parallel rendering.
+Parallel rendering is optional.
 
 Future rendering MAY parallelize:
 
@@ -10282,7 +10178,7 @@ The renderer ships three backends over this seam:
   sidecar MUST carry `version: 1`, `plot_rect`, `axes`, `chart`, `legend`,
   `marks`, `groups`, and `plots` fields in stable key order. `plot_rect` is the
   first plot area's SVG pixel rectangle. `chart` carries `title`, `subtitle`,
-  `caption`, `source` (since 0.82.0), `alt`, and resolved `description` values,
+  `caption`, `source`, `alt`, and resolved `description` values,
   using `null` for absent values; `caption` and `source` preserve embedded
   newlines verbatim (§17.3). `legend` is `null` when no legend is present; otherwise it carries the
   resolved `position` (`"right"`, `"bottom"`, `"top"`, or `"left"`) and SVG
@@ -10301,7 +10197,7 @@ The renderer ships three backends over this seam:
   on open edges. Circular glyph clips report their bounding rectangle in
   metadata; the draw scene carries the exact circle clip. `axes.x`
   and `axes.y`, when present, describe host-invertible scales with `scale`,
-  `domain`, `range`, `format`, `label`, and (since 0.82.0) `position` — the
+  `domain`, `range`, `format`, `label`, and `position` — the
   resolved plot edge `"left"`/`"right"`/`"top"`/`"bottom"` (§19.2, §19.3); band
   scales also carry padding and bandwidth metadata. Continuous scale names are `linear`, `log10`, and `sqrt`;
   temporal scales use `time` with UTC microsecond domains; categorical scales
@@ -10422,8 +10318,8 @@ pointer/length JSON ABI, not generated `wasm-bindgen` bindings:
   `{ "source": "...", "variables": { "title": "\"Chart title\"" } }` and
   returns a pointer/length pair for parse-tree JSON.
 - `algraf_language_reference_json() -> packed_ptr_len` returns a pointer/length
-  pair for the embedded full language-reference JSON response. This no-argument
-  export is the compatibility entry point introduced in 0.86.0.
+  pair for the full embedded language-reference JSON response. This export
+  takes no arguments.
 - `algraf_language_reference_part_json(ptr, len) -> packed_ptr_len` reads
   request JSON of the form `{ "part": "language" | "tooling" | "full" }` and
   returns a pointer/length pair for the selected embedded reference JSON
@@ -10438,7 +10334,7 @@ invocation-variable expansion. Variable substitution failures MUST return the
 standard render response shape with `svg` and `sidecar` set to null, an empty
 diagnostics array, and a span-less `error` string; they MUST NOT panic.
 
-Since version 0.86.0, the AST browser response shape is:
+The AST browser response shape is:
 
 ```json
 {
@@ -10454,12 +10350,12 @@ the AST, and MUST NOT load data or run semantic analysis. Variable substitution
 failures MUST return `ast` as null, an empty diagnostics array, and a span-less
 `error` string.
 
-Since version 0.87.0, the language-reference browser response shape is:
+The language-reference browser response shape is:
 
 ```json
 {
   "markdown": "...",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -10476,7 +10372,7 @@ Since version 0.87.0, the language-reference browser response shape is:
 }
 ```
 
-The `source` string remains present for 0.86 compatibility. For `part:
+The `source` string remains available for compatibility. For `part:
 "language"` and `part: "tooling"`, `markdown` MUST contain only the selected
 maintained template, `source` MUST name that template path, and `sources` MUST
 contain the selected source path metadata. For `part: "full"` and for
@@ -10494,11 +10390,11 @@ and `runtime.languageReference(options?)`, where omitted options return the
 full composed reference and `options.part` MAY select `"language"`, `"tooling"`,
 or `"full"`.
 
-Convenience `check` and `format` exports are not part of the v0.87 runtime
+Convenience `check` and `format` exports are outside the runtime
 contract. A future release MAY add convenience exports if their diagnostic and
 span behavior is specified.
 
-Since version 0.35.5, the WASM runtime also exposes a browser editor-service
+The WASM runtime also exposes a browser editor-service
 JSON ABI for Monaco-style clients. The ABI is an adapter over the same editor
 feature helpers used by the native LSP server, not a TypeScript language
 implementation and not a JSON-RPC transport. A request supplies current source
@@ -10533,7 +10429,7 @@ into editor-native provider APIs, but MUST NOT reimplement Algraf parsing,
 semantic analysis, registry documentation, formatting, code actions, or hover
 decision logic in the browser client.
 
-The v0.39.5 browser demo does not advertise an inlay-hint provider. Legacy
+The browser demo does not advertise an inlay-hint provider. Legacy
 editor-service `inlayHints` requests MAY return an empty LSP-shaped list, but
 derived-table schema inspection belongs to hover.
 
@@ -10557,7 +10453,7 @@ The WASM runtime MAY also omit Arrow IPC stream decoding. An explicit
 `arrow-stream` load in a build without that feature MUST fail through `E1021`
 rather than panic or attempt process stdin access.
 PNG/raster output, filesystem-backed source discovery, and host-owned UI state
-are outside the v0.34 browser runtime.
+are outside the browser runtime.
 
 The root-level browser demo is a static host for this ABI, not a separate
 runtime contract. When the demo is served from a subpath, such as GitHub Pages
@@ -10565,42 +10461,28 @@ project sites, it MUST resolve its own public `wasm/` and `data/` assets through
 the host's configured public base path. Root-absolute demo asset URLs are not
 part of the browser ABI.
 
-Version 0.53.0 organizes the static browser demo host as a light-themed site
-with `/`, `/docs`, and `/demos` routes. The landing page, guided docs, and demos
-route use the browser WASM runtime; Monaco-backed editor feedback in those hosts
-remains an adapter over the browser editor-service ABI described above, not a
-separate TypeScript language implementation. Static deployment hosts MAY serve
-the same app through an HTML fallback for clean-path routes.
+The light-themed demo serves a landing page at `/`, guided documentation
+at `/docs` and a gallery at `/demos`. Its live examples use the same
+browser runtime. The Monaco editors use the editor-service ABI for
+feedback and let hover and overflow widgets extend beyond the viewport.
+Static hosts MAY use an HTML fallback for clean-path routes.
 
-Version 0.54.0 configures the static browser demo host's Monaco editors so hover
-and overflow widgets can paint outside the editor viewport. This is host UI
-behavior only; the browser editor-service ABI and Rust hover decision logic are
-unchanged.
+GitHub Releases distribute the VS Code extension (`.vsix`) and the
+standalone browser runtime (`algraf.wasm`) under both versioned filenames
+and `latest` aliases. The [browser package guide](NPM_PACKAGES.md) covers
+npm installation and publication.
 
-Version 0.57.0 reorganizes the static demo host's `/docs` route into a
-multi-page documentation section (an overview plus topic pages for the algebra,
-bar layouts, facets, insets, statistics, theming, and tooling), each embedding
-live editors over the browser ABIs above. This is host UI and content only; the
-browser render and editor-service ABIs are unchanged.
+The canonical static editor assets live under `editors/assets/`. The VS
+Code extension syncs those assets into package-local grammar and
+language-configuration paths before compile, check, package or prepublish
+workflows. The two browser packages divide responsibilities as follows.
 
-Version 0.60.0 publishes the VS Code extension `.vsix` and standalone browser
-`algraf.wasm` runtime as GitHub Release assets with both versioned filenames
-and `latest` aliases. This is repository packaging only; the language, renderer,
-editor services, browser demo, and WASM ABI are unchanged.
-
-Version 0.63.0 adds package-shaped browser integrations without changing `.ag`
-syntax, rendering, scale, guide, data, CLI, LSP, or WASM ABI behavior. The
-canonical static editor assets live under `editors/assets/`. The VS Code
-extension remains self-contained by syncing those assets into package-local
-grammar and language-configuration paths before extension compile, check,
-package, or prepublish workflows. The `packages/wasm/` package publishes the
-org-free package name `algraf-wasm` and owns runtime loading, browser ABI types,
-and helpers for caller-provided WASM URLs or a generated package-local
-`algraf.wasm` artifact. The `editors/monaco/` package publishes the org-free
-package name `algraf-editor` and owns Monaco language registration, TextMate
-grammar wiring, language configuration, theme defaults, marker conversion,
-provider registration, structural runtime/editor-service types, and a thin
-React editor component.
+- `algraf-wasm` (`packages/wasm/`) provides runtime loading, browser ABI
+  types and helpers for a caller-provided URL or a packaged WASM binary.
+- `algraf-editor` (`editors/monaco/`) provides Monaco language registration,
+  TextMate grammar integration, language configuration, theme defaults,
+  marker conversion, providers, runtime and editor-service types, and a
+  React component.
 
 `algraf-wasm` MUST NOT include Monaco, React, preview UI, editor chrome, or
 product-specific controls. `algraf-editor` MUST NOT implement Algraf parsing,
@@ -10615,9 +10497,7 @@ install them with `file:` paths before npm publication. Generated
 `algraf.wasm` binaries and local package tarballs MUST NOT be checked into
 source.
 
-Version 0.67.0 prepares `algraf-wasm` and `algraf-editor` for manual npm
-publication without changing `.ag` syntax, rendering, editor-service behavior,
-or the browser JSON ABI. Published package manifests MUST expose generated
+Published package manifests MUST expose generated
 `dist/` entrypoints for `main`, `module`, `types`, and `exports`, with
 CommonJS `dist/index.cjs`, ESM `dist/index.mjs`, and TypeScript declarations.
 The WASM package tarball MUST include `dist/algraf.wasm`; the editor package
@@ -10626,41 +10506,16 @@ assets. `prepack` MUST build the publishable surface, and release validation
 MUST inspect `npm pack --dry-run` output to prove ignored generated `dist/`
 files are included by the npm `files` whitelist.
 
-Version 0.68.0 establishes the benchmark process for Arrow-stream and
-large-data aggregate performance work. The implemented benchmark-infrastructure
-scope is recorded in [`V0_68_PLAN.md`](V0_68_PLAN.md).
-
-Version 0.68.1 patches the `algraf-editor` browser package asset contract
-without changing `.ag` syntax, rendering, editor-service behavior,
-`algraf-wasm`, or the browser JSON ABI. Published `algraf-editor` `dist/`
-entrypoints MUST NOT emit Vite-specific `?worker` or `?url` imports for Monaco
+Published `algraf-editor` `dist/` entrypoints MUST NOT emit Vite-specific
+`?worker` or `?url` imports for Monaco
 workers or Onigasm WASM assets. Browser hosts that want package-provided Monaco
 worker setup MUST pass a `createEditorWorker` setup option, and hosts MUST pass
 an `onigasmWasmUrl` setup option when using TextMate grammar loading.
 
-Version 0.68.5 expands continuous gradient color literals to accept alpha hex,
-`rgb(...)`, and `rgba(...)` strings. The implemented patch scope is recorded in
-[`V0_68_5_PLAN.md`](V0_68_5_PLAN.md).
-
-Version 0.69.0 is the active implementation target for Arrow-stream and
-large-data aggregate performance. Planned work is recorded in
-[`V0_69_PLAN.md`](V0_69_PLAN.md). The implementation keeps the existing `Table`
-boundary and moves `Summary`, `SummaryBin`, `Ecdf`, `Qq`, `Cut`, categorical
-domain collection, and single-column `Count` execution onto borrowed typed
-column views where available, avoiding repeated scalar column-name lookup and
-unnecessary category stringification in row-heavy stat loops. Native caller
-stdin also has a reader-oriented path for explicit and sniffed data formats.
-The broader release direction is to improve Arrow IPC stream ingest, typed
-column scans, stat/domain execution, aggregate-first large-data rendering UX,
-and the PDL-to-Algraf Arrow stream handoff without adding PDL syntax or
-exposing concrete dataframe engines above `algraf-data`.
-
-Version 0.64.0 adds declarative `On(event: "click", emit: column)` event
-emitters for host applications. Event emitters are inert metadata attached to
-the preceding per-datum mark, are serialized through the existing version-1
-interaction sidecar and draw-list interaction objects, and do not introduce
-selection state, callbacks, scripts, routing rules, or PDL references inside
-Algraf.
+`On(event: "click", emit: column)` attaches inert event metadata to
+the preceding per-datum mark. The version-1 interaction sidecar and draw-list
+interaction objects serialize this metadata (§24.6). Hosts handle
+selection state, callbacks and routing outside Algraf source.
 
 The manual pointer/length ABI does not mean the shipped `.wasm` is free of
 `wasm-bindgen`-style imports. Dependencies compiled for
@@ -11169,7 +11024,7 @@ same glyph mark, renderers SHOULD emit one summary warning of the form
 
 `W2008 high-cardinality temporal nesting may create excessive bands or panels`
 
-Version 0.85.0: this warning SHOULD NOT be emitted for a `Bar` space that uses
+This warning SHOULD NOT be emitted for a `Bar` space that uses
 a temporal axis with an active `tickInterval`; that form is an explicit temporal
 bucket bar, and nested categorical groups are laid out inside each temporal
 slot (§14.6).
@@ -11496,7 +11351,7 @@ MUST exercise non-ASCII byte-span ↔ UTF-16 position conversion (spec §11.2,
 UTF-16 units. The integration suite remains the home for protocol-level behavior
 that spans more than one feature.
 
-Version 0.81.0: document-version cache invariants, including stale lower-version
+Document-version cache invariants, including stale lower-version
 updates that must not clobber newer text, SHOULD have focused backend/document
 management tests in addition to any protocol-level coverage. Those tests SHOULD
 assert cached version/text behavior and at least one text-derived surface, such
@@ -11505,10 +11360,10 @@ draining.
 
 ### 27.8 Property-Based Tests
 
-The [1.0 law catalogue](V1_ARCHITECTURE_CHANGES.md#5-equivalence-and-laws)
+The [law catalogue](V1_ARCHITECTURE_CHANGES.md#5-equivalence-and-laws)
 distinguishes equality of shapes, domains, tagged multisets, sequences,
 plans and presentations. The [regression matrix](V1_0_0_PLAN.md#regression-matrix)
-records the v0.100.0 counterexamples and the acceptance criteria for 1.0.
+records counterexamples and acceptance criteria for the structural algebra.
 
 Property tests MAY verify:
 
@@ -11536,8 +11391,8 @@ Parser SHOULD parse a 1,000-line file in under 25 ms on the reference developmen
 
 Benchmark machines and thresholds MUST be documented when benchmarks are added to CI.
 
-Version 0.19 provides `scripts/perf-baseline.sh` for local parser/schema/render
-timing. It is not a CI gate.
+Use `scripts/perf-baseline.sh` to time parsing, schema resolution and
+rendering locally. CI does not enforce these timings.
 
 ### 28.2 LSP Latency
 
@@ -11551,24 +11406,29 @@ Schema resolution SHOULD not block editor input.
 
 ### 28.3 Render Performance
 
-Version 0.1 targets small to medium CSV files.
+The following latency targets use small to medium CSV files.
 
 Rendering 10,000 points to SVG SHOULD complete in under 200 ms on the reference development machine.
 
 Rendering a 25-bin histogram from 100,000 rows SHOULD complete in under 500 ms on the reference development machine.
 
-Rendering 1,000,000 raw points to SVG is not a target; version 0.43 makes this
-explicit with the mark budget in §18.13. Large-data rendering SHOULD use
+The mark budget in §18.13 bounds the number of raw points rendered
+to SVG. Large-data rendering SHOULD use
 aggregation, binning, sampling, SQLite queries, or Parquet columnar sources to
 materialize bounded scene sizes.
 
-Future versions MAY stream data and aggregate stats without materializing rows.
+Implementations MAY stream data and aggregate statistics without materializing rows.
 
-Current large-data benchmark strategy and baseline snapshots live in
-[`V0_68_PLAN.md`](V0_68_PLAN.md). The follow-on performance implementation
-plan lives in [`V0_69_PLAN.md`](V0_69_PLAN.md). Machine-specific timing
-thresholds MUST NOT be made mandatory without recording the reference hardware
-and variance policy.
+The renderer uses borrowed typed column views where available for
+`Summary`, `SummaryBin`, `Ecdf`, `Qq`, `Cut`, categorical domains and
+single-column `Count`. Native callers can stream input through a reader
+with either explicit or inferred formats. The `Table` boundary keeps
+concrete data engines inside `algraf-data`.
+
+See the [benchmark guide](../bench/README.md), [baseline methodology](V0_68_PLAN.md)
+and [Arrow and aggregation plan](V0_69_PLAN.md) for workloads and
+measurements. Machine-specific timing thresholds MUST NOT be made mandatory
+without recording the reference hardware and variance policy.
 
 ### 28.4 Memory
 
@@ -11576,7 +11436,7 @@ LSP SHOULD cap cached document count if needed.
 
 Schema cache SHOULD avoid storing full data.
 
-Render command MAY load full CSV into memory in version 0.1.
+The render command MAY load a full CSV file into memory.
 
 ## 29. Security
 
@@ -11604,10 +11464,10 @@ sources, credential lookup (`env("VAR")`), and command sources MUST remain
 disabled unless a later version defines and tests explicit opt-in surfaces.
 
 Parsing and analysis MUST remain resilient against adversarial nesting and
-malformed input: recover and continue, never panic (spec §12.1, §27.4). This
-version does not impose an explicit nesting-depth limit and relies on the host
-stack; a deterministic resilience fixture suite (spec §27.4) guards the
-guarantee. If a future change increases per-level recursion such that realistic
+malformed input. They must recover and continue without panicking
+(§12.1, §27.4). The parser relies on the host stack without imposing an
+explicit nesting-depth limit. Deterministic resilience tests (§27.4)
+guard this guarantee. If a future change increases per-level recursion such that realistic
 adversarial inputs could exhaust the stack, an explicit nesting-limit diagnostic
 SHOULD be introduced (reserved for that purpose) rather than allowing a crash.
 
@@ -11618,7 +11478,7 @@ Data source paths resolve relative to chart source.
 CLI MAY allow absolute paths.
 
 `Sqlite(...)` database paths follow the same path rules. URL schemes are not
-accepted as data sources in version 0.21.
+accepted as data sources.
 
 LSP SHOULD respect workspace boundaries where possible.
 
@@ -11700,7 +11560,7 @@ Render command SHOULD offer user-visible errors for files that are too large if 
 
 ### 30.1 Language Version
 
-The workspace release is 1.3.0. Every accepted file MUST use the 1.0
+Every accepted file MUST use the 1.0
 structural algebra, including when the header is absent. The only accepted
 `version` strings are `"1.0"` and `"1.0.0"`. A syntactically valid unsupported
 version, including any 0.x pin, emits E0023. An empty header, malformed
@@ -11709,10 +11569,10 @@ E0022. The formatter MUST NOT synthesize a header.
 
 ### 30.2 Stability
 
-This is a breaking change. Existing unpinned charts can parse successfully
-and convey a different meaning, particularly for band order, series,
-extents and statistical layouts. Migrate using §39.8. Earlier milestone
-numbers elsewhere record when features first shipped.
+An older chart without a language pin can parse successfully and still
+convey a different meaning. Check band order, series, extents and
+statistical layouts against the [migration table](#398-migration).
+The [release plans](#304-release-planning) record when features shipped.
 
 ### 30.3 Feature Gates
 
@@ -11722,25 +11582,15 @@ numbers elsewhere record when features first shipped.
 duplicate feature names emit E0024. A gated source without its required
 feature emits E0025. A language pin does not enable a feature.
 
-Interactive SVG ships in version 0.30.0 as opt-in *output* (CLI `--interactive`,
-spec §22.3/§29.3), not behind a source feature gate: it adds no gated syntax, so
-no `Algraf(features: [...])` declaration is required.
+Interactive SVG and interaction sidecars are output options. Neither
+requires a source feature gate. Use `--interactive` in the CLI or enable
+interactive SVG in the embedded render options. Request a sidecar with
+`--metadata` or `--format svg+json` (§22.3, §24.6). It carries declarative
+interaction metadata and plot and scale data.
 
-Version 0.49.0 exposes the same opt-in interactive SVG output through the
-embedded rendering facade. This is still output selection, not source syntax;
-embedded callers enable it through render options, and no feature gate is
-required.
-
-Interaction sidecars ship in version 0.32.0 as opt-in output (`--metadata` or
-`--format svg+json`, spec §22.3/§24.6), not behind a source feature gate. They
-serialize existing declarative interaction metadata plus plot and scale data and
-add no gated syntax.
-
-The browser/WASM runtime ships in version 0.34.0 as packaging and host-runtime
-surface, not as source syntax. The `algraf-wasm` crate defaults to a no-`sql`
-dependency tree for browser builds and exposes the §24.7 manual render ABI.
-Native CLI and LSP builds re-enable the `sql` Cargo feature so existing SQLite
-behavior is unchanged.
+Browser capabilities depend on the runtime build (§24.7). The
+`algraf-wasm` crate defaults to a build without `sql`. Native CLI and
+LSP builds enable the `sql` Cargo feature.
 
 Future feature gates MAY enable:
 
@@ -11884,6 +11734,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.1.0 | [V1_1_0_PLAN.md](V1_1_0_PLAN.md) | Structural algebra throughout and interactive mathematical reference | Implemented |
 | 1.2.0 | [V1_2_0_PLAN.md](V1_2_0_PLAN.md) | Reasoning about graphical correctness | Implemented |
 | 1.3.0 | [V1_3_0_PLAN.md](V1_3_0_PLAN.md) | Offline language discovery | Implemented |
+| 1.3.1 | [V1_3_1_PLAN.md](V1_3_1_PLAN.md) | Documentation and discovery | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
@@ -12079,7 +11930,7 @@ Source-level built-in theme selection uses `Theme(name: "minimal")` or
 `Theme(base: "minimal")`; document-bound custom theme selection uses
 `Theme(base: $house)`.
 
-Faceting is included in version 0.1.
+Use `/` on a complete plane to divide it into facets (§8.4).
 
 Stacking uses `Bar(layout: "stack")`.
 
@@ -12093,15 +11944,15 @@ The parser uses `rowan` from the start.
 
 SVG output uses inline attributes for core visual styling.
 
-Continuous fill and stroke scales are included in version 0.1.
+Continuous fill and stroke scales map numeric values to gradients (§16.8).
 
-Temporal parsing and temporal position scales are included in version 0.1.
+Temporal parsing (§10.3) supplies values for temporal position scales (§16.4).
 
 `algraf render` is the authoritative preview/render path.
 
-The LSP may later expose preview rendering through a custom asynchronous request that calls the same internal pipeline.
+The LSP uses the same rendering pipeline for previews (§21.18).
 
-Version 0.1 uses a homegrown columnar dataframe.
+Algraf uses an internal columnar dataframe.
 
 Future optional Polars support must implement the same internal table abstraction.
 
@@ -12759,11 +12610,13 @@ CLI checklist:
 - [ ] JSON diagnostics.
 - [ ] Nonzero exit codes.
 
-## 39. Structural algebra in 1.0
+<a name="39-structural-algebra-in-10"></a>
 
-This section governs every accepted source file. Feature gates in §30.3
-remain independent. See the [release contract](V1_1_0_SPEC.md).
-See [examples](../examples/README.md) and [migration](#398-migration).
+## 39. Structural algebra
+
+All charts use the same structural algebra. Feature gates in §30.3
+remain independent. Compare [worked examples](../examples/README.md)
+or consult the [migration table](#398-migration) when updating an older chart.
 
 ### 39.1 Domains and observations
 
@@ -12924,12 +12777,12 @@ needed feature declarations. Compare panel membership, mark counts,
 guides, domains and order after rendering with the new binary. `format`
 does not migrate charts. See §26 for diagnostics.
 
-| Existing input | v1 form | Difference and advice |
+| Existing input | Current form | Difference and advice |
 | --- | --- | --- |
 | `(quarter / type) * amount` | `(type / quarter) * amount` | Swap band operands to keep quarter outside. Check tick order. |
 | `(time * sales) / region` | Same | Keep region panels. Use facetColumns to change wrapping. |
 | Grid alone on region | Explicit `(time * sales) / region` plus layout | Declare membership before arranging it. Remove conflicting keys. |
-| Histogram on `score / cohort` | `Space(score) { Histogram(group: cohort, layout: "dodge") }` | In 1.0 the old expression makes panels. |
+| Histogram on `score / cohort` | `Space(score) { Histogram(group: cohort, layout: "dodge") }` | The `/` expression creates panels. |
 | Overlaid measurements | `Space(a + b) { Histogram(layout: "overlay") }` | Keep both distributions on the same zero baseline. |
 | Histogram with `fill: team` | Add `group: team` | Preserve stacking explicitly. |
 | Line with `stroke: team` | `Space(time * sales by team)` | Recolor without joining teams. Preserve `group:` if already explicit. |

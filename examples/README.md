@@ -6,9 +6,10 @@ For a shorter feature tour, see the root [`README.md`](../README.md).
 
 ## Discover Algraf offline
 
-With the [1.3.0 CLI](../docs/ALGRAF_SPEC.md#2212-describe-command), start with
-a question or look up a known operator. The installed compiler includes the
-examples and their input files. No checkout is needed.
+Use [`algraf describe`](../docs/ALGRAF_SPEC.md#2212-describe-command) to
+search by chart type, look up an operator or find help for a diagnostic.
+The compiler includes runnable examples and their data, so you can try
+a chart without cloning the repository.
 
 ```sh
 algraf describe
@@ -24,23 +25,22 @@ algraf render election-demo/election_map.ag --output election.svg
 Choose a new directory for `--write`. For structured results add `--json`.
 To bootstrap a coding agent, run `algraf init --skill` in your project.
 It writes a small `.agents/skills/algraf/SKILL.md` that points to the
-executable. The existing `--codex`, `--claude` and `--agy` targets install the
+executable. The `--codex`, `--claude` and `--agy` targets install the
 full reference. Try the [interactive topic browser](https://williamcotton.github.io/algraf/docs/tooling/#discovery).
 
-## Exploring v1
+## Compare charts built from the same data
 
-The [1.2.0 CLI](../docs/V1_2_0_SPEC.md) can explain a chart, compare two
-programs, verify a requirement, construct a counterexample and simplify a
-program. Try [paired measurements](#which-measurements-count) or
-[the two-county election](#how-much-area-represents-a-vote).
+Start with the [weekly temperatures](weekly_groups.ag). From the repository
+root, render the chart with the CLI.
 
-[Algraf 1.1.0](../docs/V1_1_0_SPEC.md) uses structural algebra throughout.
-Start directly with `Chart`. The SQLite example declares its feature gate.
-See the [mathematical specification](../docs/ALGRAF_ALGEBRA.md) and
-[interactive algebra guide](https://williamcotton.github.io/algraf/docs/algebra/).
-Run `cargo run -p algraf-cli -- render examples/weekly_groups.ag --output /tmp/weekly.svg`
-from the repository root to try one. See the [migration table](../docs/ALGRAF_SPEC.md#398-migration)
-for changes in grouping and band order.
+```sh
+cargo run -p algraf-cli -- render examples/weekly_groups.ag --output /tmp/weekly.svg
+```
+
+Follow the same observations through different `Space` expressions.
+The [interactive algebra guide](https://williamcotton.github.io/algraf/docs/algebra/)
+lets you edit the expressions, and the [mathematical reference](../docs/ALGRAF_ALGEBRA.md)
+explains how the results differ.
 
 | Compare | What to look for |
 | --- | --- |
@@ -50,6 +50,14 @@ for changes in grouping and band order.
 | [Schedule](project_timeline.ag) | Dates bound each task horizontally. |
 | [Child histograms](city_histograms.ag) and [ranges with insets](city_ranges.ag) | Follow each city’s readings through a keyed glyph. |
 | [Grid](city_area_grid.ag) and [map](city_area_map.ag) | Population controls disk area and age counts control the slices. |
+
+Use the [reasoning commands](../docs/V1_2_0_SPEC.md) to see
+[which measurements count](#which-measurements-count) or
+[how much area represents a vote](#how-much-area-represents-a-vote).
+If you’re adapting an older chart, check the
+[migration table](../docs/ALGRAF_SPEC.md#398-migration) and
+[source header rules](../docs/V1_1_0_SPEC.md#1-one-source-language).
+Most examples start with `Chart`. The SQLite example enables `sql` first.
 
 ## A first chart: scatter with a categorical fill
 
@@ -1466,9 +1474,10 @@ Chart(data: "temperature_readings.csv", width: 710, height: 340,
 
 ![weekly_groups](weekly_groups.svg)
 
-## Tagged measurements in 1.0
+## Daily highs and lows as separate lines
 
-Every row contributes two positions. The generated series key keeps the high and low lines separate inside each city panel.
+With `low + high`, each complete row contributes two positions. The
+generated `series` key keeps the two lines separate within each city panel.
 
 ```algraf
 Chart(data: "temperature_readings.csv", width: 800, height: 330,
@@ -3797,15 +3806,14 @@ Chart(data: "penguins.csv", title: "Manual colors and renamed legend") {
 
 ## Minard's march: overlaying a second data source
 
-The capstone pulls the v0.6 primitives together to recreate Minard's map of
-Napoleon's 1812 Russian campaign. A chart-scoped `Table` loads a second CSV of
-city labels onto the same long/lat space as the troop path. The troop layer is a
-`Path` drawn in data order, its width encoding the surviving troop count and its
-color split between advance and retreat with two hand-picked colors and renamed
-legend entries. The two mapped aesthetics produce two legends: a "Direction"
-swatch legend for the stroke colors and a "Troops" size legend whose swatch lines
-thicken with the surviving-troop count. Axis titles are suppressed with
-`label: null`, since raw longitude and latitude need no heading.
+Minard's map of Napoleon's 1812 campaign overlays two tables on the same
+longitude and latitude axes. The troop table supplies the route, and a
+chart-scoped `Table` loads the city labels from a second CSV.
+
+`Path` connects the rows in data order. The Direction legend identifies
+the colors for advance and retreat. The Troops legend shows how the line
+width changes with the surviving troop count. `label: null` hides the
+longitude and latitude headings.
 
 ```algraf
 Chart(
@@ -3974,13 +3982,11 @@ Chart(data: "baseball.csv", width: 720, height: 380, title: "MLB Division Standi
 
 ## Maps: a county population choropleth
 
-Version 0.8 makes geometry a first-class column type. The `GeoJson(...)` source
-constructor loads a `FeatureCollection` — one row per feature, each property a
-column, and the geometry in a `geom` column. `Space(geom, projection: ...)`
-projects those features into the plot, and the polymorphic `Geo` mark fills each
-region by a data value: a choropleth. Here `projection: "albers_usa"` puts the
-lower-48 counties into the conventional Albers equal-area layout, and `fill`
-maps `population` through the gradient declared on the chart.
+`GeoJson(...)` loads a `FeatureCollection` into a table with one row per
+feature, a column for each property and a `geom` column for the geometry.
+`Space(geom, projection: "albers_usa")` projects the county boundaries.
+The `Geo` layer fills each county according to its population, using the
+gradient defined by `Scale`.
 
 ```algraf
 Chart(data: GeoJson("us_counties.geojson"), width: 900, height: 600,

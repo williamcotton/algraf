@@ -148,7 +148,7 @@ const EVENT_EMITTER_DOC_ARGS: &[ArgDoc] = &[
         name: "event",
         value: "\"click\"",
         default: None,
-        doc: "Host-observable event name. v0.64 accepts only `\"click\"`.",
+        doc: "The only supported event is `\"click\"`.",
     },
     ArgDoc {
         name: "emit",
@@ -211,13 +211,13 @@ const SPACE_DOC_ARGS: &[ArgDoc] = &[
         name: "orderBy",
         value: "[column, ...]",
         default: None,
-        doc: "Stable structural traversal order in 1.0.",
+        doc: "Sort rows by these columns within each group, preserving ties in input order.",
     },
     ArgDoc {
         name: "missing",
         value: "gap | omit | zero",
         default: Some("gap"),
-        doc: "Missing-cell policy in 1.0.",
+        doc: "How to handle missing observations in a series.",
     },
     ArgDoc {
         name: "zoomX",
@@ -1698,13 +1698,13 @@ impl GeometryDef {
 /// Human-facing geometry documentation shared by LSP completion and hover.
 pub fn geometry_doc(name: &str) -> &'static str {
     match name {
-        "Point" => "Draws one marker per position, including both endpoints of a 1.0 connection.",
+        "Point" => "Draws one marker per position, including both endpoints of a connection.",
         "Line" => "Draws connected line segments through row coordinates.",
         "Path" => "Connects positions in source order within each series unless an explicit order is supplied.",
         "Bar" => {
             "Draws bars as categorical bands or inset temporal slots, including grouped temporal slots, in the inherited Cartesian space."
         }
-        "Rect" => "Draws rectangles from explicit bounds or typed 1.0 extents.",
+        "Rect" => "Draws rectangles from explicit bounds or extents in the space expression.",
         "Histogram" => "Bins one continuous vector and draws count bars.",
         "FreqPoly" => "Bins one continuous vector and connects bin centers.",
         "Bin2D" => "Bins two continuous dimensions into rectangles.",
@@ -1727,8 +1727,8 @@ pub fn geometry_doc(name: &str) -> &'static str {
         "Text" => "Draws text labels in the inherited space.",
         "Label" => "Draws one terminal text label per series at the physical start or end.",
         "Image" => "Draws one local image per row in the inherited space.",
-        "Interval" => "Draws a typed extent in a 1.0 plane.",
-        "Arrow" => "Draws a directed 1.0 connection.",
+        "Interval" => "Draws a horizontal or vertical interval between the bounds of an extent.",
+        "Arrow" => "Draws an arrow from the start of a connection to its end.",
         "Segment" => "Draws explicit line segments between endpoints.",
         "Geo" => "Draws geometry values in a spatial space.",
         "Graticule" => "Draws projected longitude/latitude grid lines in a spatial space.",
@@ -1747,8 +1747,8 @@ pub fn property_doc(name: &str) -> &'static str {
         "alpha" => "Opacity setting or data column mapping.",
         "size" => "Point or text size, or a host column for glyph diameter.",
         "area" => "Nonnegative host quantity mapped to glyph disk area. Range values are radii in pixels.",
-        "orderBy" => "Stable ascending order of columns within each series in 1.0.",
-        "missing" => "Use gap, omit or zero for missing observations in a 1.0 series.",
+        "orderBy" => "Sort rows in ascending order by these columns within each series, preserving ties.",
+        "missing" => "Use gap, omit or zero for missing observations in a series.",
         "shape" => "Point shape setting or data column mapping.",
         "src" => "Local image source path or string column mapping.",
         "group" => "Series grouping column, independent from color aesthetics.",
@@ -1824,7 +1824,7 @@ pub fn property_doc(name: &str) -> &'static str {
         "highlight" => {
             "Declarative highlight grouping key: a column whose value identifies marks that emphasize together on hover."
         }
-        "event" => "Declarative event name for an emitter. v0.64 accepts only `\"click\"`.",
+        "event" => "The only supported event is `\"click\"`.",
         "emit" => "Column whose row value is emitted by a declarative event emitter.",
         _ => "Algraf argument.",
     }

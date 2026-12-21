@@ -113,8 +113,9 @@ Use `Chart(data: input)` with `--data - --data-format arrow-stream`, or use a
 
 ## Algebra
 
-Start directly with `Chart`. Structural algebra is the default. The right
-key is outermost in a band and blends supply tagged observations. See [structural algebra](#structural-algebra-in-10).
+Start directly with `Chart`. In `Space`, the right-hand key of `/` gives
+the outer band and `+` supplies tagged observations. See
+[structural algebra](#structural-algebra) for grouping and traversal.
 
 ```ag
 Space(x * y) { }          // Cartesian x by y
@@ -345,7 +346,7 @@ Arguments:
 - Every chart uses structural algebra. Omit the header unless you need a
   feature gate or an explicit language pin. Supply `features`, `version`,
   or both. Only `"1.0"` and `"1.0.0"` are accepted language versions.
-  A 0.x pin is an error.
+  Other version strings are rejected.
 - `features`: array of strings. Recognized feature gates are `sql`, `network`,
   `plugins`, and `experimental`; only `sql` enables a shipped source feature.
 
@@ -448,8 +449,8 @@ projection    string
 zoomX         [number | null, number | null]
 zoomY         [number | null, number | null]
 aspect        positive number
-orderBy       [column, ...] in 1.0
-missing       "gap" | "omit" | "zero" in 1.0
+orderBy       [column, ...]
+missing       "gap" | "omit" | "zero"
 ```
 
 The first positional item in `Space(...)` is always algebra, not a named
@@ -786,7 +787,7 @@ Ribbon trains on both endpoints. A numeric stroke on Line or Path colors each se
 
 Use `Layout(facetColumns: 3)` to wrap an existing facet. A grid key that conflicts with the space facet reports E1307 at both declarations.
 
-### Structural algebra in 1.0
+### Structural algebra
 
 A space such as
 `Space((day * (low + high)) by city) { Line(stroke: series) }` draws
@@ -804,7 +805,7 @@ or tagged alternatives, use `layout: "overlay"` for separate counts over
 the same bin, or `layout: "dodge"` for side-by-side counts. The default
 is `"stack"`. A mapped histogram fill must name a grouping key.
 
-### Intervals and arrows in 1.0
+### Intervals and arrows
 
 Use `Space(day * low .. high) { Interval() Ribbon() }` for vertical
 bounds, `Space((start .. finish) * task) { Rect() }` for time spans,
@@ -824,7 +825,7 @@ Zero and missing values skip the glyph. Set just one of area, diameter
 
 ## Complete Geometry Property Reference
 
-Required properties are marked with `*`. In 1.0, typed intervals or
+Required properties are marked with `*`. Typed intervals or
 connections can supply the corresponding required bounds for Rect, Ribbon
 and Segment. Do not repeat those properties explicitly.
 

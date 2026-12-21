@@ -6,9 +6,15 @@
 cargo run -p algraf-bench -- generate --tier smoke
 cargo run -p algraf-bench -- download --dataset all
 cargo run -p algraf-bench -- prepare --dataset all
-cargo run -p algraf-bench -- run --suite large --tier smoke --run-label before-v0.69
-cargo run -p algraf-bench -- compare --before before-v0.69 --after after-v0.69
-cargo run -p algraf-bench -- snapshot --run-label before-v0.69 --baseline v0.68.0-before-v0.69
+cargo run -p algraf-bench -- run --suite large --tier smoke --run-label before
+cargo run -p algraf-bench -- snapshot --run-label before --baseline smoke-baseline
+```
+
+After making a change, rerun the same workloads and compare the reports.
+
+```bash
+cargo run -p algraf-bench -- run --suite large --tier smoke --run-label after
+cargo run -p algraf-bench -- compare --before before --after after
 ```
 
 ## Layout
