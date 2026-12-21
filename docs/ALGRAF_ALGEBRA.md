@@ -893,9 +893,10 @@ once. The visible-area interpretation also needs unobscured sectors.
 
 ## When identical charts disagree
 
-The three complete rows give six points either way. In the data editor,
-remove just the first `after` value, leaving the comma. Switch programs.
-Which observations should remain visible for an unmatched patient?
+The three complete rows give six points either way. Both charts use the
+same fixed scales, so the remaining measurements stay in place when you
+remove a value. Clear the first `after` cell, leaving the comma. Which
+observations should remain visible for an unmatched patient?
 
 ```csv paired_measurements.csv
 day,before,after
@@ -909,6 +910,8 @@ day,before,after
 Chart(data: "paired_measurements.csv", width: 540, height: 270) {
     Theme(name: "void")
     Space(day * (before + after)) {
+        Scale(axis: x, domain: [0.75, 3.25])
+        Scale(axis: y, domain: [8, 20])
         Point(fill: "#176e61", size: 5)
     }
 }
@@ -919,6 +922,8 @@ Chart(data: "paired_measurements.csv", width: 540, height: 270) {
 Chart(data: "paired_measurements.csv", width: 540, height: 270) {
     Theme(name: "void")
     Space(day * (before -> after)) {
+        Scale(axis: x, domain: [0.75, 3.25])
+        Scale(axis: y, domain: [8, 20])
         Point(fill: "#176e61", size: 5)
     }
 }

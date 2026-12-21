@@ -126,7 +126,7 @@ export const DOC_TOPICS: DocTopic[] = [
     slug: "algebra",
     nav: "The algebra",
     title: "The algebra of Algraf",
-    lede: "A space expression determines what each row contributes to a chart. Compare the programs, edit their data, and follow the mathematics from observations to marks.",
+    lede: "How many points can you draw from one row? Try the six operators, follow a row into a chart, and see how changing a single symbol can change the story.",
     sections: [],
   },
   {

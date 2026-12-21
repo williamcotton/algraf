@@ -37,7 +37,8 @@ for (const { id } of examples) {
 console.log(`Rendered ${examples.length} discovery bundles from local WASM.`);
 
 let count = 0;
-for (const chapter of readAlgebraGuide()) {
+const chapters = readAlgebraGuide();
+for (const chapter of chapters) {
   // KaTeX cannot report errors for math that the Markdown lexer skipped.
   for (const html of [chapter.before, chapter.after]) {
     const raw = html.match(/\$\$|\$[^$\n]+\$/);
@@ -61,6 +62,47 @@ const server = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 try {
+  const { lessons: operators, lessonExample, measurementFiles } = await server.ssrLoadModule("/src/pages/docs/algebraLessons.ts");
+  assert.deepEqual(operators.map(lesson => lesson.symbol), ["*", "+", "..", "->", "by", "/"]);
+  let selections = 0;
+  for (const lesson of operators) {
+    assert.ok(lesson.variations.length >= 2);
+    for (const variation of lesson.variations) {
+      for (const key of new Set(lesson.table.rows.map(row => row[0]))) {
+        const { source, files, trace, step } = lessonExample(lesson, variation, key);
+        const name = lesson.name + " / " + variation.label + " / " + key;
+        const result = render(name, source, files);
+        assert.deepEqual(result.diagnostics, [], name);
+        assert.ok(trace.includes(key), name);
+        assert.equal(Boolean(step), variation.expression.includes(lesson.symbol), name);
+        assert.match(result.svg, /#126a60/, name);
+        assert.match(result.svg, /#a7b7c2/, name);
+        if (lesson.symbol === "+") {
+          const marks = JSON.parse(result.sidecar).marks;
+          assert.equal(marks.length, 8);
+          const positions = new Set(marks.map(mark => [mark.x_px, mark.y_px].join()));
+          assert.equal(positions.size, variation.expression.includes("high") ? 8 : 4);
+        }
+        selections++;
+      }
+    }
+  }
+
+  // Removing the first follow-up must leave every other dot at the same
+  // pixel. Retraining either axis would obscure the difference in validity.
+  const paired = chapters.find(chapter => chapter.id === "when-identical-charts-disagree");
+  const positions = missing => paired.examples.map(({ label, source }) => {
+    const result = render(label, source, measurementFiles(paired.files, missing));
+    return JSON.parse(result.sidecar).marks.map(mark => [mark.x_px, mark.y_px]);
+  });
+  const [independent, connected] = positions(false);
+  assert.equal(independent.length, 6);
+  assert.deepEqual(independent, connected);
+  const [five, four] = positions(true);
+  assert.deepEqual(five, [independent[0], ...independent.slice(2)]);
+  assert.deepEqual(four, connected.slice(2));
+  console.log(`Checked ${selections} operator selections and the 6/6 to 5/4 point comparison.`);
+
   const { DOC_TOPICS } = await server.ssrLoadModule("/src/pages/docs/content.tsx");
   const { CHART_PRESETS, DATASETS } = await server.ssrLoadModule("/src/pages/presets.ts");
   let lessons = 0;

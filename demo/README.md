@@ -17,8 +17,11 @@ Routes:
 - `/` - light-themed language landing page with a small live Monaco editor and
   WASM-rendered chart.
 - `/docs` - guided quickstart with Monaco editor services and a live preview.
-- `/docs/algebra/` builds the mathematical reference in [ALGRAF_ALGEBRA.md](../docs/ALGRAF_ALGEBRA.md)
-  into seven editable experiments. `npm run check:algebra` renders those programs, every live lesson and all demo presets against local WASM.
+- `/docs/algebra/` teaches six operators with linked tables and charts. It draws
+  the editable experiments and expandable derivations from
+  [ALGRAF_ALGEBRA.md](../docs/ALGRAF_ALGEBRA.md). `npm run check:algebra`
+  tests the operator variations and the missing-measurement comparison,
+  then renders the guide, live lessons and demo presets with local WASM.
 - `/docs/tooling/` covers installation, CLI inspection, editor setup and migration.
 - `/demos` - full demo gallery with chart presets, Monaco editor services,
   editable data, diagnostics, and interactive SVG preview.

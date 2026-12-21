@@ -46,6 +46,13 @@ export function algebraPlugin() {
     resolveId(source) {
       if (source === id) return "\0" + id;
     },
+    // Markdown lives outside Vite's root. Reload the virtual module too,
+    // otherwise a browser refresh can still serve the previous examples.
+    handleHotUpdate({ file, server }) {
+      if (file !== guidePath) return;
+      const guide = server.moduleGraph.getModuleById("\0" + id);
+      if (guide) return [guide];
+    },
     load(source) {
       if (source !== "\0" + id) return;
       this.addWatchFile(guidePath);
