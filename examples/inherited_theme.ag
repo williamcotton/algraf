@@ -1,0 +1,19 @@
+let house = Theme(
+    plotTitle: Text(size: 23, weight: "bold"),
+    gridMajor: Line(dash: "dashed"),
+    panelBackground: Rect(stroke: "#bdcfcd", strokeWidth: 1)
+)
+
+Chart(data: "series.csv", width: 680, height: 340, title: "Monthly readings by region") {
+    Theme(
+        base: $house,
+        plotTitle: Text(fill: "#165b59"),
+        gridMajor: Line(stroke: "#cadeda"),
+        panelBackground: Rect(fill: "#f5faf9")
+    )
+    Guide(axis: y, label: "Reading")
+    Space(day * value by series) {
+        Line(stroke: series, strokeWidth: 3)
+        Point(fill: series, size: 4)
+    }
+}

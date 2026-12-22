@@ -520,6 +520,10 @@ Use `name: "minimal"` or `base: "minimal"` for built-in bases. Use
 `base: $house` to inherit a document-scope `let house = Theme(...)` binding. Do
 not provide both `name:` and `base:` in the same `Theme(...)` call.
 
+A partial text, line or rectangle override inherits the other fields.
+For example, a title fill can change while inherited size and weight remain.
+Within a layer, structured fields take precedence over shorthand settings.
+
 Theme override keys:
 
 ```text

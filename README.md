@@ -990,6 +990,34 @@ Chart(data: "penguins.csv", width: 760, height: 520,
 
 ![theme_reuse](examples/theme_reuse.svg)
 
+## Inheriting part of a theme
+
+Change the title color and grid stroke while keeping the title weight, size and dashed grid inherited from the house theme.
+
+```algraf
+let house = Theme(
+    plotTitle: Text(size: 23, weight: "bold"),
+    gridMajor: Line(dash: "dashed"),
+    panelBackground: Rect(stroke: "#bdcfcd", strokeWidth: 1)
+)
+
+Chart(data: "series.csv", width: 680, height: 340, title: "Monthly readings by region") {
+    Theme(
+        base: $house,
+        plotTitle: Text(fill: "#165b59"),
+        gridMajor: Line(stroke: "#cadeda"),
+        panelBackground: Rect(fill: "#f5faf9")
+    )
+    Guide(axis: y, label: "Reading")
+    Space(day * value by series) {
+        Line(stroke: series, strokeWidth: 3)
+        Point(fill: series, size: 4)
+    }
+}
+```
+
+![inherited_theme](examples/inherited_theme.svg)
+
 ## 9. Strategic reserves: an editorial house style
 
 The chart places the value axis on the right with `axisYPosition` and

@@ -3964,3 +3964,38 @@ fn grid_line_count(svg: &str) -> usize {
     let end = region.find("</g>").map(|e| start + e).unwrap_or(svg.len());
     svg[start..end].matches("<line").count()
 }
+
+#[test]
+fn nested_theme_partial_styles_render_like_explicit_styles() {
+    let draw = |theme: &str| {
+        let source = format!(r#"{} Space(x * y) {{ Point() }} }}"#, theme);
+        let frame = read_csv_str("x,y\n1,2\n2,3\n3,1\n").unwrap().frame;
+        let analysis = analyze(&parse(&source).syntax(), frame.schema());
+        assert!(
+            analysis.diagnostics.is_empty(),
+            "{:?}",
+            analysis.diagnostics
+        );
+        let ir = analysis.ir.unwrap();
+        let theme = Theme::from_ir(ir.theme.as_ref().unwrap());
+        render(&ir, &frame, &theme, None).unwrap().svg
+    };
+    let layered = draw(
+        r##"let base = Theme(plotTitle: Text(size: 31, weight: "bold"), gridMajor: Line(dash: "dashed"), panelBackground: Rect(stroke: "#112233", strokeWidth: 4))
+Chart(data: "p.csv", title: "Compiler") { Theme(base: $base, plotTitle: Text(fill: "#cc2255"), gridMajor: Line(stroke: "#cceeff"), panelBackground: Rect(fill: "#ededed"))"##,
+    );
+    let flat = draw(
+        r##"Chart(data: "p.csv", title: "Compiler") { Theme(plotTitle: Text(size: 31, weight: "bold", fill: "#cc2255"), gridMajor: Line(stroke: "#cceeff", dash: "dashed"), panelBackground: Rect(fill: "#ededed", stroke: "#112233", strokeWidth: 4))"##,
+    );
+    assert!(layered == flat);
+    let alias = draw(
+        r##"let base = Theme(plotTitle: Text(size: 31), axisText: Text(size: 27), gridMajor: Line(stroke: "#112233"), panelBackground: Rect(fill: "#abcdef"))
+Chart(data: "p.csv", title: "Compiler") { Theme(base: $base, titleSize: 22, fontSize: 13, gridColor: "#cccccc", plotBackground: "#ffffff")"##,
+    );
+    assert!(
+        alias
+            == draw(
+                r##"Chart(data: "p.csv", title: "Compiler") { Theme(titleSize: 22, fontSize: 13, gridColor: "#cccccc", plotBackground: "#ffffff")"##
+            )
+    );
+}

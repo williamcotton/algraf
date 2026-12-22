@@ -4503,3 +4503,51 @@ fn partition_checks_the_ordered_split_program_before_execution() {
         .iter()
         .any(|d| d.code == "E1101"));
 }
+
+#[test]
+fn nested_theme_layers_preserve_fields_and_explicit_resets() {
+    let analysis = analyze_source(
+        r##"
+let base = Theme(plotTitle: Text(size: 31, weight: "bold", hidden: true), gridMajor: Line(dash: "dashed"), panelBackground: Rect(stroke: "#123456", strokeWidth: 4))
+let house = Theme(base: $base, plotTitle: Text(fill: "#cc2255"), gridMajor: Line(stroke: "#abcdef"), panelBackground: Rect(fill: "#eeeeee"))
+Chart(data: "p.csv") {
+    Theme(base: $house)
+    Space(flipper_length * body_mass) {
+        Theme(base: $house, plotTitle: Text(hidden: false), gridMajor: Line(dash: "solid"), panelBackground: Rect(strokeWidth: 0))
+        Point()
+    }
+    Space(flipper_length * body_mass) { Theme(base: "minimal") Point() }
+}"##,
+        &schema(),
+    );
+    assert!(
+        analysis.diagnostics.is_empty(),
+        "{:?}",
+        analysis.diagnostics
+    );
+    let chart = analysis.ir.unwrap();
+    let ov = chart.theme.unwrap().overrides;
+    let title = ov.plot_title.unwrap();
+    assert_eq!(title.size, Some(31.));
+    assert_eq!(title.hidden, Some(true));
+    assert_eq!(title.fill.as_deref(), Some("#cc2255"));
+    assert_eq!(ov.grid_major.unwrap().dash.as_deref(), Some("dashed"));
+    assert_eq!(ov.panel_background.unwrap().stroke_width, Some(4.));
+    let local = &chart.spaces[0].theme.as_ref().unwrap().overrides;
+    assert_eq!(local.plot_title.as_ref().unwrap().hidden, Some(false));
+    assert_eq!(
+        local.grid_major.as_ref().unwrap().dash.as_deref(),
+        Some("solid")
+    );
+    assert_eq!(
+        local.panel_background.as_ref().unwrap().stroke_width,
+        Some(0.)
+    );
+    assert!(chart.spaces[1]
+        .theme
+        .as_ref()
+        .unwrap()
+        .overrides
+        .plot_title
+        .is_none());
+}

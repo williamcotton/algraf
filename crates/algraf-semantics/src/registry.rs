@@ -846,7 +846,7 @@ pub fn declaration_doc(name: &str) -> Option<CallDoc> {
             name: "Theme",
             kind: "Declaration",
             description:
-                "Selects a built-in or document-bound base theme and optional source-level overrides.",
+                "Inherit a built-in or document theme. Partial text, line and rectangle overrides retain the other style fields.",
             args: THEME_DOC_ARGS,
             example: "Theme(base: $house, grid: false)",
         }),

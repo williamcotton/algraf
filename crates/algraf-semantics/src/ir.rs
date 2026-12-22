@@ -157,6 +157,81 @@ impl ThemeOverrides {
             };
         }
 
+        // A shorthand in a later layer takes precedence over an earlier
+        // element. In the same layer element fields still win, as in Theme.
+        macro_rules! reset_on {
+            ($shorthand:ident, $field:ident, $($element:ident),+) => {
+                if other.$shorthand.is_some() {
+                    $(if let Some(element) = &mut self.$element { element.$field = None; })+
+                }
+            };
+        }
+        reset_on!(
+            font_family,
+            font_family,
+            plot_title,
+            plot_subtitle,
+            plot_caption,
+            plot_source,
+            axis_title,
+            axis_text,
+            strip_text,
+            legend_title,
+            legend_text
+        );
+        reset_on!(
+            text_color,
+            fill,
+            plot_title,
+            plot_subtitle,
+            plot_caption,
+            plot_source,
+            axis_title,
+            axis_text,
+            strip_text,
+            legend_title,
+            legend_text
+        );
+        reset_on!(
+            font_size,
+            size,
+            plot_subtitle,
+            plot_caption,
+            axis_title,
+            axis_text,
+            strip_text,
+            legend_title,
+            legend_text
+        );
+        reset_on!(title_size, size, plot_title);
+        reset_on!(axis_color, stroke, axis_line, axis_ticks);
+        reset_on!(grid_major_color, stroke, grid_major);
+        reset_on!(grid_major_width, stroke_width, grid_major);
+        reset_on!(plot_background, fill, panel_background);
+
+        macro_rules! merge_elements {
+            ($($field:ident),+) => {
+                $(if let Some(source) = &other.$field {
+                    self.$field.get_or_insert_with(Default::default).merge_from(source);
+                })+
+            };
+        }
+        merge_elements!(
+            plot_title,
+            plot_subtitle,
+            plot_caption,
+            plot_source,
+            axis_title,
+            axis_text,
+            strip_text,
+            legend_title,
+            legend_text,
+            axis_line,
+            axis_ticks,
+            grid_major,
+            grid_minor,
+            panel_background
+        );
         merge_fields!(
             font_family,
             font_size,
@@ -173,21 +248,7 @@ impl ThemeOverrides {
             grid_x,
             grid_y,
             axes,
-            plot_title,
-            plot_subtitle,
-            plot_caption,
-            plot_source,
-            axis_title,
-            axis_text,
-            axis_line,
-            axis_ticks,
             axis_tick_length,
-            strip_text,
-            legend_title,
-            legend_text,
-            panel_background,
-            grid_major,
-            grid_minor,
             legend_position,
             legend_spacing,
             axis_y_position,
@@ -195,6 +256,30 @@ impl ThemeOverrides {
         );
     }
 }
+
+macro_rules! theme_element_merge {
+    ($kind:ty, $($field:ident),+) => {
+        impl $kind {
+            fn merge_from(&mut self, source: &Self) {
+                $(if source.$field.is_some() {
+                    self.$field.clone_from(&source.$field);
+                })+
+            }
+        }
+    };
+}
+theme_element_merge!(
+    ThemeTextIr,
+    font_family,
+    size,
+    fill,
+    weight,
+    style,
+    align,
+    hidden
+);
+theme_element_merge!(ThemeLineIr, stroke, stroke_width, dash);
+theme_element_merge!(ThemeRectIr, fill, stroke, stroke_width);
 
 /// A structured `Text(...)` theme-element override. Each field is optional so
 /// source can override one text property without restating the inherited style.

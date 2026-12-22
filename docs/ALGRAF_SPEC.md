@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.0 (spatial subdivision)
+Status: 1.4.1 (inherited theme fields)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -8691,6 +8691,12 @@ base, the order is built-in base, document-bound theme overrides, then local
 layer over the built-in default theme and space-local declarations inherit the
 chart theme (spec §7.3).
 
+Each structured text, line or rectangle override MUST preserve unspecified
+fields across document bindings and uses of `base: $name`. Apply the layers
+in order. Within one layer, apply scalar shorthands before structured fields.
+An explicit `false`, a permitted zero or `dash: "solid"` MUST replace an
+inherited choice.
+
 Document-bound `Theme(...)` values default to the built-in default theme when
 they omit `base:`/`name:`; they do not inherit from any later chart-local state.
 Document-bound themes MAY chain through other document-bound themes by
@@ -10404,7 +10410,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11785,9 +11791,15 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.3.0 | [V1_3_0_PLAN.md](V1_3_0_PLAN.md) | Offline language discovery | Implemented |
 | 1.3.1 | [V1_3_1_PLAN.md](V1_3_1_PLAN.md) | Documentation and discovery | Implemented |
 | 1.4.0 | [V1_4_0_PLAN.md](V1_4_0_PLAN.md) | Spatial subdivision | Implemented |
+| 1.4.1 | [V1_4_1_PLAN.md](V1_4_1_PLAN.md) | Inherited theme fields | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
+
+The [1.4.x refactoring specification](V1_4_X_SPEC.md) proposes small
+maintenance releases after 1.4.0. It guides sequencing. Each patch gets its
+own plan when work begins, and this specification remains the authority for
+shipped behavior.
 
 The earliest unreleased plan is the active implementation target; later
 unreleased plans are sequencing guidance and may be revised as earlier refactors
