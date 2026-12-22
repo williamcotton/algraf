@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.20 (theme representation and public paths)
+Status: 1.4.21 (theme test organization and release index)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -10457,7 +10457,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.20",
+  "version": "1.4.21",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11858,10 +11858,12 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.18 | [V1_4_18_PLAN.md](V1_4_18_PLAN.md) | Derived table evaluation | Implemented |
 | 1.4.19 | [V1_4_19_PLAN.md](V1_4_19_PLAN.md) | Shared axis training | Implemented |
 | 1.4.20 | [V1_4_20_PLAN.md](V1_4_20_PLAN.md) | Theme representation and public paths | Implemented |
+| 1.4.21 | [V1_4_21_PLAN.md](V1_4_21_PLAN.md) | Theme test organization and release index | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
 
+The [plan index](RELEASE_PLANS.md) groups the original release plans by era.
 The [1.4.x refactoring specification](V1_4_X_SPEC.md) tracks the
 maintenance releases after 1.4.0. It records scope and verification. Each patch gets its
 own plan when work begins, and this specification remains the authority for

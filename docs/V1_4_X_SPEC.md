@@ -2,7 +2,8 @@
 
 [Language specification](ALGRAF_SPEC.md) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Baseline plan](V1_4_0_PLAN.md)
 
-**Status** — Stages A–D implemented through [1.4.15](V1_4_15_PLAN.md).
+**Status** — Stages A–D and the selected maintenance work are complete.
+See [the release index](RELEASE_PLANS.md) and [series results](#10-series-results).
 The baseline is v1.4.0 (`e0f49f9`). The examples and observations below
 describe that baseline unless a later patch is named. See the
 [release table](ALGRAF_SPEC.md#304-release-planning) for individual plans.
@@ -138,8 +139,8 @@ Chart(data: "sample.csv", title: "Compiler") {
 | Major grid | New stroke, solid | New stroke, inherited dashes |
 | Panel | New fill, no border | New fill, inherited 4 px border |
 
-1. Start in [analysis tests](../crates/algraf-semantics/tests/analysis.rs)
-   and [render tests](../crates/algraf-render/tests/render.rs). Compare
+1. Start in [analysis tests](../crates/algraf-semantics/tests/analysis/themes.rs)
+   and [render tests](../crates/algraf-render/tests/render/themes.rs). Compare
    the result with a chart that spells out every inherited field. Confirm
    the failures on v1.4.0 before changing the merge.
 2. Preserve each unspecified field of `ThemeTextIr`, `ThemeLineIr` and
@@ -410,7 +411,7 @@ unrelated branches it had to touch.
 
 ## 8. Work to select at a checkpoint
 
-These items have no reserved patch numbers. Promote one row when its
+These items originally had no reserved patch numbers. Promote one row when its
 trigger occurs. A discovered correctness regression takes priority over
 the next mechanical move. Carry the same compatibility and test rules into
 any promoted item.
@@ -515,3 +516,79 @@ copies, every intentional output change and the evidence for continuing
 or stopping. Leave unpromoted items here. The next contributor should be
 able to trace a transform from its definition through validation, discovery,
 execution and explanation without consulting an unreleased plan.
+
+## 10. Series results
+
+### What changed for authors
+
+- [1.4.1](V1_4_1_PLAN.md) preserves unspecified nested theme fields.
+  [1.4.2](V1_4_2_PLAN.md) makes CLI theme selection preserve explicit
+  chart settings. See [inheritance](../examples/inherited_theme.ag)
+  and [base selection](../examples/theme_base.ag).
+- [1.4.3](V1_4_3_PLAN.md) through [1.4.8](V1_4_8_PLAN.md) resolve the
+  active call in incomplete editor input and share the description of
+  each public transform, including the separate role of nested `Split`.
+  The editor can distinguish `Smooth` as a mark and as a transform.
+  The [regression example](../examples/smooth_inputs.ag) uses the transform.
+- [1.4.11](V1_4_11_PLAN.md) retains fractional counts in source and IR.
+  The [execution conversion](../crates/algraf-render/src/stats/counts.rs)
+  keeps the existing rounding rule. An unrepresentable count falls back
+  to its default. A resource budget for large representable counts remains
+  an independent decision.
+
+### Where to change a transform
+
+Follow `Partition` from its [declaration](../crates/algraf-semantics/src/registry/transforms.rs)
+through [step analysis](../crates/algraf-semantics/src/analyzer/stats/partition.rs),
+[table scheduling](../crates/algraf-render/src/render/derived.rs),
+[stat dispatch](../crates/algraf-render/src/render/derived/evaluation.rs)
+and [allocation and traces](../crates/algraf-render/src/render/partition.rs).
+One signature declaration feeds completion, signature help, hover and
+discovery. The independent fixtures, analyzer, schemas, evaluator and
+search vocabulary still require deliberate edits when semantics change.
+Use the [contributor checklist](../AGENTS.md).
+
+### What remains representable
+
+- [1.4.9](V1_4_9_PLAN.md) keeps the public `StatCallIr.kind` field.
+  Construct with `new` and read `kind()` from the payload. External struct
+  literals can still disagree. Check them with `is_consistent()`.
+  `Boxplot` renders as a mark and has no explicit stat options.
+- [1.4.10](V1_4_10_PLAN.md) makes layers authoritative. The public
+  `SpaceIr.geometries` vector still holds a compatibility copy. Read
+  `geometries()` to borrow marks in order. After editing layers refresh
+  the affected space and check `has_consistent_geometries()` recursively.
+  Consider removing these fields only in a breaking Rust API revision.
+
+### Maintenance selected at the checkpoint
+
+| Patch | Ownership |
+| --- | --- |
+| [1.4.16](V1_4_16_PLAN.md) | [Glyph hosts, keys and placement](../crates/algraf-semantics/src/analyzer/frames/glyph.rs) |
+| [1.4.17](V1_4_17_PLAN.md) | [Coordinates, projections and view bounds](../crates/algraf-semantics/src/analyzer/frames/coordinates.rs) |
+| [1.4.18](V1_4_18_PLAN.md) | One evaluation path for rendering and allocation evidence |
+| [1.4.19](V1_4_19_PLAN.md) | [Shared axis ranges](../crates/algraf-render/src/render/panels/shared_axes.rs) use both hints from one pass over each eligible space |
+| [1.4.20](V1_4_20_PLAN.md) | [Theme IR](../crates/algraf-semantics/src/ir/theme.rs) with the same public import paths |
+| [1.4.21](V1_4_21_PLAN.md) | Theme regressions grouped under the existing integration binaries and a [plan index](RELEASE_PLANS.md) |
+
+All 200 gallery programs were checked against the baseline with matching
+IR JSON and 206 rendered charts. The only SVG difference on the default
+command line was the new inheritance regression example. The explicit
+`--theme` case is covered separately. See the patch plans for diagnostics,
+additional backends and WASM checks.
+
+### Scope left open
+
+The changes did not require new scale or guide rules, event kinds, font
+equality, key namespaces, margins, driver protocols or benchmark formats.
+Keep the §8 triggers for those changes. The public `Setting` type remains
+available. No registry performance claim or blanket module split follows
+from file size alone.
+
+At the checkpoint the tracked [gallery](../examples/README.md) contained
+206 PNGs and 206 SVGs, approximately 63 MB together. The
+[generator](../examples/generate.sh) reproduces them. Build caches and
+the demo WASM are ignored. The standalone [WebPipe adapter](../algraf.rs)
+calls `render_embedded` and has no caller in this workspace. External
+ownership remains unconfirmed. Keep its path and the gallery assets intact.
+All 124 baseline plans retain their original paths and links.
