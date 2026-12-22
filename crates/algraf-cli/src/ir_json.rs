@@ -117,7 +117,7 @@ fn space_json(space: &SpaceIr) -> Value {
             algraf_semantics::SpaceLayerIr::Glyph(g) => json!({"glyph": g.glyph_name, "span": span_json(g.span),
                 "children": g.child_spaces.iter().map(space_json).collect::<Vec<_>>()})
         }).collect::<Vec<_>>(),
-        "geometries": space.geometries.iter().map(geometry_json).collect::<Vec<_>>(),
+        "geometries": space.geometries().map(geometry_json).collect::<Vec<_>>(),
         "span": span_json(space.span),
     })
 }

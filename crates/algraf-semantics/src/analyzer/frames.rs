@@ -72,32 +72,20 @@ impl Analyzer<'_> {
         let coords = self.space_coords(space, &frame, projection.is_some());
         let view = self.space_view(space, &coords, projection.is_some());
 
-        let mut geometry_layers = Vec::new();
         let mut source_layers = Vec::new();
         let mut glyph_derived = Vec::new();
         let mut theme: Option<ThemeIr> = None;
         let mut guides = GuideOverridesIr::default();
         let mut scales = Vec::new();
         let mut saw_layer = false;
-        let mut last_geometry: Option<(usize, usize)> = None;
+        let mut last_geometry: Option<usize> = None;
         for item in space.items() {
             match item {
                 SpaceItem::Geometry(call) => {
                     if call.name().as_deref() == Some("On") {
-                        match last_geometry {
-                            Some((geometry_index, source_index)) => {
-                                self.lower_event_emitter(
-                                    &call,
-                                    &mut geometry_layers[geometry_index],
-                                    &table,
-                                );
-                                if let Some(SpaceLayerIr::Geometry(layer)) =
-                                    source_layers.get_mut(source_index)
-                                {
-                                    *layer = geometry_layers[geometry_index].clone();
-                                }
-                            }
-                            None => self.diag(Diagnostic::error(
+                        match last_geometry.and_then(|idx|source_layers.get_mut(idx)) {
+                            Some(SpaceLayerIr::Geometry(mark))=>self.lower_event_emitter(&call,mark,&table),
+                            _ => self.diag(Diagnostic::error(
                                 codes::E1913,
                                 "`On(...)` must directly follow a geometry mark in the same `Space`",
                                 node_span(call.syntax()),
@@ -138,11 +126,8 @@ impl Analyzer<'_> {
                                 geo.mappings.push(AestheticMapping { aesthetic, column: key.clone(), span: key.span });
                             }
                         }
-                        let source_index = source_layers.len();
-                        let geometry_index = geometry_layers.len();
-                        source_layers.push(SpaceLayerIr::Geometry(geo.clone()));
-                        geometry_layers.push(geo);
-                        last_geometry = Some((geometry_index, source_index));
+                        last_geometry = Some(source_layers.len());
+                        source_layers.push(SpaceLayerIr::Geometry(geo));
                     } else {
                         last_geometry = None;
                     }
@@ -171,31 +156,23 @@ impl Analyzer<'_> {
             self.diag(Diagnostic::warning(codes::W2001, "empty Space block", span));
         }
 
-        let primitive_geometries: Vec<GeometryIr> = geometry_layers
-            .iter()
-            .filter(|geo| !is_lowered_geometry(geo))
-            .cloned()
-            .collect();
-        let temporal_bucket_bar = primitive_geometries
-            .iter()
-            .any(|geo| geo.kind == GeometryKind::Bar)
+        let geometries = || source_layers.iter().filter_map(SpaceLayerIr::geometry);
+        let primitives = || geometries().filter(|geo| !is_lowered_geometry(geo));
+        let temporal_bucket_bar = primitives().any(|geo| geo.kind == GeometryKind::Bar)
             && inherited_scales.iter().chain(scales.iter()).any(|scale| {
                 matches!(scale.target, ScaleTargetIr::Axis(_)) && scale.tick_interval.is_some()
             });
         self.check_temporal_nesting(&frame, temporal_bucket_bar);
-        self.check_spatial_geometries(&primitive_geometries, &frame, projection.is_some());
+        self.check_spatial_geometries(primitives(), &frame, projection.is_some());
 
-        let histogram_count = geometry_layers
-            .iter()
+        let histogram_count = geometries()
             .filter(|geo| geo.kind == GeometryKind::Histogram)
             .count();
         let histogram_annotation_mode = histogram_count == 1
-            && geometry_layers
-                .iter()
+            && geometries()
                 .all(|geo| geo.kind == GeometryKind::Histogram || is_histogram_annotation(geo));
         let histogram_annotations = if histogram_annotation_mode {
-            geometry_layers
-                .iter()
+            geometries()
                 .filter(|geo| geo.kind != GeometryKind::Histogram)
                 .cloned()
                 .collect()
@@ -425,12 +402,7 @@ impl Analyzer<'_> {
                         }
                     }
                     if !d.groups.is_empty() {
-                        for mark in produced.geometries.iter_mut().chain(
-                            produced.layers.iter_mut().filter_map(|layer| match layer {
-                                SpaceLayerIr::Geometry(mark) => Some(mark),
-                                SpaceLayerIr::Glyph(_) => None,
-                            }),
-                        ) {
+                        for mark in produced.geometries_mut() {
                             mark.traversal.groups.clone_from(&d.groups);
                             // Adjacent bins and density samples have their own x grid.
                             mark.traversal.missing = MissingIr::Omit;
@@ -451,6 +423,7 @@ impl Analyzer<'_> {
             }
             produced.coords = coords;
             produced.view = view;
+            produced.refresh_geometries();
         }
         // Space-scope bindings do not leak into sibling spaces (spec §9.6).
         self.space_vars = previous_space_vars;
@@ -851,9 +824,9 @@ impl Analyzer<'_> {
     /// `Geo` mark requires a spatial space: its frame must be a single geometry
     /// column. A single non-geometry column is `E1801`; a planar (multi-axis)
     /// frame is `E1804`.
-    fn check_spatial_geometries(
+    fn check_spatial_geometries<'a>(
         &mut self,
-        geometries: &[GeometryIr],
+        geometries: impl Iterator<Item = &'a GeometryIr>,
         frame: &FrameIr,
         has_projection: bool,
     ) {
@@ -1792,18 +1765,11 @@ fn push_pending_space(
         return;
     }
     let layers = std::mem::take(pending);
-    let geometries = layers
-        .iter()
-        .filter_map(|layer| match layer {
-            SpaceLayerIr::Geometry(geometry) => Some(geometry.clone()),
-            SpaceLayerIr::Glyph(_) => None,
-        })
-        .collect();
     analysis.spaces.push(SpaceIr {
         data: data_ref.clone(),
         frame: frame.clone(),
         layers,
-        geometries,
+        geometries: Vec::new(),
         guides,
         scales,
         theme,

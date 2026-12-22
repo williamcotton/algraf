@@ -237,10 +237,10 @@ impl AxisDomainHints {
     }
 }
 
-pub fn train_space_domains(
+pub fn train_space_domains<'a>(
     frame: &FrameIr,
     table: &dyn Table,
-    geometries: &[GeometryIr],
+    geometries: impl IntoIterator<Item = &'a GeometryIr>,
     scales: &[ScaleIr],
 ) -> SpaceDomainHints {
     let mut hints = SpaceDomainHints::default();

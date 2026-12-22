@@ -1445,7 +1445,7 @@ pub struct SpaceIr {
     /// Source-ordered layers in this space. This is the rendering order for
     /// ordinary geometries and chart-valued glyph marks.
     pub layers: Vec<SpaceLayerIr>,
-    /// Flat geometry subset retained for scale training, legends, and existing
+    /// Compatibility projection retained for existing
     /// callers that do not need recursive layer structure.
     pub geometries: Vec<GeometryIr>,
     pub guides: GuideOverridesIr,
@@ -1472,6 +1472,44 @@ pub struct SpaceIr {
 pub enum SpaceLayerIr {
     Geometry(GeometryIr),
     Glyph(GlyphCallIr),
+}
+impl SpaceLayerIr {
+    pub fn geometry(&self) -> Option<&GeometryIr> {
+        match self {
+            Self::Geometry(mark) => Some(mark),
+            Self::Glyph(_) => None,
+        }
+    }
+}
+
+impl SpaceIr {
+    /// Direct geometry marks in paint order. A glyph owns its own spaces.
+    pub fn geometries(&self) -> impl Iterator<Item = &GeometryIr> {
+        self.layers.iter().filter_map(SpaceLayerIr::geometry)
+    }
+
+    pub(crate) fn geometries_mut(&mut self) -> impl Iterator<Item = &mut GeometryIr> {
+        self.layers.iter_mut().filter_map(|layer| match layer {
+            SpaceLayerIr::Geometry(mark) => Some(mark),
+            SpaceLayerIr::Glyph(_) => None,
+        })
+    }
+
+    /// Refresh the public compatibility field after editing ordered layers.
+    pub fn refresh_geometries(&mut self) {
+        self.geometries = self.geometries().cloned().collect();
+    }
+
+    pub fn has_consistent_geometries(&self) -> bool {
+        self.geometries().eq(&self.geometries)
+            && self.layers.iter().all(|layer| match layer {
+                SpaceLayerIr::Geometry(_) => true,
+                SpaceLayerIr::Glyph(glyph) => glyph
+                    .child_spaces
+                    .iter()
+                    .all(Self::has_consistent_geometries),
+            })
+    }
 }
 
 /// A resolved glyph mark at a call site (spec §14.27). The referenced glyph

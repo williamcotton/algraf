@@ -2953,6 +2953,20 @@ fn test_glyph_ir_preserves_source_order_and_composite_key() {
         analysis.diagnostics
     );
     let ir = analysis.ir.expect("ir");
+    let mut space = ir.spaces[0].clone();
+    assert!(space.has_consistent_geometries());
+    space.geometries.clear();
+    assert!(!space.has_consistent_geometries());
+    assert_eq!(
+        space.geometries().map(|m| m.kind).collect::<Vec<_>>(),
+        [GeometryKind::Point, GeometryKind::Text]
+    );
+    space.refresh_geometries();
+    assert!(space.has_consistent_geometries());
+    if let algraf_semantics::SpaceLayerIr::Glyph(g) = &mut space.layers[1] {
+        g.child_spaces[0].geometries.clear();
+    }
+    assert!(!space.has_consistent_geometries());
     let layers = &ir.spaces[0].layers;
     assert!(matches!(
         &layers[0],

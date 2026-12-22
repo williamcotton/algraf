@@ -264,8 +264,8 @@ impl Analyzer<'_> {
         let point_space = SpaceIr {
             data: data_ref.clone(),
             frame: frame.clone(),
-            layers: vec![SpaceLayerIr::Geometry(point.clone())],
-            geometries: vec![point],
+            layers: vec![SpaceLayerIr::Geometry(point)],
+            geometries: Vec::new(),
             guides,
             scales,
             theme,
@@ -878,8 +878,8 @@ impl Analyzer<'_> {
         let space = SpaceIr {
             data: SpaceDataRef::Derived(name),
             frame: FrameIr::Cartesian(vec![FrameIr::Vector(density_x), FrameIr::Vector(density_y)]),
-            layers: vec![SpaceLayerIr::Geometry(area.clone())],
-            geometries: vec![area],
+            layers: vec![SpaceLayerIr::Geometry(area)],
+            geometries: Vec::new(),
             guides,
             scales,
             theme,
@@ -1077,8 +1077,8 @@ impl Analyzer<'_> {
         let space = SpaceIr {
             data: SpaceDataRef::Derived(name),
             frame: FrameIr::Cartesian(vec![x_frame, FrameIr::Vector(count_col)]),
-            layers: vec![SpaceLayerIr::Geometry(bar_ir.clone())],
-            geometries: vec![bar_ir],
+            layers: vec![SpaceLayerIr::Geometry(bar_ir)],
+            geometries: Vec::new(),
             guides,
             scales,
             theme,
@@ -1224,16 +1224,12 @@ fn derived_space(
     scales: Vec<ScaleIr>,
     span: Span,
 ) -> SpaceIr {
-    let layers = geometries
-        .iter()
-        .cloned()
-        .map(SpaceLayerIr::Geometry)
-        .collect();
+    let layers = geometries.into_iter().map(SpaceLayerIr::Geometry).collect();
     SpaceIr {
         data: SpaceDataRef::Derived(name),
         frame,
         layers,
-        geometries,
+        geometries: Vec::new(),
         guides,
         scales,
         theme,

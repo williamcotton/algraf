@@ -172,7 +172,7 @@ fn accumulate_space_bbox(
         }
     }
     if let Some((lon_col, lat_col)) = lonlat_columns(&space.frame) {
-        for mark in &space.geometries {
+        for mark in space.geometries() {
             let column = |key| {
                 mark.mappings
                     .iter()

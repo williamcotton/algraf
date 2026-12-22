@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.9 (statistical call consistency)
+Status: 1.4.10 (ordered space layers)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -3614,6 +3614,13 @@ pub struct ChartIr {
 ```
 
 ### 13.3 Space IR
+
+`layers` MUST retain source paint order. Scale training, reporting and
+reasoning read ordinary marks via `geometries()` without visiting glyph
+children. The analyzer materializes the public `geometries` compatibility
+field after lowering and traversal updates. External edits to `layers`
+require `refresh_geometries()` for callers that read the legacy field.
+`has_consistent_geometries()` also checks nested glyph spaces.
 
 ```rust
 pub struct SpaceIr {
@@ -10436,7 +10443,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.9",
+  "version": "1.4.10",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11826,6 +11833,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.7 | [V1_4_7_PLAN.md](V1_4_7_PLAN.md) | Grid and contour signatures | Implemented |
 | 1.4.8 | [V1_4_8_PLAN.md](V1_4_8_PLAN.md) | Discovery coverage and contributor guidance | Implemented |
 | 1.4.9 | [V1_4_9_PLAN.md](V1_4_9_PLAN.md) | Statistical call consistency | Implemented |
+| 1.4.10 | [V1_4_10_PLAN.md](V1_4_10_PLAN.md) | Ordered space layers | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

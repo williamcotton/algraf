@@ -191,7 +191,7 @@ pub fn explain(input: &Inputs<'_>) -> Explanation {
         for host in rendered {
             coordinates = coordinate_system(host).into();
             projection.clone_from(&host.projection);
-            for layer in &host.geometries {
+            for layer in host.geometries() {
                 for m in &layer.mappings {
                     if m.aesthetic == algraf_semantics::PropertyKey::Group
                         && !layer_groups.contains(&m.column.name)
