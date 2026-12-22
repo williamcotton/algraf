@@ -50,6 +50,18 @@ and a natural-language search. Check links and compile every bundled example
 with its embedded data. When changing the catalog or browser adapter, also
 run the demo build to test the WASM consumer.
 
+### Changing a transform
+
+- Register the call once in `crates/algraf-semantics/src/registry/transforms.rs`.
+  Declare inputs, constraints, accepted forms, defaults and a working example.
+  Keep the separate public-language fixture in editor-service tests current.
+- Validate inputs in `analyzer/stats` and resolve output columns in
+  `planning.rs`. Keep typed options, lowering and evaluation synchronized.
+  Include valid, invalid and incomplete programs in tests.
+- Add search terms and related examples in `algraf-editor-services/src/describe`.
+  Test hover, signature help, source-aware completion, semantic tokens and the
+  documented program. Check CLI and WASM adapters against the same source.
+
 ## Spec and versioned plans
 
 Three artifacts govern behavior, and they must stay in sync:

@@ -29,8 +29,7 @@ fn signature_params(site: &CallSite) -> Option<Vec<&'static str>> {
         return Some(def.parameters().collect());
     }
     if site.derive {
-        algraf_semantics::discovery::derive_stat(name)?;
-        return Some(registry::declaration_arg_names(name).to_vec());
+        return None;
     }
     if let Some(geometry) = registry::geometry(name) {
         let mut params: Vec<&'static str> = geometry.prop_names().collect();

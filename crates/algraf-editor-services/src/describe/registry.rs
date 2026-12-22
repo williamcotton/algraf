@@ -150,7 +150,6 @@ pub(super) fn add_topics(pages: &mut Vec<Topic>) {
         if registry::geometry(name).is_none() {
             page = page.aliases(&[name]);
         }
-        let args = registry::declaration_arg_names(name);
         if let Some(def) = registry::transform(name) {
             if !def.inputs.is_empty() {
                 page = page.section(
@@ -169,8 +168,6 @@ pub(super) fn add_topics(pages: &mut Vec<Topic>) {
                     .unwrap_or_default();
                 page = page.section(arg.name, format!("{}{default}. {}", arg.value, arg.doc));
             }
-        } else if !args.is_empty() {
-            page = page.section("Arguments", args.join(", "));
         }
         pages.push(match name {
             "Partition" => page

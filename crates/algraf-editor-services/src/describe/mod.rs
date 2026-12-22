@@ -232,4 +232,88 @@ mod tests {
             assert_ne!(page.item.summary, "Uncatalogued diagnostic", "{code}");
         }
     }
+
+    // Independent list of accepted source programs. This deliberately does
+    // not traverse the registry to construct the expected set.
+    const PUBLIC: &str = "Bin Smooth StepVertices JitterPoints VectorEndpoints CurveSample
+        IntervalSegments IntervalRects IntervalMiddles Bin2D HexBin Summary2D SummaryHex
+        ContourLines ContourBands Density2D Density2DContours Density2DBands Distinct
+        Partition Ecdf Qq Summary SummaryBin Cut Centroid Simplify SpatialJoin";
+
+    fn missing_reference(topics: &[Topic]) -> Option<&str> {
+        let ids: HashSet<_> = topics.iter().map(|t| t.item.id.as_str()).collect();
+        topics
+            .iter()
+            .flat_map(|t| t.related.iter())
+            .find(|id| !ids.contains(id.as_str()))
+            .map(String::as_str)
+    }
+
+    #[test]
+    fn every_public_transform_reaches_the_editor_and_catalog() {
+        use algraf_semantics::{discovery::DERIVE_STATS, registry};
+        let actual = DERIVE_STATS
+            .iter()
+            .map(|k| k.display_name())
+            .collect::<Vec<_>>();
+        assert_eq!(actual, PUBLIC.split_whitespace().collect::<Vec<_>>());
+        let expected = PUBLIC
+            .split_whitespace()
+            .map(|n| format!("statistics.{}", n.to_lowercase()))
+            .collect::<HashSet<_>>();
+        let pages = catalog()
+            .topics
+            .iter()
+            .filter(|t| t.item.id.starts_with("statistics."))
+            .map(|t| t.item.id.clone())
+            .collect::<HashSet<_>>();
+        assert_eq!(expected, pages);
+        let mut broken = pages.clone();
+        broken.remove("statistics.smooth");
+        assert_ne!(expected, broken);
+        for name in actual {
+            let prefix = format!("Derive t = {name}(");
+            let sig = crate::signature::signature_help_at(&prefix, prefix.len()).unwrap();
+            let def = registry::transform(name).unwrap();
+            let info = &sig.signatures[0];
+            assert_eq!(
+                info.label,
+                format!(
+                    "{name}({})",
+                    def.parameters().collect::<Vec<_>>().join(", ")
+                )
+            );
+            let topic = describe(
+                Some(&format!("statistics.{}", name.to_lowercase())),
+                None,
+                None,
+            )
+            .topic
+            .unwrap();
+            assert!(
+                topic
+                    .sections
+                    .iter()
+                    .any(|(k, v)| k == "Syntax" && v == def.example),
+                "{name}"
+            );
+            for arg in def.args {
+                assert!(
+                    topic
+                        .sections
+                        .iter()
+                        .any(|(k, v)| k == arg.name && v.contains(arg.doc)),
+                    "{name}.{}",
+                    arg.name
+                );
+            }
+        }
+        for name in ["Split", "Count", "Density", "Boxplot"] {
+            let prefix = format!("Derive t = {name}(");
+            assert!(crate::signature::signature_help_at(&prefix, prefix.len()).is_none());
+        }
+        assert!(missing_reference(&catalog().topics).is_none());
+        let broken = Topic::new("test", "broken", "fixture").links("missing.topic");
+        assert_eq!(missing_reference(&[broken]), Some("missing.topic"));
+    }
 }

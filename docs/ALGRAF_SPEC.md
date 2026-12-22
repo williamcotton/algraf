@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.7 (grid and contour signatures)
+Status: 1.4.8 (discovery coverage and contributor guidance)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -9286,7 +9286,10 @@ positional columns before named options. Suggested orientations and step
 directions MUST use the same spellings as the analyzer. For transforms
 that accept a positional or named `z`, completion SHOULD stop offering the
 key once either form supplies it. Two-dimensional summaries exclude the
-one-dimensional `mean_se` reducer.
+one-dimensional `mean_se` reducer. Every public transform MUST expose
+a discoverable topic and an editor signature under its source spelling.
+Nested helpers and private lowering operations MUST stay outside the
+top-level `Derive` namespace.
 
 ### 21.16 Rename
 
@@ -10426,7 +10429,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11814,6 +11817,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.5 | [V1_4_5_PLAN.md](V1_4_5_PLAN.md) | Transform inputs and table-aware help | Implemented |
 | 1.4.6 | [V1_4_6_PLAN.md](V1_4_6_PLAN.md) | Path and interval signatures | Implemented |
 | 1.4.7 | [V1_4_7_PLAN.md](V1_4_7_PLAN.md) | Grid and contour signatures | Implemented |
+| 1.4.8 | [V1_4_8_PLAN.md](V1_4_8_PLAN.md) | Discovery coverage and contributor guidance | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

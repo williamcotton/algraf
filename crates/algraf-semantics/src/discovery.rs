@@ -60,36 +60,7 @@ pub const OPERATORS: &[OperatorDoc] = &[
 
 /// The transforms that can actually be named in Derive. Some StatKind
 /// variants are private lowering steps for geometries.
-pub const DERIVE_STATS: &[StatKind] = &[
-    StatKind::Bin,
-    StatKind::Smooth,
-    StatKind::StepVertices,
-    StatKind::JitterPoints,
-    StatKind::VectorEndpoints,
-    StatKind::CurveSample,
-    StatKind::IntervalSegments,
-    StatKind::IntervalRects,
-    StatKind::IntervalMiddles,
-    StatKind::Bin2D,
-    StatKind::HexBin,
-    StatKind::Summary2D,
-    StatKind::SummaryHex,
-    StatKind::ContourLines,
-    StatKind::ContourBands,
-    StatKind::Density2D,
-    StatKind::Density2DContours,
-    StatKind::Density2DBands,
-    StatKind::Distinct,
-    StatKind::Partition,
-    StatKind::Ecdf,
-    StatKind::Qq,
-    StatKind::Summary,
-    StatKind::SummaryBin,
-    StatKind::Cut,
-    StatKind::Centroid,
-    StatKind::Simplify,
-    StatKind::SpatialJoin,
-];
+pub use crate::registry::transforms::DERIVE_STATS;
 
 pub fn derive_stat(name: &str) -> Option<StatKind> {
     DERIVE_STATS

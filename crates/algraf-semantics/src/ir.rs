@@ -1002,7 +1002,7 @@ pub enum StatKind {
 impl StatKind {
     /// The authoritative display name for this stat, used in debug JSON and
     /// diagnostics.
-    pub fn display_name(self) -> &'static str {
+    pub const fn display_name(self) -> &'static str {
         match self {
             StatKind::Bin => "Bin",
             StatKind::Bin2D => "Bin2D",

@@ -884,7 +884,6 @@ fn stat_hover(name: &str) -> String {
         inline_code(name),
         registry::stat_doc(name)
     );
-    let args = registry::declaration_arg_names(name);
     if let Some(def) = registry::transform(name) {
         if !def.inputs.is_empty() {
             out.push_str(&format!(
@@ -900,22 +899,6 @@ fn stat_hover(name: &str) -> String {
             out.push_str("\n\nArguments:\n\n");
             out.push_str(&arg_doc_table(def.args));
         }
-    } else if !args.is_empty() {
-        let rows = args
-            .iter()
-            .map(|arg| {
-                vec![
-                    (*arg).to_string(),
-                    stat_arg_value_hint(name, arg).to_string(),
-                    registry::property_doc(arg).to_string(),
-                ]
-            })
-            .collect::<Vec<_>>();
-        out.push_str("\n\nArguments:\n\n");
-        out.push_str(&markdown_table(
-            &["Argument", "Value", "Description"],
-            &rows,
-        ));
     }
     let example = registry::stat_example(name);
     if !example.is_empty() {
@@ -924,27 +907,6 @@ fn stat_hover(name: &str) -> String {
         out.push_str("\n```");
     }
     out
-}
-
-fn stat_arg_value_hint(stat: &str, arg: &str) -> &'static str {
-    match arg {
-        "method" => "\"lm\" | \"loess\"",
-        "closed" => "\"left\" | \"right\"",
-        "interval" => {
-            "\"minute\" | \"hour\" | \"day\" | \"week\" | \"month\" | \"quarter\" | \"year\""
-        }
-        "steps" if stat == "Partition" => "[Split(x: key), …]",
-        "direction" if stat == "StepVertices" => "\"hv\" | \"vh\"",
-        "orientation" => "\"vertical\" | \"horizontal\"",
-        "reducer" => "\"count\" | \"mean\" | \"min\" | \"max\" | \"sum\" | \"median\"",
-        "se" | "legend" => "boolean",
-        "table" => "table name",
-        "z" => "column",
-        "bins" | "binWidth" | "boundary" | "span" | "bandwidth" | "grid" | "levels"
-        | "lengthScale" | "curvature" | "points" | "capWidth" | "width" | "height"
-        | "tolerance" => "number",
-        _ => "argument",
-    }
 }
 
 fn arg_doc_table(args: &[ArgDoc]) -> String {

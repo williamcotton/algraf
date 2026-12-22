@@ -313,3 +313,33 @@ fn documented_call_fragments_typecheck_in_context() {
     }
     assert!(errors.is_empty(), "{}", errors.join("\n"));
 }
+
+#[test]
+fn incomplete_examples_cannot_pass_the_documentation_checks() {
+    let schema = algraf_data::read_csv_str("x,y\n1,2\n").unwrap().frame;
+    use algraf_data::Table;
+    for name in discovery::DERIVE_STATS.iter().map(|s| s.display_name()) {
+        let source =
+            format!("Chart(data: input) {{ Derive bad = {name}() Space(x * y) {{ Point() }} }}");
+        let analysis = algraf_semantics::analyze_source(&source, schema.schema());
+        assert!(
+            analysis
+                .diagnostics
+                .iter()
+                .any(|d| d.severity == algraf_core::Severity::Error
+                    && d.span.start >= source.find(name).unwrap()
+                    && d.span.end <= source.len()),
+            "{name}: {:?}",
+            analysis.diagnostics
+        );
+    }
+}
+
+#[test]
+fn contributor_guidance_uses_the_shared_checklist() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let guide = std::fs::read_to_string(root.join("AGENTS.md")).unwrap();
+    let client = std::fs::read_to_string(root.join("CLAUDE.md")).unwrap();
+    assert!(guide.contains("### Changing a transform"));
+    assert!(client.lines().any(|line| line == "@AGENTS.md"));
+}
