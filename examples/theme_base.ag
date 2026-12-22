@@ -1,0 +1,11 @@
+Chart(data: "temperature_readings.csv", width: 820, height: 310,
+      title: "Noon temperatures across the week") {
+    Theme(base: "minimal", plotTitle: Text(weight: "bold", size: 22))
+    Layout(facetCols: city)
+    Guide(axis: y, label: "Temperature (°F)")
+    Space((day * noon) / city) {
+        Theme(axisText: Text(size: 13))
+        Line(stroke: "#2b9289", strokeWidth: 3)
+        Point(fill: "#2b9289", size: 4)
+    }
+}

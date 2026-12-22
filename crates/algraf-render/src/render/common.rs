@@ -6,28 +6,21 @@ use crate::helpers::{frame_axis, vector_column};
 use crate::scale::categorical_domain;
 use crate::theme::Theme;
 
-/// Resolve a per-space theme, applying space-local overrides on top of the base.
-/// CLI `--theme` (passed as `cli_override`) is the strongest source and is
-/// applied last (spec §22.3).
+/// Select a built-in base before applying source fields (§22.3). Only a
+/// local base selector starts a new scope. Other spaces inherit the chart.
 pub(super) fn resolve_space_theme(
     base: &Theme,
     space_theme: Option<&ThemeIr>,
     cli_override: Option<&str>,
 ) -> Theme {
-    let mut theme = base.clone();
-    if let Some(ir) = space_theme {
-        // A space theme starts from its own named base if it gives one, or else
-        // inherits the chart base, then layers its overrides (spec §7.3, §20.8).
-        let mut t = match &ir.base {
-            Some(name) => Theme::by_name(name),
-            None => base.clone(),
-        };
-        t.apply_overrides(&ir.overrides);
-        theme = t;
-    }
-    if let Some(name) = cli_override {
-        theme = Theme::by_name(name);
-    }
+    let Some(ir) = space_theme else {
+        return base.clone();
+    };
+    let mut theme = match ir.base.as_deref() {
+        Some(name) => Theme::by_name(cli_override.unwrap_or(name)),
+        None => base.clone(),
+    };
+    theme.apply_overrides(&ir.overrides);
     theme
 }
 

@@ -50,7 +50,9 @@ pub(super) fn add_topics(pages: &mut Vec<Topic>) {
             page = page.section(arg.name, format!("{}{}. {}", arg.value, default, arg.doc));
         }
         if name == "Theme" {
-            page = page.section("Built-in themes", registry::THEME_NAMES.join(", "));
+            page = page.section("Built-in themes", registry::THEME_NAMES.join(", "))
+                .section("CLI base", "algraf render chart.ag --theme dark selects the base before applying explicit chart and space styles.")
+                .words("override inherited colors custom theme");
         }
         if name == "Scale" {
             page = page.section("Scale types", registry::SCALE_TYPE_NAMES.join(", "));

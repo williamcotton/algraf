@@ -3657,6 +3657,26 @@ Chart(data: "series.csv", width: 680, height: 340, title: "Monthly readings by r
 
 ![inherited_theme](inherited_theme.svg)
 
+## Choosing a base at render time
+
+Run `algraf render examples/theme_base.ag --theme dark --output night.svg` to change the defaults. The title weight and the local axis text size are explicit, so both survive the switch.
+
+```algraf
+Chart(data: "temperature_readings.csv", width: 820, height: 310,
+      title: "Noon temperatures across the week") {
+    Theme(base: "minimal", plotTitle: Text(weight: "bold", size: 22))
+    Layout(facetCols: city)
+    Guide(axis: y, label: "Temperature (°F)")
+    Space((day * noon) / city) {
+        Theme(axisText: Text(size: 13))
+        Line(stroke: "#2b9289", strokeWidth: 3)
+        Point(fill: "#2b9289", size: 4)
+    }
+}
+```
+
+![theme_base](theme_base.svg)
+
 ## Editorial annotations and a right-hand axis
 
 Give the plot extra headroom for two numbered event markers. The caption

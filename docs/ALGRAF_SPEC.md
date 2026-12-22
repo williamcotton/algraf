@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.1 (inherited theme fields)
+Status: 1.4.2 (cli theme precedence)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -9554,9 +9554,11 @@ Theme precedence from weakest to strongest is:
 3. Space-local `Theme(...)`.
 4. CLI `--theme <name>`.
 
-The CLI `--theme <name>` replaces the base theme name while preserving the same override order.
-
-When custom theme fields are added later, CLI `--theme <name>` MUST replace the base theme but MUST NOT discard explicit source-level field overrides unless an explicit reset option is added.
+The CLI `--theme <name>` MUST replace the built-in base name before applying
+the explicit overrides in each theme scope. It MUST preserve explicit
+source fields. A space without its own base inherits the resolved chart
+style. An explicit local base starts a fresh scope, using the CLI base
+when selected, followed by the local fields. All backends share this rule.
 
 ### 22.4 Check Command
 
@@ -10410,7 +10412,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11792,6 +11794,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.3.1 | [V1_3_1_PLAN.md](V1_3_1_PLAN.md) | Documentation and discovery | Implemented |
 | 1.4.0 | [V1_4_0_PLAN.md](V1_4_0_PLAN.md) | Spatial subdivision | Implemented |
 | 1.4.1 | [V1_4_1_PLAN.md](V1_4_1_PLAN.md) | Inherited theme fields | Implemented |
+| 1.4.2 | [V1_4_2_PLAN.md](V1_4_2_PLAN.md) | CLI theme precedence | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

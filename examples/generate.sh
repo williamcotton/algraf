@@ -156,6 +156,7 @@ charts=(
     custom_theme
     theme_reuse
     inherited_theme
+    theme_base
     strategic_reserves
     text_chrome
     path

@@ -459,14 +459,8 @@ fn prepare_render_inputs(
         ir.height = h;
     }
 
-    // CLI --theme replaces the base theme (spec §22.3). The renderer still
-    // applies space-local theme overrides from the IR on top of this base. A
-    // source-level `Theme(...)` may carry override values, resolved here.
-    let theme = match (&args.theme, &ir.theme) {
-        (Some(name), _) => Theme::by_name(name),
-        (None, Some(theme_ir)) => Theme::from_ir(theme_ir),
-        (None, None) => Theme::default(),
-    };
+    // The shared backend handles the CLI base selector for every format.
+    let theme = ir.theme.as_ref().map(Theme::from_ir).unwrap_or_default();
     let cli_theme_override = args.theme.clone();
 
     let image_assets = load_image_assets_with_io(

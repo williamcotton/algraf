@@ -83,8 +83,7 @@ impl Default for RenderLimits {
 /// Embedders normally use `named_tables`, `image_assets`, and `limits` to pass
 /// already-loaded data and resource state across the driver/render boundary
 /// without cloning large values. `cli_theme_override` represents CLI-only
-/// semantics: `algraf render --theme` is the strongest theme source and
-/// replaces space-local theme overrides as well as the base chart theme.
+/// selection of the built-in base before applying explicit source fields.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct RenderOptions<'a> {
     pub named_tables: Option<&'a HashMap<String, DataFrame>>,
@@ -562,6 +561,15 @@ fn render_with_backend<B: RenderBackend>(
     options: RenderOptions<'_>,
     backend: B,
 ) -> Result<(B::Output, Vec<Diagnostic>, Layout, InteractionMetadata), RenderError> {
+    // Do this once for all backends, before measuring chart text or panels.
+    let selected = options.cli_theme_override.map(|name| {
+        let mut selected = Theme::by_name(name);
+        if let Some(ir) = &ir.theme {
+            selected.apply_overrides(&ir.overrides);
+        }
+        selected
+    });
+    let theme = selected.as_ref().unwrap_or(theme);
     let empty_named_tables;
     let named_tables = match options.named_tables {
         Some(named_tables) => named_tables,

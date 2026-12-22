@@ -410,3 +410,24 @@ fn draw_list_records_glyph_clip_and_nested_metadata() {
         .any(|mark| mark.id == "p0:i0[1]:s0:g0:r2" && mark.plot == "p0:i0[1]:s0"));
     assert!(list.to_json().contains("\"op\":\"circleClipStart\""));
 }
+
+#[test]
+fn base_selection_keeps_explicit_chart_and_space_settings() {
+    use algraf_render::RenderOptions;
+    let source = r##"Chart(data: "p.csv") {
+        Theme(background: "#123456", axisText: Text(fill: "#234567"))
+        Space(x * y) { Theme(base: "classic", axisText: Text(fill: "#345678")) Point() }
+        Space(x * y) { Point() }
+    }"##;
+    let frame = read_csv_str("x,y\n1,2\n2,3\n").unwrap().frame;
+    let ir = analyze(&parse(source).syntax(), frame.schema()).ir.unwrap();
+    let options = RenderOptions::default().with_cli_theme_override(Some("dark"));
+    let theme = Theme::minimal();
+    let list = render_draw_list(&ir, &frame, &theme, options)
+        .unwrap()
+        .draw_list;
+    assert_eq!(rects(&list, DrawRole::Background)[0].4, "#123456");
+    let svg = render(&ir, &frame, &theme, options).unwrap().svg;
+    assert!(svg.contains("#123456"));
+    assert!(svg.contains("#345678") || svg.contains("#234567"));
+}

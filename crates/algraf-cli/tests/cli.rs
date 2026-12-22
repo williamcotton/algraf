@@ -1389,3 +1389,34 @@ fn partition_cell_selector_and_distinct_headings_follow_the_materialized_table()
     );
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn cli_theme_changes_defaults_and_keeps_source_styles() {
+    let render = |file: &str, base: Option<&str>| {
+        let mut cmd = Command::new(bin());
+        cmd.arg("render").arg(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../examples")
+                .join(file),
+        );
+        if let Some(base) = base {
+            cmd.args(["--theme", base]);
+        }
+        let output = cmd.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    };
+    for chart in ["theme_base.ag", "inherited_theme.ag", "inset_sparklines.ag"] {
+        let original = render(chart, None);
+        assert!(original == render(chart, Some("minimal")), "{chart}");
+    }
+    let dark = render("theme_base.ag", Some("dark"));
+    assert!(dark != render("theme_base.ag", None));
+    assert!(dark.contains(r#"font-size="22""#));
+    assert!(dark.contains(r#"font-size="13""#));
+    assert!(render("inherited_theme.ag", Some("dark")).contains("#165b59"));
+}

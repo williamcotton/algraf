@@ -1,5 +1,8 @@
 ## CLI Commands
 
+Select another built-in base with `algraf render chart.ag --theme dark`.
+Explicit chart and space styles still apply.
+
 ### Discover the installed language
 
 Use `algraf describe` for a short offline index. Follow a dotted topic,
