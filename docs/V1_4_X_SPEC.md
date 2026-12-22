@@ -109,7 +109,7 @@ day,weight,team,part
 
 [Theme resolution](../crates/algraf-semantics/src/analyzer/themes.rs)
 flattens document-bound bases using
-[`ThemeOverrides::merge_from`](../crates/algraf-semantics/src/ir.rs).
+[`ThemeOverrides::merge_from`](../crates/algraf-semantics/src/ir/theme.rs).
 Every supplied element replaces its entire predecessor. In contrast,
 [space-local inheritance](../crates/algraf-render/src/render/common.rs)
 already applies individual fields to a resolved chart theme when the space
