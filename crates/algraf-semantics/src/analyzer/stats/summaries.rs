@@ -2,6 +2,19 @@
 
 use super::*;
 
+const SUMMARY_REDUCERS: &[SummaryReducerIr] = &[
+    SummaryReducerIr::Count,
+    SummaryReducerIr::Mean,
+    SummaryReducerIr::Min,
+    SummaryReducerIr::Max,
+    SummaryReducerIr::Sum,
+    SummaryReducerIr::Median,
+    SummaryReducerIr::MeanSe,
+];
+const SUMMARY_REDUCER_HELP: &str =
+    "`reducer` expects \"count\", \"mean\", \"min\", \"max\", \"sum\", \"median\", or \"mean_se\"";
+const SUMMARY_REDUCER_CONTEXT: &str = "summary stats";
+
 impl Analyzer<'_> {
     pub(super) fn analyze_summary(
         &mut self,
