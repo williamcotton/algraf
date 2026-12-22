@@ -168,4 +168,23 @@ mod cursor_tests {
         assert!(signature_help_at("Derive x = Split(", 17).is_none());
         assert!(signature_help_at("🍎", 1).is_none());
     }
+    #[test]
+    fn interval_and_curve_signatures_keep_input_order() {
+        for (prefix, expected, slot) in [
+            (
+                "Derive r = IntervalRects(day, lo, hi, width: ",
+                "IntervalRects(x, low, high, orientation, width)",
+                4,
+            ),
+            (
+                "Derive c = CurveSample(x, y, a, b, points: ",
+                "CurveSample(x, y, xend, yend, curvature, points)",
+                5,
+            ),
+        ] {
+            let help = signature_help_at(prefix, prefix.len()).unwrap();
+            assert_eq!(help.signatures[0].label, expected);
+            assert_eq!(help.active_parameter, Some(slot));
+        }
+    }
 }

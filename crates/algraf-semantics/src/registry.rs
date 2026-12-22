@@ -954,13 +954,6 @@ pub fn stat_example(name: &str) -> &'static str {
         "Density2DBands" => "Derive bands = Density2DBands(x, y, levels: 8)",
         "Summary2D" => "Derive cells = Summary2D(x, y, z: value, reducer: \"mean\")",
         "SummaryHex" => "Derive hex = SummaryHex(x, y, z: value, reducer: \"mean\")",
-        "StepVertices" => "Derive steps = StepVertices(x, y, direction: \"hv\")",
-        "JitterPoints" => "Derive jittered = JitterPoints(x, y, width: 0.2, height: 0)",
-        "VectorEndpoints" => "Derive vectors = VectorEndpoints(x, y, angle, length)",
-        "CurveSample" => "Derive curves = CurveSample(x, y, xend, yend, points: 24)",
-        "IntervalSegments" => "Derive intervals = IntervalSegments(x, low, high)",
-        "IntervalRects" => "Derive bands = IntervalRects(x, low, high)",
-        "IntervalMiddles" => "Derive mids = IntervalMiddles(x, mid)",
         _ => "",
     }
 }
@@ -1065,13 +1058,6 @@ pub fn declaration_arg_names(decl: &str) -> &'static [&'static str] {
         "Density2DBands" => &["bandwidth", "grid", "levels"],
         "Summary2D" => &["z", "bins", "reducer"],
         "SummaryHex" => &["z", "bins", "reducer"],
-        "StepVertices" => &["direction"],
-        "JitterPoints" => &["width", "height"],
-        "VectorEndpoints" => &["lengthScale"],
-        "CurveSample" => &["curvature", "points"],
-        "IntervalSegments" => &["orientation", "capWidth"],
-        "IntervalRects" => &["orientation", "width"],
-        "IntervalMiddles" => &["orientation", "width"],
         _ => &[],
     }
 }
@@ -1103,17 +1089,6 @@ pub fn stat_doc(name: &str) -> &'static str {
         "Density2DBands" => "Derives filled contour-band geometries from a two-dimensional KDE.",
         "Summary2D" => "Aggregates a z column into rectangular x/y bins.",
         "SummaryHex" => "Aggregates a z column into hexagonal x/y bins.",
-        "StepVertices" => "Expands source x/y rows into orthogonal Path vertices.",
-        "JitterPoints" => "Derives deterministic x/y point coordinates with data-space jitter.",
-        "VectorEndpoints" => {
-            "Computes Segment endpoint columns from x/y, angle in radians, and length."
-        }
-        "CurveSample" => "Samples grouped Path vertices for one quadratic curve per row.",
-        "IntervalSegments" => {
-            "Derives primitive Segment endpoint rows for vertical or horizontal intervals."
-        }
-        "IntervalRects" => "Derives primitive Rect bounds for interval bodies.",
-        "IntervalMiddles" => "Derives primitive Segment endpoint rows for interval middle lines.",
         _ => "Algraf stat.",
     }
 }

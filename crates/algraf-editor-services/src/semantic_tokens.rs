@@ -205,13 +205,6 @@ fn declaration_name(name: &str) -> bool {
                 | "Density2DBands"
                 | "Summary2D"
                 | "SummaryHex"
-                | "StepVertices"
-                | "JitterPoints"
-                | "VectorEndpoints"
-                | "CurveSample"
-                | "IntervalSegments"
-                | "IntervalRects"
-                | "IntervalMiddles"
         )
 }
 

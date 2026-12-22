@@ -80,6 +80,58 @@ impl Transform {
                     .map(|(_, ty)| ty.description())
             })
     }
+    /// Literal choices that can be inserted directly into a named slot.
+    pub fn suggestions(&self, key: &str) -> &'static [&'static str] {
+        if !self.keys.contains(&key) {
+            return &[];
+        }
+        match key {
+            "orientation" => &["\"vertical\"", "\"horizontal\""],
+            "direction" => &["\"hv\"", "\"vh\""],
+            "interval" => &[
+                "\"minute\"",
+                "\"hour\"",
+                "\"day\"",
+                "\"week\"",
+                "\"month\"",
+                "\"quarter\"",
+                "\"year\"",
+            ],
+            "closed" => &["\"left\"", "\"right\""],
+            "method" => &["\"lm\"", "\"loess\""],
+            "se" | "reference" => &["true", "false"],
+            "distribution" => &["\"normal\""],
+            "predicate" => &["\"within\""],
+            "reducer" => {
+                const SUMMARY: &[&str] = &[
+                    "\"count\"",
+                    "\"mean\"",
+                    "\"min\"",
+                    "\"max\"",
+                    "\"sum\"",
+                    "\"median\"",
+                    "\"mean_se\"",
+                ];
+                if matches!(
+                    self.role,
+                    Role::Derive(StatKind::Summary | StatKind::SummaryBin)
+                ) {
+                    SUMMARY
+                } else {
+                    &SUMMARY[..6]
+                }
+            }
+            "width" if self.name == "JitterPoints" => &["0.2"],
+            "width" => &["0.8"],
+            "height" => &["0.2"],
+            "capWidth" => &["0.4"],
+            "lengthScale" => &["1"],
+            "curvature" => &["0.35"],
+            "points" => &["16"],
+            "bins" | "binWidth" | "boundary" => &["30"],
+            _ => &[],
+        }
+    }
     pub fn allows(&self, key: &str, present: &[String]) -> bool {
         self.keys.contains(&key)
             && !present.iter().any(|item| item == key)
@@ -233,6 +285,74 @@ pub const TRANSFORMS: &[Transform] = &[
         [
             "table" => ("table name", None, "Select a chart-scoped polygon table."),
             "predicate" => ("within", Some("within"), "Match points contained in the polygon."),
+        ]
+    ),
+    transform!(
+        "StepVertices", Role::Derive(StatKind::StepVertices),
+        "Expands source x/y rows into orthogonal Path vertices.",
+        "Derive steps = StepVertices(x, y, direction: \"hv\")",
+        ["x": Scalar, "y": Scalar], [],
+        [
+            "direction" => ("hv or vh", Some("hv"), "Step horizontally then vertically, or reverse that order."),
+        ]
+    ),
+    transform!(
+        "JitterPoints", Role::Derive(StatKind::JitterPoints),
+        "Derives deterministic x/y point coordinates with data-space jitter.",
+        "Derive jittered = JitterPoints(x, y, width: 0.2, height: 0)",
+        ["x": Continuous, "y": Continuous], [],
+        [
+            "width" => ("nonnegative number", Some("0"), "Horizontal jitter in data units."),
+            "height" => ("nonnegative number", Some("0"), "Vertical jitter in data units."),
+        ]
+    ),
+    transform!(
+        "VectorEndpoints", Role::Derive(StatKind::VectorEndpoints),
+        "Computes Segment endpoint columns from x/y, angle in radians, and length.",
+        "Derive vectors = VectorEndpoints(x, y, angle, length)",
+        ["x": Numeric, "y": Numeric, "angle": Numeric, "length": Numeric], [],
+        [
+            "lengthScale" => ("nonnegative number", Some("1"), "Multiply the vector length. Angles are in radians."),
+        ]
+    ),
+    transform!(
+        "CurveSample", Role::Derive(StatKind::CurveSample),
+        "Samples grouped Path vertices for one quadratic curve per row.",
+        "Derive curves = CurveSample(x, y, xend, yend, points: 24)",
+        ["x": Numeric, "y": Numeric, "xend": Numeric, "yend": Numeric], [],
+        [
+            "curvature" => ("finite number", Some("0.35"), "Control the bend of each quadratic curve."),
+            "points" => ("integer from 2 to 1024", Some("16"), "Number of vertices sampled per curve."),
+        ]
+    ),
+    transform!(
+        "IntervalSegments", Role::Derive(StatKind::IntervalSegments),
+        "Derives primitive Segment endpoint rows for vertical or horizontal intervals.",
+        "Derive intervals = IntervalSegments(x, low, high)",
+        ["x": Scalar, "low": Scalar, "high": Scalar], [],
+        [
+            "orientation" => ("vertical or horizontal", Some("vertical"), "Choose which axis carries the interval."),
+            "capWidth" => ("nonnegative number", None, "Width of each end cap."),
+        ]
+    ),
+    transform!(
+        "IntervalRects", Role::Derive(StatKind::IntervalRects),
+        "Derives primitive Rect bounds for interval bodies.",
+        "Derive bands = IntervalRects(x, low, high)",
+        ["x": Scalar, "low": Scalar, "high": Scalar], [],
+        [
+            "orientation" => ("vertical or horizontal", Some("vertical"), "Choose which axis carries the interval."),
+            "width" => ("nonnegative number", None, "Width across the position axis."),
+        ]
+    ),
+    transform!(
+        "IntervalMiddles", Role::Derive(StatKind::IntervalMiddles),
+        "Derives primitive Segment endpoint rows for interval middle lines.",
+        "Derive mids = IntervalMiddles(x, mid)",
+        ["x": Scalar, "mid": Scalar], [],
+        [
+            "orientation" => ("vertical or horizontal", Some("vertical"), "Choose which axis carries the interval."),
+            "width" => ("nonnegative number", None, "Width across the position axis."),
         ]
     ),
 ];
