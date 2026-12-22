@@ -1,3 +1,5 @@
+mod shared_axes;
+
 use algraf_core::{codes, Diagnostic};
 use algraf_data::Table;
 use algraf_semantics::{
@@ -6,12 +8,11 @@ use algraf_semantics::{
 };
 
 use crate::aes::{color_spec, number_setting, number_spec, ColorSpec, NumberSpec};
-use crate::domains::{train_space_domains, AxisDomainHints, SpaceDomainHints};
+use crate::domains::{train_space_domains, SpaceDomainHints};
 use crate::geom::{DEFAULT_SIZE_RANGE, DEFAULT_STROKE_WIDTH_RANGE};
 use crate::guide;
-use crate::helpers::frame_axis;
 use crate::layout::{AxisSides, GuideExtra, Layout, Margins, Rect, MARGIN_BOTTOM, MARGIN_LEFT};
-use crate::scale::{categorical_domain, cell_category, numeric_domain, temporal_domain};
+use crate::scale::{categorical_domain, cell_category};
 use crate::space::{AxisScale, ScaledSpace};
 use crate::theme::Theme;
 
@@ -188,8 +189,7 @@ pub(super) fn build_render_plan<'t>(
     // Position scales are shared across overlaid (non-faceted) spaces, even when
     // they back onto different tables (spec §17.5). Compute the unioned x/y
     // extent across those spaces and inject it as a soft bound below.
-    let shared_x = shared_axis_extent(ir, primary, derived, AxisSelectorIr::X);
-    let shared_y = shared_axis_extent(ir, primary, derived, AxisSelectorIr::Y);
+    let (shared_x, shared_y) = shared_axes::train(ir, primary, derived);
 
     // Spatial (map) spaces share one projection and one projected bounding box
     // across overlaid layers, so a basemap and a point overlay align
@@ -1318,110 +1318,6 @@ fn facet_panel_count(
             Some(facet_categories(table, &facet_col.name).len())
         })
         .max()
-}
-
-/// The unioned numeric/temporal extent of one axis across all non-faceted
-/// spaces, used to share position scales across overlaid spaces (spec §17.5).
-#[derive(Default)]
-struct AxisExtent {
-    numeric: Option<(f64, f64)>,
-    temporal: Option<(i64, i64)>,
-    include_zero: bool,
-}
-
-impl AxisExtent {
-    fn add_numeric(&mut self, min: f64, max: f64) {
-        self.numeric = Some(match self.numeric {
-            Some((lo, hi)) => (lo.min(min), hi.max(max)),
-            None => (min, max),
-        });
-    }
-
-    fn add_temporal(&mut self, min: i64, max: i64) {
-        self.temporal = Some(match self.temporal {
-            Some((lo, hi)) => (lo.min(min), hi.max(max)),
-            None => (min, max),
-        });
-    }
-
-    fn apply(&self, hints: &mut crate::domains::AxisDomainHints) {
-        if let Some((min, max)) = self.numeric {
-            hints.merge_numeric_extent(min, max);
-        }
-        if let Some((min, max)) = self.temporal {
-            hints.merge_temporal_extent(min, max);
-        }
-        // A zero baseline changes domain padding, so it must be shared too or
-        // overlaid spaces train domains that differ by the padding amount.
-        if self.include_zero {
-            hints.merge_include_zero();
-        }
-    }
-
-    fn add_hints(&mut self, hints: &AxisDomainHints) {
-        if let Some((min, max)) = hints.numeric_extent() {
-            self.add_numeric(min, max);
-        }
-        if let Some((min, max)) = hints.temporal_extent() {
-            self.add_temporal(min, max);
-        }
-        self.include_zero |= hints.includes_zero();
-    }
-}
-
-fn shared_axis_extent(
-    ir: &ChartIr,
-    primary: &dyn Table,
-    derived: &super::derived::Tables,
-    axis: AxisSelectorIr,
-) -> AxisExtent {
-    let mut extent = AxisExtent::default();
-    for space in &ir.spaces {
-        // Faceted spaces lay out in their own panels, so they do not share an
-        // axis with the main overlaid spaces.
-        if space.frame.facet().is_some()
-            || matches!(space.coords, CoordsIr::Polar { .. })
-            || is_spatial_space(space)
-        {
-            continue;
-        }
-        let table = active_table(&space.data, primary, derived);
-        if let Some(axis_frame) = frame_axis(&space.frame, axis) {
-            accumulate_axis_extent(axis_frame, table, &mut extent);
-        }
-        let space_scales = merged_scales(&ir.scales, &space.scales);
-        let hints = train_space_domains(&space.frame, table, space.geometries(), &space_scales);
-        match axis {
-            AxisSelectorIr::X => extent.add_hints(&hints.x),
-            AxisSelectorIr::Y => extent.add_hints(&hints.y),
-        }
-    }
-    extent
-}
-
-/// Accumulate the numeric/temporal extent of an axis frame's backing columns.
-fn accumulate_axis_extent(frame: &FrameIr, table: &dyn Table, extent: &mut AxisExtent) {
-    match frame {
-        FrameIr::Vector(col) => match col.dtype {
-            algraf_data::DataType::Integer | algraf_data::DataType::Float => {
-                if let Some((min, max)) = numeric_domain(table, &col.name) {
-                    extent.add_numeric(min, max);
-                }
-            }
-            algraf_data::DataType::Temporal => {
-                if let Some((min, max, _)) = temporal_domain(table, &col.name) {
-                    extent.add_temporal(min, max);
-                }
-            }
-            _ => {}
-        },
-        FrameIr::Union(members) => {
-            for member in members {
-                accumulate_axis_extent(member, table, extent);
-            }
-        }
-        _ => {}
-    }
 }
 
 pub(super) fn facet_categories(table: &dyn Table, column: &str) -> Vec<String> {
