@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.11 (resolved execution counts)
+Status: 1.4.12 (transform inputs and partition analysis)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -10457,7 +10457,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.11",
+  "version": "1.4.12",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11849,6 +11849,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.9 | [V1_4_9_PLAN.md](V1_4_9_PLAN.md) | Statistical call consistency | Implemented |
 | 1.4.10 | [V1_4_10_PLAN.md](V1_4_10_PLAN.md) | Ordered space layers | Implemented |
 | 1.4.11 | [V1_4_11_PLAN.md](V1_4_11_PLAN.md) | Resolved execution counts | Implemented |
+| 1.4.12 | [V1_4_12_PLAN.md](V1_4_12_PLAN.md) | Transform inputs and partition analysis | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
