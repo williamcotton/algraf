@@ -203,12 +203,6 @@ fn declaration_name(name: &str) -> bool {
                 | "Density2D"
                 | "Density2DContours"
                 | "Density2DBands"
-                | "Distinct"
-                | "Ecdf"
-                | "Qq"
-                | "Summary"
-                | "SummaryBin"
-                | "Cut"
                 | "Summary2D"
                 | "SummaryHex"
                 | "StepVertices"
@@ -218,9 +212,6 @@ fn declaration_name(name: &str) -> bool {
                 | "IntervalSegments"
                 | "IntervalRects"
                 | "IntervalMiddles"
-                | "Centroid"
-                | "Simplify"
-                | "SpatialJoin"
         )
 }
 

@@ -175,9 +175,8 @@ pub fn completion_context(text: &str, offset: usize) -> CompletionContext {
             "Algraf" | "Scale" | "Guide" | "Theme" | "Layout" | "Parse" | "Style" | "Stop"
             | "Glyph" | "StepVertices" | "JitterPoints" | "VectorEndpoints" | "CurveSample"
             | "Bin2D" | "HexBin" | "ContourLines" | "ContourBands" | "Density2D"
-            | "Density2DContours" | "Density2DBands" | "Distinct" | "Ecdf" | "Qq" | "Summary"
-            | "SummaryBin" | "Cut" | "Summary2D" | "SummaryHex" | "IntervalSegments"
-            | "IntervalRects" | "IntervalMiddles" | "Simplify" | "SpatialJoin",
+            | "Density2DContours" | "Density2DBands" | "Summary2D" | "SummaryHex"
+            | "IntervalSegments" | "IntervalRects" | "IntervalMiddles",
         ) => CompletionContext::DeclArgs {
             decl: call_name_stack
                 .last()
@@ -1069,8 +1068,24 @@ pub fn completions_at(state: &DocumentState, offset: usize) -> Vec<CompletionIte
     if matches!(context, CompletionContext::DeclArgs { .. }) {
         if let Some(site) = crate::call_site::call_site(&state.text, offset) {
             if let Some(def) = site.transform() {
+                if let Some(key) = site.key.as_deref() {
+                    match key {
+                        "by" => return source_columns(state, site.input, |_| true),
+                        "table" => return named_table_items(state),
+                        _ => {}
+                    }
+                }
                 if site.key.is_none() {
-                    let slot = def.inputs.get(site.index);
+                    let slot = def.inputs.get(site.index).or_else(|| {
+                        if def
+                            .constraints
+                            .contains(&registry::transforms::Constraint::RepeatLast)
+                        {
+                            def.inputs.last()
+                        } else {
+                            None
+                        }
+                    });
                     if let Some((_, kind)) = slot {
                         return source_columns(state, site.input, |ty| kind.accepts(ty));
                     }
@@ -1408,5 +1423,33 @@ mod tests {
             labels(&completions_at(&state_with_text(stat), stat.len())),
             vec!["method", "span", "se"]
         );
+    }
+    #[test]
+    fn repeat_columns_and_geometry_inputs_use_the_selected_table() {
+        for (tail, expected) in [
+            ("Distinct(team, ", vec!["team", "outline"]),
+            ("Centroid(", vec!["outline"]),
+            ("Summary(team, by: [", vec!["team", "outline"]),
+        ] {
+            let text = format!("Chart {{ Derive result from zones = {tail}");
+            let mut state = state_with_text(&text);
+            state.table_schemas.insert(
+                "zones".into(),
+                [("team", DataType::String), ("outline", DataType::Geometry)]
+                    .into_iter()
+                    .map(|(name, dtype)| ColumnDef {
+                        name: name.into(),
+                        dtype,
+                        nullable: false,
+                        examples: vec![],
+                    })
+                    .collect(),
+            );
+            assert_eq!(
+                labels(&completions_at(&state, text.len())),
+                expected,
+                "{tail}"
+            );
+        }
     }
 }

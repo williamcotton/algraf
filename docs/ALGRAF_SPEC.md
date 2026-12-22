@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.4 (shared transform descriptions)
+Status: 1.4.5 (transform inputs and table-aware help)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -9279,6 +9279,9 @@ Ignore commas inside nested calls, arrays, strings and quoted identifiers.
 An unknown key has no active parameter. Transform help and discovery
 share input order, named options and role-sensitive argument descriptions.
 Inside a split, key completion SHOULD exclude an already selected axis.
+Input completion for a transform MUST use its selected source. Variadic
+`Distinct` offers columns at every position and geometry inputs such as
+`Centroid` prefer geometry columns.
 
 ### 21.16 Rename
 
@@ -10418,7 +10421,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.4",
+  "version": "1.4.5",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11803,6 +11806,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.2 | [V1_4_2_PLAN.md](V1_4_2_PLAN.md) | CLI theme precedence | Implemented |
 | 1.4.3 | [V1_4_3_PLAN.md](V1_4_3_PLAN.md) | Contextual signature help | Implemented |
 | 1.4.4 | [V1_4_4_PLAN.md](V1_4_4_PLAN.md) | Shared transform descriptions | Implemented |
+| 1.4.5 | [V1_4_5_PLAN.md](V1_4_5_PLAN.md) | Transform inputs and table-aware help | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

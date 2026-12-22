@@ -5,6 +5,7 @@ use crate::StatKind;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Input {
+    Any,
     Numeric,
     Continuous,
     Scalar,
@@ -16,6 +17,7 @@ impl Input {
         use algraf_data::DataType;
         ty == DataType::Unknown
             || match self {
+                Self::Any => true,
                 Self::Numeric => matches!(ty, DataType::Integer | DataType::Float),
                 Self::Continuous => ty.is_continuous() || ty == DataType::Temporal,
                 Self::Scalar => !ty.is_geometry(),
@@ -24,6 +26,7 @@ impl Input {
     }
     pub fn description(self) -> &'static str {
         match self {
+            Self::Any => "Column",
             Self::Numeric => "Numeric column",
             Self::Continuous => "Numeric or temporal column",
             Self::Scalar => "Scalar column",
@@ -145,6 +148,91 @@ pub const TRANSFORMS: &[Transform] = &[
             "x" => ("scalar column", None, "Divide horizontally. Specify exactly one of x and y."),
             "y" => ("scalar column", None, "Divide vertically. Specify exactly one of x and y."),
             "weight" => ("numeric column", Some("equal shares"), "Sum nonnegative weights within each child."),
+        ]
+    ),
+    transform!(
+        "Distinct", Role::Derive(StatKind::Distinct),
+        "Derives first-retained distinct source rows by the input columns.",
+        "Derive unique = Distinct(species, island)",
+        ["column": Any], [Constraint::RepeatLast],
+        []
+    ),
+    transform!(
+        "Ecdf", Role::Derive(StatKind::Ecdf),
+        "Derives empirical cumulative distribution vertices with x and y columns.",
+        "Derive ecdf = Ecdf(latency_ms)",
+        ["value": Numeric], [],
+        []
+    ),
+    transform!(
+        "Qq", Role::Derive(StatKind::Qq),
+        "Derives normal QQ sample and theoretical quantile rows.",
+        "Derive qq = Qq(residual, distribution: \"normal\")",
+        ["value": Numeric], [],
+        [
+            "distribution" => ("normal", Some("normal"), "Reference distribution for the theoretical quantiles."),
+            "reference" => ("boolean", Some("true"), "Include reference line endpoints."),
+        ]
+    ),
+    transform!(
+        "Summary", Role::Derive(StatKind::Summary),
+        "Aggregates a value column, optionally by grouping columns.",
+        "Derive means = Summary(outcome, by: [group], reducer: \"mean_se\")",
+        ["value": Any], [],
+        [
+            "by" => ("list of columns", None, "Group independently by these keys."),
+            "reducer" => ("count, mean, min, max, sum, median or mean_se", Some("mean"), "Use count for nonnumeric input. With mean_se the result includes uncertainty bounds."),
+        ]
+    ),
+    transform!(
+        "SummaryBin", Role::Derive(StatKind::SummaryBin),
+        "Aggregates values in deterministic bins over a continuous x column.",
+        "Derive bins = SummaryBin(x, value, bins: 12)",
+        ["x": Numeric, "value": Numeric], [],
+        [
+            "by" => ("list of columns", None, "Group independently by these keys."),
+            "bins" => ("number ≥ 1", Some("30"), "Number of equal-width bins."),
+            "binWidth" => ("positive number", None, "Use a fixed bin width."),
+            "boundary" => ("number", None, "Anchor a bin edge at this value."),
+            "closed" => ("left or right", Some("left"), "Choose the included edge."),
+            "reducer" => ("count, mean, min, max, sum, median or mean_se", Some("mean"), "With mean_se the result includes uncertainty bounds."),
+        ]
+    ),
+    transform!(
+        "Cut", Role::Derive(StatKind::Cut),
+        "Derives a binned class column from numeric break values.",
+        "Derive classes = Cut(score, breaks: [0, 50, 80], labels: [\"low\", \"mid\", \"high\"])",
+        ["value": Numeric], [Constraint::Required("breaks")],
+        [
+            "breaks" => ("ordered numbers", None, "Strictly increasing boundaries for the classes."),
+            "labels" => ("list of strings", None, "Name each class in order."),
+            "output" => ("string", Some("input name with _class suffix"), "Name the new class column."),
+        ]
+    ),
+    transform!(
+        "Centroid", Role::Derive(StatKind::Centroid),
+        "Derives centroid geometries from a geometry column.",
+        "Derive points = Centroid(geom)",
+        ["geom": Geometry], [],
+        []
+    ),
+    transform!(
+        "Simplify", Role::Derive(StatKind::Simplify),
+        "Derives simplified geometries from a geometry column.",
+        "Derive simple = Simplify(geom, tolerance: 0.01)",
+        ["geom": Geometry], [],
+        [
+            "tolerance" => ("nonnegative number", None, "Simplification tolerance in input coordinates."),
+        ]
+    ),
+    transform!(
+        "SpatialJoin", Role::Derive(StatKind::SpatialJoin),
+        "Joins point geometries to a chart-scoped polygon table.",
+        "Derive joined = SpatialJoin(point_geom, table: regions)",
+        ["point_geom": Geometry], [Constraint::Required("table")],
+        [
+            "table" => ("table name", None, "Select a chart-scoped polygon table."),
+            "predicate" => ("within", Some("within"), "Match points contained in the polygon."),
         ]
     ),
 ];

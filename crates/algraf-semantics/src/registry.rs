@@ -952,14 +952,6 @@ pub fn stat_example(name: &str) -> &'static str {
         "Density2D" => "Derive density = Density2D(x, y, bandwidth: 1)",
         "Density2DContours" => "Derive lines = Density2DContours(x, y, levels: 8)",
         "Density2DBands" => "Derive bands = Density2DBands(x, y, levels: 8)",
-        "Distinct" => "Derive unique = Distinct(species, island)",
-        "Ecdf" => "Derive ecdf = Ecdf(latency_ms)",
-        "Qq" => "Derive qq = Qq(residual, distribution: \"normal\")",
-        "Summary" => "Derive means = Summary(outcome, by: [group], reducer: \"mean_se\")",
-        "SummaryBin" => "Derive bins = SummaryBin(x, value, bins: 12)",
-        "Cut" => {
-            "Derive classes = Cut(score, breaks: [0, 50, 80], labels: [\"low\", \"mid\", \"high\"])"
-        }
         "Summary2D" => "Derive cells = Summary2D(x, y, z: value, reducer: \"mean\")",
         "SummaryHex" => "Derive hex = SummaryHex(x, y, z: value, reducer: \"mean\")",
         "StepVertices" => "Derive steps = StepVertices(x, y, direction: \"hv\")",
@@ -969,9 +961,6 @@ pub fn stat_example(name: &str) -> &'static str {
         "IntervalSegments" => "Derive intervals = IntervalSegments(x, low, high)",
         "IntervalRects" => "Derive bands = IntervalRects(x, low, high)",
         "IntervalMiddles" => "Derive mids = IntervalMiddles(x, mid)",
-        "Centroid" => "Derive points = Centroid(geom)",
-        "Simplify" => "Derive simple = Simplify(geom, tolerance: 0.01)",
-        "SpatialJoin" => "Derive joined = SpatialJoin(point_geom, table: regions)",
         _ => "",
     }
 }
@@ -1074,12 +1063,6 @@ pub fn declaration_arg_names(decl: &str) -> &'static [&'static str] {
         "Density2D" => &["bandwidth", "grid"],
         "Density2DContours" => &["bandwidth", "grid", "levels"],
         "Density2DBands" => &["bandwidth", "grid", "levels"],
-        "Distinct" => &[],
-        "Ecdf" => &[],
-        "Qq" => &["distribution", "reference"],
-        "Summary" => &["by", "reducer"],
-        "SummaryBin" => &["by", "bins", "binWidth", "boundary", "closed", "reducer"],
-        "Cut" => &["breaks", "labels", "output"],
         "Summary2D" => &["z", "bins", "reducer"],
         "SummaryHex" => &["z", "bins", "reducer"],
         "StepVertices" => &["direction"],
@@ -1089,8 +1072,6 @@ pub fn declaration_arg_names(decl: &str) -> &'static [&'static str] {
         "IntervalSegments" => &["orientation", "capWidth"],
         "IntervalRects" => &["orientation", "width"],
         "IntervalMiddles" => &["orientation", "width"],
-        "Simplify" => &["tolerance"],
-        "SpatialJoin" => &["table", "predicate"],
         _ => &[],
     }
 }
@@ -1120,12 +1101,6 @@ pub fn stat_doc(name: &str) -> &'static str {
         "Density2D" => "Derives a deterministic two-dimensional Gaussian KDE grid.",
         "Density2DContours" => "Derives isoline vertices from a two-dimensional KDE.",
         "Density2DBands" => "Derives filled contour-band geometries from a two-dimensional KDE.",
-        "Distinct" => "Derives first-retained distinct source rows by the input columns.",
-        "Ecdf" => "Derives empirical cumulative distribution vertices with x and y columns.",
-        "Qq" => "Derives normal QQ sample and theoretical quantile rows.",
-        "Summary" => "Aggregates a value column, optionally by grouping columns.",
-        "SummaryBin" => "Aggregates values in deterministic bins over a continuous x column.",
-        "Cut" => "Derives a binned class column from numeric break values.",
         "Summary2D" => "Aggregates a z column into rectangular x/y bins.",
         "SummaryHex" => "Aggregates a z column into hexagonal x/y bins.",
         "StepVertices" => "Expands source x/y rows into orthogonal Path vertices.",
@@ -1139,9 +1114,6 @@ pub fn stat_doc(name: &str) -> &'static str {
         }
         "IntervalRects" => "Derives primitive Rect bounds for interval bodies.",
         "IntervalMiddles" => "Derives primitive Segment endpoint rows for interval middle lines.",
-        "Centroid" => "Derives centroid geometries from a geometry column.",
-        "Simplify" => "Derives simplified geometries from a geometry column.",
-        "SpatialJoin" => "Joins point geometries to a chart-scoped polygon table.",
         _ => "Algraf stat.",
     }
 }
