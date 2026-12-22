@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.15 (interval and path analysis)
+Status: 1.4.16 (glyph host and key resolution)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -10457,7 +10457,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.15",
+  "version": "1.4.16",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11853,6 +11853,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.13 | [V1_4_13_PLAN.md](V1_4_13_PLAN.md) | Bin, cut and summary analysis | Implemented |
 | 1.4.14 | [V1_4_14_PLAN.md](V1_4_14_PLAN.md) | Grid and contour analysis | Implemented |
 | 1.4.15 | [V1_4_15_PLAN.md](V1_4_15_PLAN.md) | Interval and path analysis | Implemented |
+| 1.4.16 | [V1_4_16_PLAN.md](V1_4_16_PLAN.md) | Glyph host and key resolution | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
