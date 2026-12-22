@@ -7,6 +7,7 @@
 //! in `algraf-lsp`; browser pointer/length ABI stays in `algraf-wasm`.
 
 pub mod analysis;
+mod call_site;
 pub mod code_actions;
 pub mod completion;
 pub mod describe;

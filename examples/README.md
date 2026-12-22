@@ -634,6 +634,25 @@ Chart(data: "penguins.csv", width: 760, height: 500) {
 
 ![smooth](smooth.svg)
 
+## Inspecting the fitted values
+
+In `Derive`, the first two arguments of `Smooth` are columns. Compare its signature with the mark above. The fitted table supplies the coordinates for the line.
+
+```algraf
+Chart(data: "penguins.csv", width: 660, height: 380,
+      title: "Body mass and flipper length") {
+    Derive trend = Smooth(flipper_length, body_mass, method: "lm")
+    Space(flipper_length * body_mass) {
+        Point(fill: "#347e82", alpha: 0.5, size: 3)
+    }
+    Space(x * y, data: trend) {
+        Line(stroke: "#933f21", strokeWidth: 3)
+    }
+}
+```
+
+![smooth_inputs](smooth_inputs.svg)
+
 ## Loess smoothing with a confidence band
 
 `Smooth(method: "loess")` fits a locally weighted curve instead of a straight

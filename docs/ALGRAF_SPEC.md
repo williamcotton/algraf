@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.2 (cli theme precedence)
+Status: 1.4.3 (contextual signature help)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -9271,8 +9271,12 @@ cursor is inside a geometry call or a `Scale`/`Guide`/`Theme`/`Layout`/`Chart`
 call. The signature lists the accepted properties from the geometry/property
 registry (spec §13.8–13.9) — the same metadata completion uses.
 
-The active parameter MUST follow the cursor across top-level argument commas,
-ignoring commas nested in array values.
+Signature help distinguishes transforms in `Derive` from geometries with
+the same name and recognizes `Split` inside `Partition` steps. In a named
+argument the active parameter MUST match the key, even out of order. For
+positional inputs and empty slots it follows the top-level argument index.
+Ignore commas inside nested calls, arrays, strings and quoted identifiers.
+An unknown key has no active parameter.
 
 ### 21.16 Rename
 
@@ -10412,7 +10416,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11795,6 +11799,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.0 | [V1_4_0_PLAN.md](V1_4_0_PLAN.md) | Spatial subdivision | Implemented |
 | 1.4.1 | [V1_4_1_PLAN.md](V1_4_1_PLAN.md) | Inherited theme fields | Implemented |
 | 1.4.2 | [V1_4_2_PLAN.md](V1_4_2_PLAN.md) | CLI theme precedence | Implemented |
+| 1.4.3 | [V1_4_3_PLAN.md](V1_4_3_PLAN.md) | Contextual signature help | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

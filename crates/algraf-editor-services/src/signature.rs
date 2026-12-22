@@ -1,73 +1,43 @@
 // --- Signature help (spec §21.15) -------------------------------------------
 
+use crate::call_site::{call_site, CallSite};
 use algraf_semantics::registry;
-use algraf_syntax::tokenize;
 use lsp_types::{ParameterInformation, ParameterLabel, SignatureHelp, SignatureInformation};
 
 use crate::completion::markup;
 
-/// A call/array nesting frame tracked while scanning toward the cursor.
-struct CallFrame {
-    /// The call name (`None` for anonymous parens and array brackets).
-    name: Option<String>,
-    /// Whether this frame is a `(` call rather than an array `[`.
-    is_call: bool,
-    /// Top-level argument separators seen so far in this frame.
-    commas: usize,
-}
-
 pub fn signature_help_at(text: &str, offset: usize) -> Option<SignatureHelp> {
-    let prefix = &text[..offset.min(text.len())];
-    let tokens: Vec<_> = tokenize(prefix)
-        .tokens
-        .into_iter()
-        .filter(|token| !token.kind.is_trivia())
-        .collect();
-
-    let mut stack: Vec<CallFrame> = Vec::new();
-    let mut previous_ident: Option<String> = None;
-    for token in &tokens {
-        use algraf_syntax::TokenKind;
-        match &token.kind {
-            TokenKind::Ident(name) => previous_ident = Some(name.clone()),
-            TokenKind::LParen => {
-                stack.push(CallFrame {
-                    name: previous_ident.take(),
-                    is_call: true,
-                    commas: 0,
-                });
-            }
-            TokenKind::LBracket => {
-                stack.push(CallFrame {
-                    name: None,
-                    is_call: false,
-                    commas: 0,
-                });
-                previous_ident = None;
-            }
-            TokenKind::RParen | TokenKind::RBracket => {
-                stack.pop();
-                previous_ident = None;
-            }
-            TokenKind::Comma => {
-                if let Some(frame) = stack.last_mut() {
-                    frame.commas += 1;
-                }
-                previous_ident = None;
-            }
-            _ => previous_ident = None,
-        }
-    }
-
-    let frame = stack.iter().rev().find(|frame| frame.is_call)?;
-    let name = frame.name.as_deref()?;
-    let params = signature_params(name)?;
-    Some(build_signature(name, &params, frame.commas))
+    let site = call_site(text, offset)?;
+    let params = signature_params(&site)?;
+    let active = match &site.key {
+        Some(key) => params.iter().position(|p| *p == key),
+        None if !params.is_empty() => Some(site.index.min(params.len() - 1)),
+        None => None,
+    };
+    Some(build_signature(
+        &site,
+        &params,
+        active.map(|index| index as u32),
+    ))
 }
 
 /// The ordered parameter names for a call, drawn from the registry and the
 /// declaration metadata that also drives completion (spec §13.8–13.9).
-fn signature_params(name: &str) -> Option<Vec<&'static str>> {
+fn signature_params(site: &CallSite) -> Option<Vec<&'static str>> {
+    let name = site.name.as_str();
+    if site.derive {
+        algraf_semantics::discovery::derive_stat(name)?;
+        let mut inputs = match name {
+            "Bin" => vec!["value"],
+            "Smooth" => vec!["x", "y"],
+            _ => Vec::new(),
+        };
+        inputs.extend(registry::declaration_arg_names(name));
+        return Some(inputs);
+    }
+    if name == "Split" && !site.split {
+        return None;
+    }
     if let Some(geometry) = registry::geometry(name) {
         let mut params: Vec<&'static str> = geometry.prop_names().collect();
         params.push("style");
@@ -95,7 +65,12 @@ fn signature_params(name: &str) -> Option<Vec<&'static str>> {
     }
 }
 
-fn build_signature(name: &str, params: &[&str], commas: usize) -> SignatureHelp {
+fn build_signature(
+    site: &CallSite,
+    params: &[&str],
+    active_parameter: Option<u32>,
+) -> SignatureHelp {
+    let name = &site.name;
     let mut label = format!("{name}(");
     let mut parameters = Vec::new();
     for (i, param) in params.iter().enumerate() {
@@ -107,16 +82,14 @@ fn build_signature(name: &str, params: &[&str], commas: usize) -> SignatureHelp 
         let end = label.chars().map(char::len_utf16).sum::<usize>() as u32;
         parameters.push(ParameterInformation {
             label: ParameterLabel::LabelOffsets([start, end]),
-            documentation: Some(markup(registry::property_doc(param))),
+            documentation: Some(markup(match (site.split, *param) {
+                (true, "x" | "y") => "Split on this axis. Specify exactly one of x and y.",
+                (true, "weight") => "Numeric column summed within each parent.",
+                _ => registry::property_doc(param),
+            })),
         });
     }
     label.push(')');
-
-    let active_parameter = if params.is_empty() {
-        None
-    } else {
-        Some(commas.min(params.len() - 1) as u32)
-    };
 
     SignatureHelp {
         signatures: vec![SignatureInformation {
@@ -165,5 +138,47 @@ mod tests {
     #[test]
     fn unknown_call_has_no_signature() {
         assert!(signature_help_at("Nope(", 5).is_none());
+    }
+}
+
+#[cfg(test)]
+mod cursor_tests {
+    use super::*;
+    #[test]
+    fn call_roles_and_incomplete_arguments() {
+        for (prefix, active) in [
+            (
+                r#"Chart(title: "🍏,x") { Derive u from data = Partition(steps: [Split(x: team, weight: "#,
+                "weight",
+            ),
+            ("Derive u = Partition(steps: [Split(weight: mass, y: ", "y"),
+            ("Derive u = Smooth(`a,b`, y, method: ", "method"),
+            ("Derive u = Bin(", "value"),
+            ("Derive u = Smooth((x), ", "y"),
+            (r#"Scale(domain: [0, 1], axis: "#, "axis"),
+            ("Point(size: ", "size"),
+        ] {
+            let h = signature_help_at(prefix, prefix.len()).unwrap();
+            let info = &h.signatures[0];
+            let param = &info.parameters.as_ref().unwrap()
+                [h.active_parameter.unwrap_or_else(|| panic!("{prefix}")) as usize];
+            let ParameterLabel::LabelOffsets([a, b]) = param.label else {
+                panic!("range")
+            };
+            assert_eq!(&info.label[a as usize..b as usize], active, "{prefix}");
+            assert_eq!(info.active_parameter, h.active_parameter);
+        }
+        for (call, expected) in [("Smooth(", true), ("Derive t = Smooth(", false)] {
+            let help = signature_help_at(call, call.len()).unwrap();
+            assert_eq!(help.signatures[0].label.contains("fill"), expected);
+        }
+        assert_eq!(
+            signature_help_at("Point(bogus: ", 13)
+                .unwrap()
+                .active_parameter,
+            None
+        );
+        assert!(signature_help_at("Derive x = Split(", 17).is_none());
+        assert!(signature_help_at("🍎", 1).is_none());
     }
 }

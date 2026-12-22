@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="380" viewBox="0 0 660 380" role="img" aria-label="Body mass and flipper length">
+<title>Body mass and flipper length</title>
+<rect class="algraf-background" x="0" y="0" width="660" height="380" fill="#ffffff" />
+<text class="algraf-title" x="60.8" y="24" font-family="system-ui, sans-serif" font-size="18" font-weight="600" fill="#222222">Body mass and flipper length</text>
+<rect class="algraf-plot-area" x="60.8" y="66" width="569.2" height="264" fill="#ffffff" />
+<g class="algraf-grid">
+  <line x1="149.124" y1="66" x2="149.124" y2="330" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="271.797" y1="66" x2="271.797" y2="330" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="394.469" y1="66" x2="394.469" y2="330" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="517.141" y1="66" x2="517.141" y2="330" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60.8" y1="276.231" x2="630" y2="276.231" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60.8" y1="222.891" x2="630" y2="222.891" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60.8" y1="169.551" x2="630" y2="169.551" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="60.8" y1="116.211" x2="630" y2="116.211" stroke="#f2f2f2" stroke-width="0.6" />
+  <line x1="87.788" y1="66" x2="87.788" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="210.46" y1="66" x2="210.46" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="333.133" y1="66" x2="333.133" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="455.805" y1="66" x2="455.805" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="578.478" y1="66" x2="578.478" y2="330" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60.8" y1="302.901" x2="630" y2="302.901" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60.8" y1="249.561" x2="630" y2="249.561" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60.8" y1="196.221" x2="630" y2="196.221" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60.8" y1="142.881" x2="630" y2="142.881" stroke="#e6e6e6" stroke-width="1" />
+  <line x1="60.8" y1="89.541" x2="630" y2="89.541" stroke="#e6e6e6" stroke-width="1" />
+</g>
+<g class="algraf-layer algraf-geom-point">
+  <circle cx="100.055" cy="276.231" r="3" fill="#347e82" opacity="0.5" />
+  <circle cx="161.391" cy="270.897" r="3" fill="#347e82" opacity="0.5" />
+  <circle cx="271.797" cy="206.889" r="3" fill="#347e82" opacity="0.5" />
+  <circle cx="247.262" cy="308.235" r="3" fill="#347e82" opacity="0.5" />
+  <circle cx="296.331" cy="284.232" r="3" fill="#347e82" opacity="0.5" />
+  <circle cx="345.4" cy="217.557" r="3" fill="#347e82" opacity="0.5" />
+  <circle cx="455.805" cy="174.885" r="3" fill="#347e82" opacity="0.5" />
+  <circle cx="529.409" cy="142.881" r="3" fill="#347e82" opacity="0.5" />
+  <circle cx="590.745" cy="84.207" r="3" fill="#347e82" opacity="0.5" />
+</g>
+<g class="algraf-layer algraf-geom-line">
+  <path d="M100.055 311.793 L590.745 115.273" fill="none" stroke="#933f21" stroke-width="3" opacity="1" />
+</g>
+<g class="algraf-axes">
+  <line x1="60.8" y1="330" x2="630" y2="330" stroke="#333333" stroke-width="1" />
+  <line x1="87.788" y1="330" x2="87.788" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="87.788" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">180</text>
+  <line x1="210.46" y1="330" x2="210.46" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="210.46" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">190</text>
+  <line x1="333.133" y1="330" x2="333.133" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="333.133" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">200</text>
+  <line x1="455.805" y1="330" x2="455.805" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="455.805" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">210</text>
+  <line x1="578.478" y1="330" x2="578.478" y2="335" stroke="#333333" stroke-width="1" />
+  <text x="578.478" y="348" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">220</text>
+  <text x="345.4" y="368" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" fill="#222222">flipper length</text>
+  <line x1="60.8" y1="66" x2="60.8" y2="330" stroke="#333333" stroke-width="1" />
+  <line x1="55.8" y1="302.901" x2="60.8" y2="302.901" stroke="#333333" stroke-width="1" />
+  <text x="52.8" y="306.901" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">3500</text>
+  <line x1="55.8" y1="249.561" x2="60.8" y2="249.561" stroke="#333333" stroke-width="1" />
+  <text x="52.8" y="253.561" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">4000</text>
+  <line x1="55.8" y1="196.221" x2="60.8" y2="196.221" stroke="#333333" stroke-width="1" />
+  <text x="52.8" y="200.221" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">4500</text>
+  <line x1="55.8" y1="142.881" x2="60.8" y2="142.881" stroke="#333333" stroke-width="1" />
+  <text x="52.8" y="146.881" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">5000</text>
+  <line x1="55.8" y1="89.541" x2="60.8" y2="89.541" stroke="#333333" stroke-width="1" />
+  <text x="52.8" y="93.541" text-anchor="end" font-family="system-ui, sans-serif" font-size="12" fill="#222222">5500</text>
+  <text x="12" y="198" text-anchor="middle" transform="rotate(-90 12 198)" font-family="system-ui, sans-serif" font-size="12" fill="#222222">body mass</text>
+</g>
+</svg>

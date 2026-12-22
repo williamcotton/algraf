@@ -1051,4 +1051,20 @@ mod tests {
         };
         assert!(labels.contains(&"flipper_length".to_string()));
     }
+
+    #[test]
+    fn browser_signature_uses_key_inside_split() {
+        let source = r#"Chart(title: "🍏", data: "s.csv") { Derive p = Partition(steps: [Split(x: x, weight: "#;
+        let request = serde_json::json!({
+            "source": source, "files":{"s.csv":"x,y\n1,2\n"}, "uri":"inmemory://algraf/chart.ag",
+            "request":{"kind":"signatureHelp","position":{"line":0,"character":source.encode_utf16().count()}}
+        });
+        let response = editor_service_browser_json(request.to_string().as_bytes());
+        let value: serde_json::Value = serde_json::from_str(&response).unwrap();
+        assert_eq!(value["result"]["activeParameter"], 2, "{response}");
+        assert_eq!(
+            value["result"]["signatures"][0]["label"],
+            "Split(x, y, weight)"
+        );
+    }
 }

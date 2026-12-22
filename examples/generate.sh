@@ -59,6 +59,7 @@ charts=(
     gantt
     fill_bar
     smooth
+    smooth_inputs
     loess_smooth
     grouped_loess
     boxplot

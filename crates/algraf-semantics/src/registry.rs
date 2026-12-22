@@ -1109,7 +1109,7 @@ const fn theme_arg_names() -> [&'static str; THEME_OVERRIDE_KEYS.len() + 2] {
 pub fn stat_doc(name: &str) -> &'static str {
     match name {
         "Bin" => "Derives one-dimensional bin boundaries and counts.",
-        "Smooth" => "Derives fitted x/y rows for linear or loess smoothing.",
+        "Smooth" => "Supply x and y columns before method, span or se. Derive fitted rows for linear or loess smoothing.",
         "Bin2D" => "Derives rectangular two-dimensional bins.",
         "HexBin" => "Derives hexagonal two-dimensional bins.",
         "ContourLines" => "Derives isoline vertices from regular x/y/z gridded data.",

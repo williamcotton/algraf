@@ -1362,3 +1362,29 @@ async fn structural_preview_and_diagnostic_ranges_without_a_header() {
         }
     }
 }
+
+#[tokio::test]
+async fn split_signature_uses_key_in_derive() {
+    let dir = temp_project("signature-split");
+    let source_path = dir.join("chart.ag");
+    std::fs::write(dir.join("data.csv"), "x,y\n1,2\n").unwrap();
+    let source =
+        "Chart(data: \"data.csv\") {\n    Derive p = Partition(steps: [Split(x: x, weight: y)])\n    Space(x * y) { Point() }\n}";
+    std::fs::write(&source_path, source).unwrap();
+    let uri = Url::from_file_path(&source_path).unwrap();
+
+    let (mut service, _socket) = initialized_service().await;
+    open_document(&mut service, uri.clone(), source).await;
+
+    let offset = source.find("weight: ").unwrap() + "weight: ".len();
+    let params = SignatureHelpParams {
+        context: None,
+        text_document_position_params: position_params(uri, source, offset),
+        work_done_progress_params: WorkDoneProgressParams::default(),
+    };
+    let result: Option<SignatureHelp> =
+        request_result(&mut service, "textDocument/signatureHelp", 10, params).await;
+    let help = result.expect("signature help");
+    assert!(help.signatures[0].label.starts_with("Split("));
+    assert_eq!(help.active_parameter, Some(2));
+}
