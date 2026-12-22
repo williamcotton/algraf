@@ -941,21 +941,7 @@ pub fn geometry_example(name: &str) -> &'static str {
 
 /// Concise examples for stat call hover.
 pub fn stat_example(name: &str) -> &'static str {
-    if let Some(def) = transform(name) {
-        return def.example;
-    }
-    match name {
-        "Bin2D" => "Derive binned = Bin2D(x, y, bins: 20)",
-        "HexBin" => "Derive hex = HexBin(x, y, bins: 20)",
-        "ContourLines" => "Derive lines = ContourLines(x, y, z: value, levels: 10)",
-        "ContourBands" => "Derive bands = ContourBands(x, y, z: value, levels: 10)",
-        "Density2D" => "Derive density = Density2D(x, y, bandwidth: 1)",
-        "Density2DContours" => "Derive lines = Density2DContours(x, y, levels: 8)",
-        "Density2DBands" => "Derive bands = Density2DBands(x, y, levels: 8)",
-        "Summary2D" => "Derive cells = Summary2D(x, y, z: value, reducer: \"mean\")",
-        "SummaryHex" => "Derive hex = SummaryHex(x, y, z: value, reducer: \"mean\")",
-        _ => "",
-    }
+    transform(name).map_or("", |def| def.example)
 }
 
 /// The ordered argument names for a declaration keyword.
@@ -1051,13 +1037,6 @@ pub fn declaration_arg_names(decl: &str) -> &'static [&'static str] {
             "nudgeData",
         ],
         "Stop" => &["value", "color"],
-        "ContourLines" => &["z", "levels"],
-        "ContourBands" => &["z", "levels"],
-        "Density2D" => &["bandwidth", "grid"],
-        "Density2DContours" => &["bandwidth", "grid", "levels"],
-        "Density2DBands" => &["bandwidth", "grid", "levels"],
-        "Summary2D" => &["z", "bins", "reducer"],
-        "SummaryHex" => &["z", "bins", "reducer"],
         _ => &[],
     }
 }
@@ -1076,21 +1055,7 @@ const fn theme_arg_names() -> [&'static str; THEME_OVERRIDE_KEYS.len() + 2] {
 
 /// Human-facing stat documentation shared by editor completion and hover.
 pub fn stat_doc(name: &str) -> &'static str {
-    if let Some(def) = transform(name) {
-        return def.description;
-    }
-    match name {
-        "Bin2D" => "Derives rectangular two-dimensional bins.",
-        "HexBin" => "Derives hexagonal two-dimensional bins.",
-        "ContourLines" => "Derives isoline vertices from regular x/y/z gridded data.",
-        "ContourBands" => "Derives filled contour-band geometries from regular x/y/z gridded data.",
-        "Density2D" => "Derives a deterministic two-dimensional Gaussian KDE grid.",
-        "Density2DContours" => "Derives isoline vertices from a two-dimensional KDE.",
-        "Density2DBands" => "Derives filled contour-band geometries from a two-dimensional KDE.",
-        "Summary2D" => "Aggregates a z column into rectangular x/y bins.",
-        "SummaryHex" => "Aggregates a z column into hexagonal x/y bins.",
-        _ => "Algraf stat.",
-    }
+    transform(name).map_or("Algraf stat.", |def| def.description)
 }
 
 /// A value form a property accepts (spec §13.9).

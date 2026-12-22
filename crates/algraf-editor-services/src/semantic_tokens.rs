@@ -196,15 +196,6 @@ fn declaration_name(name: &str) -> bool {
                 | "Layout"
                 | "Style"
                 | "Stop"
-                | "Bin2D"
-                | "HexBin"
-                | "ContourLines"
-                | "ContourBands"
-                | "Density2D"
-                | "Density2DContours"
-                | "Density2DBands"
-                | "Summary2D"
-                | "SummaryHex"
         )
 }
 

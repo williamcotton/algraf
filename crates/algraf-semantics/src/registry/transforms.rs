@@ -355,6 +355,98 @@ pub const TRANSFORMS: &[Transform] = &[
             "width" => ("nonnegative number", None, "Width across the position axis."),
         ]
     ),
+    transform!(
+        "Bin2D", Role::Derive(StatKind::Bin2D),
+        "Derives rectangular two-dimensional bins.",
+        "Derive binned = Bin2D(x, y, bins: 20)",
+        ["x": Numeric, "y": Numeric], [],
+        [
+            "bins" => ("number ≥ 1", Some("30"), "Resolution of the bin grid."),
+        ]
+    ),
+    transform!(
+        "HexBin", Role::Derive(StatKind::HexBin),
+        "Derives hexagonal two-dimensional bins.",
+        "Derive hex = HexBin(x, y, bins: 20)",
+        ["x": Numeric, "y": Numeric], [],
+        [
+            "bins" => ("number ≥ 1", Some("30"), "Resolution of the bin grid."),
+        ]
+    ),
+    transform!(
+        "Summary2D", Role::Derive(StatKind::Summary2D),
+        "Aggregates a z column into rectangular x/y bins.",
+        "Derive cells = Summary2D(x, y, z: value, reducer: \"mean\")",
+        ["x": Numeric, "y": Numeric], [Constraint::LastInputOrKey("z")],
+        [
+            "z" => ("numeric column", None, "Supply the third column either positionally or with z."),
+            "bins" => ("number or pair ≥ 1", Some("30"), "Set the horizontal and vertical bin counts."),
+            "reducer" => ("count, mean, min, max, sum or median", Some("mean"), "Aggregate z within each occupied cell."),
+        ]
+    ),
+    transform!(
+        "SummaryHex", Role::Derive(StatKind::SummaryHex),
+        "Aggregates a z column into hexagonal x/y bins.",
+        "Derive hex = SummaryHex(x, y, z: value, reducer: \"mean\")",
+        ["x": Numeric, "y": Numeric], [Constraint::LastInputOrKey("z")],
+        [
+            "z" => ("numeric column", None, "Supply the third column either positionally or with z."),
+            "bins" => ("number ≥ 1", Some("30"), "Resolution of the bin grid."),
+            "reducer" => ("count, mean, min, max, sum or median", Some("mean"), "Aggregate z within each occupied cell."),
+        ]
+    ),
+    transform!(
+        "ContourLines", Role::Derive(StatKind::ContourLines),
+        "Derives isoline vertices from regular x/y/z gridded data.",
+        "Derive lines = ContourLines(x, y, z: value, levels: 10)",
+        ["x": Numeric, "y": Numeric], [Constraint::LastInputOrKey("z")],
+        [
+            "z" => ("numeric column", None, "Supply the third column either positionally or with z."),
+            "levels" => ("count or increasing numbers", None, "Choose the number of levels or supply their explicit values."),
+        ]
+    ),
+    transform!(
+        "ContourBands", Role::Derive(StatKind::ContourBands),
+        "Derives filled contour-band geometries from regular x/y/z gridded data.",
+        "Derive bands = ContourBands(x, y, z: value, levels: 10)",
+        ["x": Numeric, "y": Numeric], [Constraint::LastInputOrKey("z")],
+        [
+            "z" => ("numeric column", None, "Supply the third column either positionally or with z."),
+            "levels" => ("count or increasing numbers", None, "Choose the number of levels or supply their explicit values. Bands need two or more explicit levels."),
+        ]
+    ),
+    transform!(
+        "Density2D", Role::Derive(StatKind::Density2D),
+        "Derives a deterministic two-dimensional Gaussian KDE grid.",
+        "Derive density = Density2D(x, y, bandwidth: 1)",
+        ["x": Numeric, "y": Numeric], [],
+        [
+            "bandwidth" => ("positive number", None, "Set the kernel bandwidth."),
+            "grid" => ("number or pair ≥ 2", Some("64"), "Set the grid resolution along each axis."),
+        ]
+    ),
+    transform!(
+        "Density2DContours", Role::Derive(StatKind::Density2DContours),
+        "Derives isoline vertices from a two-dimensional KDE.",
+        "Derive lines = Density2DContours(x, y, levels: 8)",
+        ["x": Numeric, "y": Numeric], [],
+        [
+            "bandwidth" => ("positive number", None, "Set the kernel bandwidth."),
+            "grid" => ("number or pair ≥ 2", Some("64"), "Set the grid resolution along each axis."),
+            "levels" => ("count or increasing numbers", None, "Choose the number of levels or supply their explicit values."),
+        ]
+    ),
+    transform!(
+        "Density2DBands", Role::Derive(StatKind::Density2DBands),
+        "Derives filled contour-band geometries from a two-dimensional KDE.",
+        "Derive bands = Density2DBands(x, y, levels: 8)",
+        ["x": Numeric, "y": Numeric], [],
+        [
+            "bandwidth" => ("positive number", None, "Set the kernel bandwidth."),
+            "grid" => ("number or pair ≥ 2", Some("64"), "Set the grid resolution along each axis."),
+            "levels" => ("count or increasing numbers", None, "Choose the number of levels or supply their explicit values. Bands need two or more explicit levels."),
+        ]
+    ),
 ];
 
 pub fn transform(name: &str) -> Option<&'static Transform> {

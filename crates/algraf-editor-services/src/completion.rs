@@ -173,8 +173,7 @@ pub fn completion_context(text: &str, offset: usize) -> CompletionContext {
         },
         Some(
             "Algraf" | "Scale" | "Guide" | "Theme" | "Layout" | "Parse" | "Style" | "Stop"
-            | "Glyph" | "Bin2D" | "HexBin" | "ContourLines" | "ContourBands" | "Density2D"
-            | "Density2DContours" | "Density2DBands" | "Summary2D" | "SummaryHex",
+            | "Glyph",
         ) => CompletionContext::DeclArgs {
             decl: call_name_stack
                 .last()
@@ -1047,39 +1046,58 @@ pub fn completions_at(state: &DocumentState, offset: usize) -> Vec<CompletionIte
     let context = completion_context(&state.text, offset);
     if matches!(context, CompletionContext::DeclArgs { .. }) {
         if let Some(site) = crate::call_site::call_site(&state.text, offset) {
-            if let Some(def) = site.transform() {
-                if let Some(key) = site.key.as_deref() {
-                    match key {
-                        "by" => return source_columns(state, site.input, |_| true),
-                        "table" => return named_table_items(state),
-                        _ => {}
-                    }
-                }
-                if site.key.is_none() {
-                    let slot = def.inputs.get(site.index).or_else(|| {
-                        if def
-                            .constraints
-                            .contains(&registry::transforms::Constraint::RepeatLast)
-                        {
-                            def.inputs.last()
-                        } else {
-                            None
-                        }
-                    });
-                    if let Some((_, kind)) = slot {
-                        return source_columns(state, site.input, |ty| kind.accepts(ty));
-                    }
-                    return def
-                        .args
-                        .iter()
-                        .filter(|a| def.allows(a.name, &site.keys))
-                        .map(declaration_arg_item)
-                        .collect();
-                }
+            if let Some(items) = transform_items(state, site) {
+                return items;
             }
         }
     }
     completion_items(state, context)
+}
+
+fn transform_items(
+    state: &DocumentState,
+    site: crate::call_site::CallSite,
+) -> Option<Vec<CompletionItem>> {
+    use registry::transforms::{Constraint, Input};
+    let def = site.transform()?;
+    let alternate = def.constraints.iter().find_map(|rule| match rule {
+        Constraint::LastInputOrKey(key) => Some(*key),
+        _ => None,
+    });
+    if let Some(key) = site.key.as_deref() {
+        return match key {
+            "by" => Some(source_columns(state, site.input, |_| true)),
+            "table" => Some(named_table_items(state)),
+            key if Some(key) == alternate => Some(source_columns(state, site.input, |ty| {
+                Input::Numeric.accepts(ty)
+            })),
+            _ => None,
+        };
+    }
+    let repeated = def.constraints.contains(&Constraint::RepeatLast);
+    let slot = if repeated {
+        def.inputs.last()
+    } else {
+        def.inputs.get(site.index)
+    };
+    if let Some((_, kind)) = slot {
+        return Some(source_columns(state, site.input, |ty| kind.accepts(ty)));
+    }
+    let positional = site.index.saturating_sub(site.keys.len());
+    let mut items = Vec::new();
+    if positional == def.inputs.len() && site.keys.is_empty() && alternate.is_some() {
+        items = source_columns(state, site.input, |ty| Input::Numeric.accepts(ty));
+    }
+    items.extend(
+        def.args
+            .iter()
+            .filter(|a| {
+                def.allows(a.name, &site.keys)
+                    && !(alternate == Some(a.name) && positional > def.inputs.len())
+            })
+            .map(declaration_arg_item),
+    );
+    Some(items)
 }
 
 #[cfg(test)]
@@ -1431,5 +1449,21 @@ mod tests {
                 "{tail}"
             );
         }
+    }
+    #[test]
+    fn z_has_one_source_and_grid_reducers_exclude_mean_se() {
+        let keys = |tail: &str| {
+            let s = format!("Derive b = Summary2D({tail}");
+            completions_at(&state_with_text(&s), s.len())
+                .into_iter()
+                .map(|i| i.label)
+                .collect::<Vec<_>>()
+        };
+        assert!(keys("x, y, ").contains(&"z".to_string()));
+        assert_eq!(keys("x, y, mass, "), ["bins", "reducer"]);
+        assert_eq!(keys("x, y, z: mass, "), ["bins", "reducer"]);
+        let reducers = keys("x, y, z: mass, reducer: ");
+        assert!(reducers.iter().any(|r| r.contains("mean")));
+        assert!(!reducers.iter().any(|r| r.contains("mean_se")));
     }
 }

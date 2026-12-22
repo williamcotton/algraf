@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.6 (path and interval signatures)
+Status: 1.4.7 (grid and contour signatures)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -9283,7 +9283,10 @@ Input completion for a transform MUST use its selected source. Variadic
 `Distinct` offers columns at every position and geometry inputs such as
 `Centroid` prefer geometry columns. Interval and path signatures list
 positional columns before named options. Suggested orientations and step
-directions MUST use the same spellings as the analyzer.
+directions MUST use the same spellings as the analyzer. For transforms
+that accept a positional or named `z`, completion SHOULD stop offering the
+key once either form supplies it. Two-dimensional summaries exclude the
+one-dimensional `mean_se` reducer.
 
 ### 21.16 Rename
 
@@ -10423,7 +10426,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.6",
+  "version": "1.4.7",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11810,6 +11813,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.4 | [V1_4_4_PLAN.md](V1_4_4_PLAN.md) | Shared transform descriptions | Implemented |
 | 1.4.5 | [V1_4_5_PLAN.md](V1_4_5_PLAN.md) | Transform inputs and table-aware help | Implemented |
 | 1.4.6 | [V1_4_6_PLAN.md](V1_4_6_PLAN.md) | Path and interval signatures | Implemented |
+| 1.4.7 | [V1_4_7_PLAN.md](V1_4_7_PLAN.md) | Grid and contour signatures | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
