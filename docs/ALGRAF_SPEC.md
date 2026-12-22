@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.17 (coordinate and view validation)
+Status: 1.4.18 (derived table evaluation)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -10457,7 +10457,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.17",
+  "version": "1.4.18",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11855,6 +11855,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.15 | [V1_4_15_PLAN.md](V1_4_15_PLAN.md) | Interval and path analysis | Implemented |
 | 1.4.16 | [V1_4_16_PLAN.md](V1_4_16_PLAN.md) | Glyph host and key resolution | Implemented |
 | 1.4.17 | [V1_4_17_PLAN.md](V1_4_17_PLAN.md) | Coordinate and view validation | Implemented |
+| 1.4.18 | [V1_4_18_PLAN.md](V1_4_18_PLAN.md) | Derived table evaluation | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
