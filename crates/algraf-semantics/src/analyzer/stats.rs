@@ -574,18 +574,14 @@ impl Analyzer<'_> {
             }
         };
 
+        debug_assert_eq!(kind, options.kind());
         Some(DeriveIr {
             groups: Vec::new(),
             panel: None,
             scope: StatScopeIr::Chart,
             name,
             data,
-            stat: StatCallIr {
-                kind,
-                input: input_frame,
-                options,
-                span: stat_span,
-            },
+            stat: StatCallIr::new(input_frame, options, stat_span),
             output_schema,
             span,
         })

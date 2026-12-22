@@ -417,7 +417,7 @@ impl Analyzer<'_> {
                 if let Some(d) = analysis.derived.iter_mut().find(|d| d.name == *name) {
                     d.groups = traversal.groups.clone();
                     // Grouped bins already carry one stack key in their output.
-                    if d.stat.kind == StatKind::Bin {
+                    if d.stat.kind() == StatKind::Bin {
                         if let FrameIr::Cartesian(fields) = &d.stat.input {
                             if let Some(FrameIr::Vector(stack)) = fields.get(1) {
                                 d.groups.retain(|key| key.name != stack.name);

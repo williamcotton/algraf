@@ -92,7 +92,7 @@ fn derive_json(derive: &DeriveIr) -> Value {
         "panel": derive.panel.as_ref().map(column_json),
         "groups": derive.groups.iter().map(column_json).collect::<Vec<_>>(),
         "stat": {
-            "kind": stat_kind_str(derive.stat.kind),
+            "kind": stat_kind_str(derive.stat.kind()),
             "input": frame_json(&derive.stat.input),
             "options": stat_options_json(&derive.stat.options),
             "span": span_json(derive.stat.span),

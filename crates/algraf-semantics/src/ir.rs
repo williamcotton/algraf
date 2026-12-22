@@ -953,6 +953,7 @@ pub enum StatScopeIr {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct StatCallIr {
+    /// Compatibility projection. Prefer `kind()` when inspecting a call.
     pub kind: StatKind,
     pub input: FrameIr,
     /// Typed, validated stat options (spec §13.4). Replaces the former
@@ -1188,6 +1189,64 @@ pub enum StatOptionsIr {
         table: String,
         predicate: SpatialPredicateIr,
     },
+}
+impl StatOptionsIr {
+    /// The executable operation follows from the payload. The Boxplot mark
+    /// renders directly, so it has no statistical payload.
+    pub const fn kind(&self) -> StatKind {
+        match self {
+            Self::Bin { .. } => StatKind::Bin,
+            Self::Bin2D { .. } => StatKind::Bin2D,
+            Self::HexBin { .. } => StatKind::HexBin,
+            Self::Summary2D { .. } => StatKind::Summary2D,
+            Self::SummaryHex { .. } => StatKind::SummaryHex,
+            Self::ContourLines { .. } => StatKind::ContourLines,
+            Self::ContourBands { .. } => StatKind::ContourBands,
+            Self::Density2D { .. } => StatKind::Density2D,
+            Self::Density2DContours { .. } => StatKind::Density2DContours,
+            Self::Density2DBands { .. } => StatKind::Density2DBands,
+            Self::Distinct => StatKind::Distinct,
+            Self::Partition { .. } => StatKind::Partition,
+            Self::Ecdf => StatKind::Ecdf,
+            Self::Qq { .. } => StatKind::Qq,
+            Self::Summary { .. } => StatKind::Summary,
+            Self::SummaryBin { .. } => StatKind::SummaryBin,
+            Self::Cut { .. } => StatKind::Cut,
+            Self::Smooth { .. } => StatKind::Smooth,
+            Self::StepVertices { .. } => StatKind::StepVertices,
+            Self::JitterPoints { .. } => StatKind::JitterPoints,
+            Self::VectorEndpoints { .. } => StatKind::VectorEndpoints,
+            Self::CurveSample { .. } => StatKind::CurveSample,
+            Self::IntervalSegments { .. } => StatKind::IntervalSegments,
+            Self::IntervalRects { .. } => StatKind::IntervalRects,
+            Self::IntervalMiddles { .. } => StatKind::IntervalMiddles,
+            Self::Density { .. } => StatKind::Density,
+            Self::Count => StatKind::Count,
+            Self::Centroid => StatKind::Centroid,
+            Self::Simplify { .. } => StatKind::Simplify,
+            Self::SpatialJoin { .. } => StatKind::SpatialJoin,
+        }
+    }
+}
+
+impl StatCallIr {
+    pub fn new(input: FrameIr, options: StatOptionsIr, span: Span) -> Self {
+        Self {
+            kind: options.kind(),
+            input,
+            options,
+            span,
+        }
+    }
+
+    /// Read the same operation as the evaluator, even for external IR.
+    pub fn kind(&self) -> StatKind {
+        self.options.kind()
+    }
+
+    pub fn is_consistent(&self) -> bool {
+        self.kind == self.kind()
+    }
 }
 
 /// Rectangular grid dimensions for 2D stats. `None` means the renderer default.

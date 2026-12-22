@@ -254,6 +254,20 @@ fn documented_call_fragments_typecheck_in_context() {
         let src = format!("{header}\nChart(data: input) {{ {fragment} }}");
         let ast = algraf_syntax::parse(&src);
         let analysis = algraf_semantics::analyze_with_tables(&ast.syntax(), &schema, &tables);
+        if let Some(chart) = &analysis.ir {
+            for table in &chart.derived_tables {
+                assert!(table.stat.is_consistent(), "{fragment}");
+                if let Some(name) = fragment
+                    .split(" = ")
+                    .nth(1)
+                    .and_then(|rhs| rhs.split('(').next())
+                {
+                    if let Some(kind) = discovery::derive_stat(name) {
+                        assert_eq!(table.stat.kind(), kind, "{fragment}");
+                    }
+                }
+            }
+        }
         for diag in ast.diagnostics().iter().chain(&analysis.diagnostics) {
             if diag.severity == algraf_core::Severity::Error {
                 errors.push(format!("{fragment} → {}", diag.message));

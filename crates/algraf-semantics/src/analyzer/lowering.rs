@@ -117,7 +117,6 @@ impl Analyzer<'_> {
         let output_schema = bin_output_schema(input.dtype);
         let derive = stat_derive(
             name.clone(),
-            StatKind::Bin,
             FrameIr::Vector(input.clone()),
             options,
             output_schema,
@@ -308,7 +307,6 @@ impl Analyzer<'_> {
         let rect_derive = stat_derive_for_data(
             rect_name.clone(),
             data_ref.clone(),
-            StatKind::IntervalRects,
             rect_input,
             StatOptionsIr::IntervalRects {
                 orientation: parts.orientation,
@@ -320,7 +318,6 @@ impl Analyzer<'_> {
         let middle_derive = stat_derive_for_data(
             middle_name.clone(),
             data_ref.clone(),
-            StatKind::IntervalMiddles,
             middle_input,
             StatOptionsIr::IntervalMiddles {
                 orientation: parts.orientation,
@@ -419,7 +416,6 @@ impl Analyzer<'_> {
         let derive = stat_derive_for_data(
             name.clone(),
             data_ref.clone(),
-            StatKind::IntervalSegments,
             input,
             StatOptionsIr::IntervalSegments {
                 orientation,
@@ -603,7 +599,6 @@ impl Analyzer<'_> {
         let output_schema = crate::planning::grouped_bin_output_schema(&group.name);
         let derive = stat_derive(
             name.clone(),
-            StatKind::Bin,
             FrameIr::Cartesian(vec![FrameIr::Vector(value), FrameIr::Vector(group.clone())]),
             options,
             output_schema,
@@ -695,7 +690,6 @@ impl Analyzer<'_> {
         let output_schema = bin_output_schema(input.dtype);
         let derive = stat_derive(
             name.clone(),
-            StatKind::Bin,
             FrameIr::Vector(input.clone()),
             options,
             output_schema,
@@ -767,7 +761,6 @@ impl Analyzer<'_> {
         let name = self.next_synthetic("bin2d");
         let derive = stat_derive(
             name.clone(),
-            StatKind::Bin2D,
             FrameIr::Cartesian(vec![FrameIr::Vector(x.clone()), FrameIr::Vector(y.clone())]),
             StatOptionsIr::Bin2D {
                 bins: bin2d_bins_from_geometry(bin2d),
@@ -862,12 +855,7 @@ impl Analyzer<'_> {
             scope: StatScopeIr::Space,
             name: name.clone(),
             data: SpaceDataRef::Primary,
-            stat: StatCallIr {
-                kind: StatKind::Density,
-                input: FrameIr::Vector(input.clone()),
-                options,
-                span: density.span,
-            },
+            stat: StatCallIr::new(FrameIr::Vector(input.clone()), options, density.span),
             output_schema,
             span: density.span,
         };
@@ -1037,12 +1025,7 @@ impl Analyzer<'_> {
             scope: StatScopeIr::Space,
             name: name.clone(),
             data: data_ref.clone(),
-            stat: StatCallIr {
-                kind: StatKind::Count,
-                input: stat_input,
-                options: StatOptionsIr::Count,
-                span: bar.span,
-            },
+            stat: StatCallIr::new(stat_input, StatOptionsIr::Count, bar.span),
             output_schema,
             span: bar.span,
         };
@@ -1197,7 +1180,6 @@ fn synthetic_column(name: &str, dtype: DataType, span: Span) -> ColumnRef {
 
 fn stat_derive(
     name: String,
-    kind: StatKind,
     input: FrameIr,
     options: StatOptionsIr,
     output_schema: Vec<ColumnDefIr>,
@@ -1206,7 +1188,6 @@ fn stat_derive(
     stat_derive_for_data(
         name,
         SpaceDataRef::Primary,
-        kind,
         input,
         options,
         output_schema,
@@ -1217,7 +1198,6 @@ fn stat_derive(
 fn stat_derive_for_data(
     name: String,
     data: SpaceDataRef,
-    kind: StatKind,
     input: FrameIr,
     options: StatOptionsIr,
     output_schema: Vec<ColumnDefIr>,
@@ -1229,12 +1209,7 @@ fn stat_derive_for_data(
         scope: StatScopeIr::Space,
         name,
         data,
-        stat: StatCallIr {
-            kind,
-            input,
-            options,
-            span,
-        },
+        stat: StatCallIr::new(input, options, span),
         output_schema,
         span,
     }

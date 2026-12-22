@@ -255,14 +255,14 @@ pub fn explain(input: &Inputs<'_>) -> Explanation {
             if let algraf_semantics::StatOptionsIr::Summary { by, .. } = &d.stat.options {
                 groups.extend(names(by));
             }
-            if d.stat.kind == algraf_semantics::StatKind::Bin
+            if d.stat.kind() == algraf_semantics::StatKind::Bin
                 && fields.len() == 2
                 && !groups.contains(&fields[1])
             {
                 groups.push(fields[1].clone());
             }
             let mut stat = json!({
-                "statistic":d.stat.kind.display_name(), "output":d.name,
+                "statistic":d.stat.kind().display_name(), "output":d.name,
                 "input":table_name(&d.data), "fields":fields, "scope":scope, "groups":groups,
                 "panel":d.panel.as_ref().map(|p| &p.name)
             });

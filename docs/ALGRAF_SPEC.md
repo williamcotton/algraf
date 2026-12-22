@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.8 (discovery coverage and contributor guidance)
+Status: 1.4.9 (statistical call consistency)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -3765,6 +3765,13 @@ pub enum StatKind {
     SpatialJoin,
 }
 ```
+
+The compiler constructs statistical calls with `StatCallIr::new`.
+`StatCallIr::kind()` MUST identify the operation carried by the options.
+The public `kind` field is a compatibility projection. Compiler-produced
+calls MUST satisfy `is_consistent()`. External struct literals can still
+disagree. Inspection and execution use the payload. `Boxplot` remains a
+direct geometry, outside the public transform set.
 
 Built-in stat options MUST be carried as the typed `StatOptionsIr` enum rather than a string-keyed setting list. Each variant carries the user-specified values as `Option`s, where `None` means "use the renderer default"; fixed-domain settings (`closed`, smooth `method`) are enums:
 
@@ -10429,7 +10436,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.8",
+  "version": "1.4.9",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11818,6 +11825,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.6 | [V1_4_6_PLAN.md](V1_4_6_PLAN.md) | Path and interval signatures | Implemented |
 | 1.4.7 | [V1_4_7_PLAN.md](V1_4_7_PLAN.md) | Grid and contour signatures | Implemented |
 | 1.4.8 | [V1_4_8_PLAN.md](V1_4_8_PLAN.md) | Discovery coverage and contributor guidance | Implemented |
+| 1.4.9 | [V1_4_9_PLAN.md](V1_4_9_PLAN.md) | Statistical call consistency | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

@@ -507,7 +507,7 @@ fn derived_table_hover(state: &DocumentState, target: DerivedHoverTarget) -> Str
     let producer = target
         .producer
         .as_deref()
-        .or_else(|| table.map(|table| table.stat.kind.display_name()))
+        .or_else(|| table.map(|table| table.stat.kind().display_name()))
         .unwrap_or("stat");
     let context = match target.context {
         DerivedHoverContext::Declaration => String::new(),

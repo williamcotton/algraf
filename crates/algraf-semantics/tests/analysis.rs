@@ -4551,3 +4551,42 @@ Chart(data: "p.csv") {
         .plot_title
         .is_none());
 }
+
+#[test]
+fn statistical_kind_follows_payload_and_detects_stale_compatibility_field() {
+    use algraf_semantics::{SmoothMethodIr, StatCallIr};
+    let mut call = StatCallIr::new(
+        FrameIr::Invalid,
+        StatOptionsIr::Smooth {
+            method: SmoothMethodIr::Lm,
+            span: None,
+            se: false,
+        },
+        Span::new(0, 1),
+    );
+    assert!(call.is_consistent());
+    call.kind = StatKind::Bin;
+    assert!(!call.is_consistent());
+    assert_eq!(call.kind(), StatKind::Smooth);
+    for (mark, kind) in [
+        ("Histogram()", StatKind::Bin),
+        ("Density()", StatKind::Density),
+        ("Bar(stat: \"count\")", StatKind::Count),
+    ] {
+        let src = format!("Chart(data: input) {{ Space(x) {{ {mark} }} }}");
+        let dtype = if kind == StatKind::Count {
+            DataType::String
+        } else {
+            DataType::Float
+        };
+        let analysis = analyze_source(&src, &[col("x", dtype)]);
+        let ir = analysis.ir.unwrap();
+        assert!(
+            ir.derived_tables
+                .iter()
+                .any(|d| d.stat.is_consistent() && d.stat.kind() == kind),
+            "{mark} {:?}",
+            analysis.diagnostics
+        );
+    }
+}
