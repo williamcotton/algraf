@@ -157,6 +157,14 @@ pub fn completion_context(text: &str, offset: usize) -> CompletionContext {
             }
         }
     }
+    if let Some(site) = crate::call_site::call_site(text, offset) {
+        if site.transform().is_some() {
+            return CompletionContext::DeclArgs {
+                decl: site.name,
+                active_key: site.key,
+            };
+        }
+    }
     match current_call {
         Some("Chart") => CompletionContext::ChartArgs { active_key },
         Some("Space") => CompletionContext::SpaceArgs {
@@ -164,12 +172,12 @@ pub fn completion_context(text: &str, offset: usize) -> CompletionContext {
             last_kind,
         },
         Some(
-            "Algraf" | "Scale" | "Guide" | "Theme" | "Layout" | "Parse" | "Style" | "Stop" | "Bin"
-            | "Glyph" | "Smooth" | "StepVertices" | "JitterPoints" | "VectorEndpoints"
-            | "CurveSample" | "Bin2D" | "HexBin" | "ContourLines" | "ContourBands" | "Density2D"
-            | "Density2DContours" | "Density2DBands" | "Distinct" | "Partition" | "Split" | "Ecdf"
-            | "Qq" | "Summary" | "SummaryBin" | "Cut" | "Summary2D" | "SummaryHex"
-            | "IntervalSegments" | "IntervalRects" | "IntervalMiddles" | "Simplify" | "SpatialJoin",
+            "Algraf" | "Scale" | "Guide" | "Theme" | "Layout" | "Parse" | "Style" | "Stop"
+            | "Glyph" | "StepVertices" | "JitterPoints" | "VectorEndpoints" | "CurveSample"
+            | "Bin2D" | "HexBin" | "ContourLines" | "ContourBands" | "Density2D"
+            | "Density2DContours" | "Density2DBands" | "Distinct" | "Ecdf" | "Qq" | "Summary"
+            | "SummaryBin" | "Cut" | "Summary2D" | "SummaryHex" | "IntervalSegments"
+            | "IntervalRects" | "IntervalMiddles" | "Simplify" | "SpatialJoin",
         ) => CompletionContext::DeclArgs {
             decl: call_name_stack
                 .last()
@@ -309,33 +317,7 @@ pub fn completion_items(state: &DocumentState, context: CompletionContext) -> Ve
                     !t.is_geometry()
                 }
             };
-            let Some(source) = source else {
-                return column_items_matching(state, accepts);
-            };
-            if let Some(schema) = state.table_schemas.get(&source) {
-                return schema
-                    .iter()
-                    .filter(|c| accepts(c.dtype))
-                    .map(column_item)
-                    .collect();
-            }
-            let ir = state
-                .analysis
-                .as_ref()
-                .and_then(|analysis| analysis.ir.as_ref());
-            ir.and_then(|ir| ir.derived_tables.iter().find(|d| d.name == source))
-                .map(|d| {
-                    d.output_schema
-                        .iter()
-                        .filter(|c| accepts(c.dtype))
-                        .map(|c| {
-                            let mut item = field(&c.name, &format!("Column of `{source}`"));
-                            item.insert_text = Some(quote_identifier_if_needed(&c.name));
-                            item
-                        })
-                        .collect()
-                })
-                .unwrap_or_default()
+            source_columns(state, source, accepts)
         }
         CompletionContext::SpaceArgs {
             active_key,
@@ -1046,6 +1028,65 @@ fn is_plain_identifier(name: &str) -> bool {
     chars.all(|ch| ch == '_' || ch.is_ascii_alphanumeric())
 }
 
+fn source_columns(
+    state: &DocumentState,
+    source: Option<String>,
+    accepts: impl Fn(DataType) -> bool,
+) -> Vec<CompletionItem> {
+    let Some(source) = source else {
+        return column_items_matching(state, accepts);
+    };
+    if let Some(schema) = state.table_schemas.get(&source) {
+        return schema
+            .iter()
+            .filter(|c| accepts(c.dtype))
+            .map(column_item)
+            .collect();
+    }
+    let ir = state
+        .analysis
+        .as_ref()
+        .and_then(|analysis| analysis.ir.as_ref());
+    ir.and_then(|ir| ir.derived_tables.iter().find(|d| d.name == source))
+        .map(|d| {
+            d.output_schema
+                .iter()
+                .filter(|c| accepts(c.dtype))
+                .map(|c| {
+                    let mut item = field(&c.name, &format!("Column of `{source}`"));
+                    item.insert_text = Some(quote_identifier_if_needed(&c.name));
+                    item
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Complete typed inputs at the cursor before falling back to the ordinary
+/// declaration, geometry and expression contexts.
+pub fn completions_at(state: &DocumentState, offset: usize) -> Vec<CompletionItem> {
+    let context = completion_context(&state.text, offset);
+    if matches!(context, CompletionContext::DeclArgs { .. }) {
+        if let Some(site) = crate::call_site::call_site(&state.text, offset) {
+            if let Some(def) = site.transform() {
+                if site.key.is_none() {
+                    let slot = def.inputs.get(site.index);
+                    if let Some((_, kind)) = slot {
+                        return source_columns(state, site.input, |ty| kind.accepts(ty));
+                    }
+                    return def
+                        .args
+                        .iter()
+                        .filter(|a| def.allows(a.name, &site.keys))
+                        .map(declaration_arg_item)
+                        .collect();
+                }
+            }
+        }
+    }
+    completion_items(state, context)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1354,5 +1395,18 @@ mod tests {
             },
         );
         assert!(!labels(&items).contains(&"accent"));
+    }
+    #[test]
+    fn transform_role_controls_available_keys() {
+        let text = "Derive u = Partition(steps: [Split(x: team, ";
+        let state = state_with_text(text);
+        assert_eq!(labels(&completions_at(&state, text.len())), vec!["weight"]);
+        let mark = "Space(x * y) { Smooth(";
+        assert!(labels(&completions_at(&state_with_text(mark), mark.len())).contains(&"fill"));
+        let stat = "Derive t = Smooth(x, y, ";
+        assert_eq!(
+            labels(&completions_at(&state_with_text(stat), stat.len())),
+            vec!["method", "span", "se"]
+        );
     }
 }

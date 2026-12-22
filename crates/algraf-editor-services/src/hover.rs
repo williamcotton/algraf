@@ -125,6 +125,12 @@ fn hover_for_ident(
         }
     }
     if next_significant_is_colon(tokens, idx) {
+        if let Some(doc) = crate::call_site::call_site(&state.text, span.start)
+            .and_then(|site| site.transform())
+            .and_then(|t| t.help(name))
+        {
+            return Some(format!("**Argument {}**\n\n{doc}", inline_code(name)));
+        }
         return Some(format!(
             "**Property {}**\n\n{}",
             inline_code(name),
@@ -879,7 +885,22 @@ fn stat_hover(name: &str) -> String {
         registry::stat_doc(name)
     );
     let args = registry::declaration_arg_names(name);
-    if !args.is_empty() {
+    if let Some(def) = registry::transform(name) {
+        if !def.inputs.is_empty() {
+            out.push_str(&format!(
+                "\n\nInputs in order — {}",
+                def.inputs
+                    .iter()
+                    .map(|(n, t)| format!("`{n}` ({})", t.description()))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+        if !def.args.is_empty() {
+            out.push_str("\n\nArguments:\n\n");
+            out.push_str(&arg_doc_table(def.args));
+        }
+    } else if !args.is_empty() {
         let rows = args
             .iter()
             .map(|arg| {
@@ -1458,5 +1479,21 @@ mod tests {
         assert!(rect.contains("| xmin |"), "{rect}");
         assert!(rect.contains("column \\| number"), "{rect}");
         assert!(rect.contains("Rect(xmin: x_min"), "{rect}");
+    }
+    #[test]
+    fn argument_help_has_one_source() {
+        let doc = registry::transform("Smooth")
+            .unwrap()
+            .help("method")
+            .unwrap();
+        assert!(stat_hover("Smooth").contains(doc));
+        let src = "Derive curve = Smooth(x, y, method: ";
+        let sig = crate::signature::signature_help_at(src, src.len()).unwrap();
+        let help = &sig.signatures[0].parameters.as_ref().unwrap()[2].documentation;
+        assert!(serde_json::to_string(help).unwrap().contains(doc));
+        let page = crate::describe::describe(Some("statistics.smooth"), None, None)
+            .topic
+            .unwrap();
+        assert!(page.sections.iter().any(|(_, s)| s.contains(doc)));
     }
 }

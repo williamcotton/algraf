@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.3 (contextual signature help)
+Status: 1.4.4 (shared transform descriptions)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -9276,7 +9276,9 @@ the same name and recognizes `Split` inside `Partition` steps. In a named
 argument the active parameter MUST match the key, even out of order. For
 positional inputs and empty slots it follows the top-level argument index.
 Ignore commas inside nested calls, arrays, strings and quoted identifiers.
-An unknown key has no active parameter.
+An unknown key has no active parameter. Transform help and discovery
+share input order, named options and role-sensitive argument descriptions.
+Inside a split, key completion SHOULD exclude an already selected axis.
 
 ### 21.16 Rename
 
@@ -10416,7 +10418,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11800,6 +11802,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.1 | [V1_4_1_PLAN.md](V1_4_1_PLAN.md) | Inherited theme fields | Implemented |
 | 1.4.2 | [V1_4_2_PLAN.md](V1_4_2_PLAN.md) | CLI theme precedence | Implemented |
 | 1.4.3 | [V1_4_3_PLAN.md](V1_4_3_PLAN.md) | Contextual signature help | Implemented |
+| 1.4.4 | [V1_4_4_PLAN.md](V1_4_4_PLAN.md) | Shared transform descriptions | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

@@ -25,18 +25,12 @@ pub fn signature_help_at(text: &str, offset: usize) -> Option<SignatureHelp> {
 /// declaration metadata that also drives completion (spec §13.8–13.9).
 fn signature_params(site: &CallSite) -> Option<Vec<&'static str>> {
     let name = site.name.as_str();
+    if let Some(def) = site.transform() {
+        return Some(def.parameters().collect());
+    }
     if site.derive {
         algraf_semantics::discovery::derive_stat(name)?;
-        let mut inputs = match name {
-            "Bin" => vec!["value"],
-            "Smooth" => vec!["x", "y"],
-            _ => Vec::new(),
-        };
-        inputs.extend(registry::declaration_arg_names(name));
-        return Some(inputs);
-    }
-    if name == "Split" && !site.split {
-        return None;
+        return Some(registry::declaration_arg_names(name).to_vec());
     }
     if let Some(geometry) = registry::geometry(name) {
         let mut params: Vec<&'static str> = geometry.prop_names().collect();
@@ -54,13 +48,6 @@ fn signature_params(site: &CallSite) -> Option<Vec<&'static str>> {
             Some(registry::declaration_arg_names(name).to_vec())
         }
         "On" => Some(registry::EVENT_EMITTER_ARGS.to_vec()),
-        "Bin" | "Smooth" | "StepVertices" | "JitterPoints" | "VectorEndpoints" | "CurveSample"
-        | "Bin2D" | "HexBin" | "ContourLines" | "ContourBands" | "Density2D"
-        | "Density2DContours" | "Density2DBands" | "Distinct" | "Partition" | "Split" | "Ecdf"
-        | "Qq" | "Summary" | "SummaryBin" | "Cut" | "Summary2D" | "SummaryHex"
-        | "IntervalSegments" | "IntervalRects" | "IntervalMiddles" | "Simplify" | "SpatialJoin" => {
-            Some(registry::declaration_arg_names(name).to_vec())
-        }
         _ => None,
     }
 }
@@ -82,11 +69,11 @@ fn build_signature(
         let end = label.chars().map(char::len_utf16).sum::<usize>() as u32;
         parameters.push(ParameterInformation {
             label: ParameterLabel::LabelOffsets([start, end]),
-            documentation: Some(markup(match (site.split, *param) {
-                (true, "x" | "y") => "Split on this axis. Specify exactly one of x and y.",
-                (true, "weight") => "Numeric column summed within each parent.",
-                _ => registry::property_doc(param),
-            })),
+            documentation: Some(markup(
+                site.transform()
+                    .and_then(|def| def.help(param))
+                    .unwrap_or_else(|| registry::property_doc(param)),
+            )),
         });
     }
     label.push(')');

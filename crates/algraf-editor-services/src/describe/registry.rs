@@ -151,7 +151,25 @@ pub(super) fn add_topics(pages: &mut Vec<Topic>) {
             page = page.aliases(&[name]);
         }
         let args = registry::declaration_arg_names(name);
-        if !args.is_empty() {
+        if let Some(def) = registry::transform(name) {
+            if !def.inputs.is_empty() {
+                page = page.section(
+                    "Inputs in order",
+                    def.inputs
+                        .iter()
+                        .map(|(slot, ty)| format!("{slot}  {}", ty.description()))
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                );
+            }
+            for arg in def.args {
+                let default = arg
+                    .default
+                    .map(|v| format!(" (default {v})"))
+                    .unwrap_or_default();
+                page = page.section(arg.name, format!("{}{default}. {}", arg.value, arg.doc));
+            }
+        } else if !args.is_empty() {
             page = page.section("Arguments", args.join(", "));
         }
         pages.push(match name {
@@ -159,6 +177,7 @@ pub(super) fn add_topics(pages: &mut Vec<Topic>) {
                 .aliases(&["Split", "treemap", "statistics.split"])
                 .words("layout algebra hierarchical subdivision proportional area weighted rectangle mosaic treemap marimekko mekko normalized stacked bars slice and dice")
                 .section("Split", registry::stat_doc("Split"))
+                .section("Split arguments",registry::declaration_arg_docs("Split").iter().map(|a|format!("{}  {}",a.name,a.doc)).collect::<Vec<_>>().join("\n"))
                 .section("Allocation", "Supply one or more steps. Weights must be finite and nonnegative with a positive total in each parent. Only zero mass stops a path early. Coincident bounds retain positive allocations.")
                 .section("Use the result", "Space((x0 .. x1) * (y0 .. y1), data: cells) { Rect(fill: group) }\nSpace(midx * midy, data: cells) { Text(label: name) }\nRun algraf explain to trace input rows and local fractions. Add --cell cells:2 to select just the second leaf.")
                 .links("examples.treemap statistics.distinct algebra.extent geometries.rect"),

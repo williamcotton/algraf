@@ -8,7 +8,7 @@ use lsp_types::{
 use serde::{Deserialize, Serialize};
 
 use crate::code_actions::code_actions_for;
-use crate::completion::{completion_context, completion_items};
+use crate::completion::completions_at;
 use crate::diagnostics::diagnostic_to_lsp;
 use crate::document::DocumentState;
 use crate::hover::hover_at;
@@ -146,8 +146,7 @@ pub fn handle_feature_request(
         }
         EditorFeatureRequest::Completion { position } => {
             let offset = position_to_offset(&state.text, position);
-            let context = completion_context(&state.text, offset);
-            let response = Some(CompletionResponse::Array(completion_items(state, context)));
+            let response = Some(CompletionResponse::Array(completions_at(state, offset)));
             EditorFeatureResponse::ok(state, uri, &response)
         }
         EditorFeatureRequest::SignatureHelp { position } => {

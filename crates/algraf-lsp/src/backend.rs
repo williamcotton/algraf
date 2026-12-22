@@ -3,7 +3,7 @@ use std::sync::Arc;
 use algraf_driver::InMemorySchemaCache;
 use algraf_editor_services::analysis::analyze_document_blocking;
 use algraf_editor_services::code_actions::code_actions_for;
-use algraf_editor_services::completion::{completion_context, completion_items};
+use algraf_editor_services::completion::completions_at;
 use algraf_editor_services::diagnostics::diagnostic_to_lsp;
 use algraf_editor_services::document::DocumentState;
 use algraf_editor_services::hover::hover_at;
@@ -249,8 +249,7 @@ impl LanguageServer for Backend {
             return Ok(None);
         };
         let offset = position_to_offset(&state.text, params.text_document_position.position);
-        let context = completion_context(&state.text, offset);
-        let items = completion_items(&state, context);
+        let items = completions_at(&state, offset);
         Ok(Some(CompletionResponse::Array(items)))
     }
 

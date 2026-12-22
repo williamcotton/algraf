@@ -39,10 +39,10 @@ pub(crate) fn call_site(text: &str, offset: usize) -> Option<CallSite> {
                     _ => (false, None),
                 };
                 let parent = stack.iter().rev().flatten().next();
-                let split = name == "Split"
-                    && parent.is_some_and(|p| {
-                        p.derive && p.name == "Partition" && p.key.as_deref() == Some("steps")
-                    });
+                use algraf_semantics::registry::transforms::{transform, Role};
+                let split = matches!(transform(name).map(|def|def.role),
+                    Some(Role::Nested{parent:owner,key}) if parent.is_some_and(|p|
+                        p.derive && p.name == owner.display_name() && p.key.as_deref()==Some(key)));
                 let input = if split {
                     parent.and_then(|p| p.input.clone())
                 } else {
@@ -76,4 +76,18 @@ pub(crate) fn call_site(text: &str, offset: usize) -> Option<CallSite> {
         }
     }
     stack.into_iter().rev().flatten().next()
+}
+
+impl CallSite {
+    pub(crate) fn transform(
+        &self,
+    ) -> Option<&'static algraf_semantics::registry::transforms::Transform> {
+        use algraf_semantics::registry::transforms::{transform, Role};
+        let def = transform(&self.name)?;
+        match def.role {
+            Role::Derive(_) if self.derive => Some(def),
+            Role::Nested { .. } if self.split => Some(def),
+            _ => None,
+        }
+    }
 }

@@ -4,6 +4,9 @@
 //! completion. Each geometry lists its accepted properties; each property lists
 //! the value forms it accepts and whether it is required.
 
+pub mod transforms;
+pub use transforms::transform;
+
 use crate::ir::{GeometryKind, PropertyKey};
 
 /// Recognized `Chart(...)` arguments.
@@ -938,9 +941,10 @@ pub fn geometry_example(name: &str) -> &'static str {
 
 /// Concise examples for stat call hover.
 pub fn stat_example(name: &str) -> &'static str {
+    if let Some(def) = transform(name) {
+        return def.example;
+    }
     match name {
-        "Bin" => "Derive bins = Bin(value, bins: 30)",
-        "Smooth" => "Derive trend = Smooth(x, y, method: \"lm\")",
         "Bin2D" => "Derive binned = Bin2D(x, y, bins: 20)",
         "HexBin" => "Derive hex = HexBin(x, y, bins: 20)",
         "ContourLines" => "Derive lines = ContourLines(x, y, z: value, levels: 10)",
@@ -948,10 +952,6 @@ pub fn stat_example(name: &str) -> &'static str {
         "Density2D" => "Derive density = Density2D(x, y, bandwidth: 1)",
         "Density2DContours" => "Derive lines = Density2DContours(x, y, levels: 8)",
         "Density2DBands" => "Derive bands = Density2DBands(x, y, levels: 8)",
-        "Partition" => {
-            "Derive cells = Partition(steps: [Split(x: group), Split(y: name, weight: value)])"
-        }
-        "Split" => "Split(x: group, weight: value)",
         "Distinct" => "Derive unique = Distinct(species, island)",
         "Ecdf" => "Derive ecdf = Ecdf(latency_ms)",
         "Qq" => "Derive qq = Qq(residual, distribution: \"normal\")",
@@ -978,6 +978,9 @@ pub fn stat_example(name: &str) -> &'static str {
 
 /// The ordered argument names for a declaration keyword.
 pub fn declaration_arg_docs(decl: &str) -> &'static [ArgDoc] {
+    if let Some(def) = transform(decl) {
+        return def.args;
+    }
     declaration_doc(decl).map(|doc| doc.args).unwrap_or(&[])
 }
 
@@ -997,6 +1000,9 @@ pub fn glyph_call_arg_names() -> &'static [&'static str] {
 }
 
 pub fn declaration_arg_names(decl: &str) -> &'static [&'static str] {
+    if let Some(def) = transform(decl) {
+        return def.keys;
+    }
     match decl {
         "Algraf" => &["version", "features"],
         "Layout" => &[
@@ -1063,14 +1069,11 @@ pub fn declaration_arg_names(decl: &str) -> &'static [&'static str] {
             "nudgeData",
         ],
         "Stop" => &["value", "color"],
-        "Bin" => &["bins", "binWidth", "boundary", "closed", "interval"],
         "ContourLines" => &["z", "levels"],
         "ContourBands" => &["z", "levels"],
         "Density2D" => &["bandwidth", "grid"],
         "Density2DContours" => &["bandwidth", "grid", "levels"],
         "Density2DBands" => &["bandwidth", "grid", "levels"],
-        "Partition" => &["steps"],
-        "Split" => &["x", "y", "weight"],
         "Distinct" => &[],
         "Ecdf" => &[],
         "Qq" => &["distribution", "reference"],
@@ -1079,7 +1082,6 @@ pub fn declaration_arg_names(decl: &str) -> &'static [&'static str] {
         "Cut" => &["breaks", "labels", "output"],
         "Summary2D" => &["z", "bins", "reducer"],
         "SummaryHex" => &["z", "bins", "reducer"],
-        "Smooth" => &["method", "span", "se"],
         "StepVertices" => &["direction"],
         "JitterPoints" => &["width", "height"],
         "VectorEndpoints" => &["lengthScale"],
@@ -1107,9 +1109,10 @@ const fn theme_arg_names() -> [&'static str; THEME_OVERRIDE_KEYS.len() + 2] {
 
 /// Human-facing stat documentation shared by editor completion and hover.
 pub fn stat_doc(name: &str) -> &'static str {
+    if let Some(def) = transform(name) {
+        return def.description;
+    }
     match name {
-        "Bin" => "Derives one-dimensional bin boundaries and counts.",
-        "Smooth" => "Supply x and y columns before method, span or se. Derive fitted rows for linear or loess smoothing.",
         "Bin2D" => "Derives rectangular two-dimensional bins.",
         "HexBin" => "Derives hexagonal two-dimensional bins.",
         "ContourLines" => "Derives isoline vertices from regular x/y/z gridded data.",
@@ -1117,8 +1120,6 @@ pub fn stat_doc(name: &str) -> &'static str {
         "Density2D" => "Derives a deterministic two-dimensional Gaussian KDE grid.",
         "Density2DContours" => "Derives isoline vertices from a two-dimensional KDE.",
         "Density2DBands" => "Derives filled contour-band geometries from a two-dimensional KDE.",
-        "Partition" => "Subdivide the unit square into treemap cells. Returns the step keys, x0, x1, y0, y1, midx and midy.",
-        "Split" => "Divide each parent by one x or y key in first-seen order. Use equal shares or sum a weight column within each key.",
         "Distinct" => "Derives first-retained distinct source rows by the input columns.",
         "Ecdf" => "Derives empirical cumulative distribution vertices with x and y columns.",
         "Qq" => "Derives normal QQ sample and theoretical quantile rows.",
