@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use algraf_data::{DataFrame, Table};
 use algraf_semantics::{
-    BinClosedIr, BinIntervalIr, ChartIr, FrameIr, GridBinsIr, IntervalOrientationIr, LevelSpecIr,
+    BinClosedIr, BinIntervalIr, ChartIr, FrameIr, IntervalOrientationIr, LevelSpecIr,
     SmoothMethodIr, SpaceDataRef, StatOptionsIr, StepDirectionIr, SummaryReducerIr,
 };
 
@@ -444,7 +444,7 @@ fn evaluate(
             interval,
         } => {
             let options = stats::BinOptions {
-                bins: bins_or_default(*bins),
+                bins: stats::counts::bins(*bins),
                 bin_width: bin_width.filter(|n| *n > 0.0),
                 boundary: *boundary,
                 closed: match closed {
@@ -489,7 +489,7 @@ fn evaluate(
                         &x.name,
                         &y.name,
                         stats::Bin2DOptions {
-                            bins: bins_or_default(*bins),
+                            bins: stats::counts::bins(*bins),
                         },
                     ))
                 } else {
@@ -509,7 +509,7 @@ fn evaluate(
                         &x.name,
                         &y.name,
                         stats::Bin2DOptions {
-                            bins: bins_or_default(*bins),
+                            bins: stats::counts::bins(*bins),
                         },
                     ))
                 } else {
@@ -533,7 +533,7 @@ fn evaluate(
                         &y.name,
                         &z.name,
                         stats::Summary2DOptions {
-                            bins: render_grid_size(*bins, 30),
+                            bins: stats::counts::summary_grid(*bins),
                             reducer: render_summary_reducer(*reducer),
                         },
                     ))
@@ -558,7 +558,7 @@ fn evaluate(
                         &y.name,
                         &z.name,
                         stats::Summary2DOptions {
-                            bins: stats::GridSize::square(bins_or_default(*bins)),
+                            bins: stats::GridSize::square(stats::counts::bins(*bins)),
                             reducer: render_summary_reducer(*reducer),
                         },
                     ))
@@ -628,7 +628,7 @@ fn evaluate(
                         &y.name,
                         stats::Density2DOptions {
                             bandwidth: *bandwidth,
-                            grid: render_grid_size(*grid, 64),
+                            grid: stats::counts::density_grid(*grid),
                         },
                     ))
                 } else {
@@ -653,7 +653,7 @@ fn evaluate(
                         &y.name,
                         stats::Density2DOptions {
                             bandwidth: *bandwidth,
-                            grid: render_grid_size(*grid, 64),
+                            grid: stats::counts::density_grid(*grid),
                         },
                         stats::ContourOptions {
                             levels: render_level_spec(levels),
@@ -681,7 +681,7 @@ fn evaluate(
                         &y.name,
                         stats::Density2DOptions {
                             bandwidth: *bandwidth,
-                            grid: render_grid_size(*grid, 64),
+                            grid: stats::counts::density_grid(*grid),
                         },
                         stats::ContourOptions {
                             levels: render_level_spec(levels),
@@ -760,7 +760,7 @@ fn evaluate(
                         &value.name,
                         &by,
                         stats::BinOptions {
-                            bins: bins_or_default(*bins),
+                            bins: stats::counts::bins(*bins),
                             bin_width: bin_width.filter(|n| *n > 0.0),
                             boundary: *boundary,
                             closed: match closed {
@@ -821,10 +821,7 @@ fn evaluate(
         } => {
             let options = stats::DensityOptions {
                 bandwidth: bandwidth.filter(|n| *n > 0.0),
-                grid_points: grid_points
-                    .filter(|n| *n >= 2.0)
-                    .map(|n| n.round() as usize)
-                    .unwrap_or(256),
+                grid_points: stats::counts::density_samples(*grid_points),
             };
             match &d.stat.input {
                 FrameIr::Vector(col) => Some(stats::density(source, &col.name, options)),
@@ -1066,25 +1063,9 @@ fn render_bin_interval(interval: BinIntervalIr) -> stats::BinInterval {
     }
 }
 
-fn render_grid_size(grid: GridBinsIr, default: usize) -> stats::GridSize {
-    let x = grid
-        .x
-        .filter(|n| *n >= 1.0)
-        .map(|n| n.round() as usize)
-        .unwrap_or(default);
-    let y = grid
-        .y
-        .filter(|n| *n >= 1.0)
-        .map(|n| n.round() as usize)
-        .unwrap_or(default);
-    stats::GridSize { x, y }
-}
-
 fn render_level_spec(levels: &LevelSpecIr) -> stats::LevelSpec {
     match levels {
-        LevelSpecIr::Count(count) => {
-            stats::LevelSpec::Count(count.filter(|n| *n >= 1.0).map(|n| n.round() as usize))
-        }
+        LevelSpecIr::Count(count) => stats::LevelSpec::Count(stats::counts::levels(*count)),
         LevelSpecIr::Values(values) => stats::LevelSpec::Values(values.clone()),
     }
 }
@@ -1113,12 +1094,4 @@ fn frame_columns(frame: &FrameIr) -> Vec<&str> {
             .collect(),
         _ => Vec::new(),
     }
-}
-
-/// Resolve a `bins` option to a positive integer, falling back to the default
-/// of 30 when unset or out of range (spec §15.x).
-fn bins_or_default(bins: Option<f64>) -> usize {
-    bins.filter(|n| *n >= 1.0)
-        .map(|n| n.round() as usize)
-        .unwrap_or(30)
 }

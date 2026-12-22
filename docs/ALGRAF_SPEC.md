@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.10 (ordered space layers)
+Status: 1.4.11 (resolved execution counts)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -3779,6 +3779,20 @@ The public `kind` field is a compatibility projection. Compiler-produced
 calls MUST satisfy `is_consistent()`. External struct literals can still
 disagree. Inspection and execution use the payload. `Boxplot` remains a
 direct geometry, outside the public transform set.
+
+Authored counts remain numeric in the public IR and its JSON. Execution
+checks the unrounded minimum, then rounds to the nearest integer with
+positive ties upward. Missing or unrepresentable counts use the operation
+default without casting to a saturated index. The maximum platform index
+is reserved for boundary arithmetic. This does not impose a memory limit.
+
+| Count | Minimum | Default | Existing kernel limits |
+| --- | --- | --- | --- |
+| Bin, Bin2D, HexBin and SummaryBin | 1 | 30 | Per algorithm |
+| Summary2D and SummaryHex | 1 | 30 | Up to 512 per axis |
+| 2D density grid | 2 | 64 | Up to 256 per axis |
+| Density samples | 2 | 256 | Per algorithm |
+| Generated contour levels or bands | 1 | 10 | Explicit arrays keep their real values |
 
 Built-in stat options MUST be carried as the typed `StatOptionsIr` enum rather than a string-keyed setting list. Each variant carries the user-specified values as `Option`s, where `None` means "use the renderer default"; fixed-domain settings (`closed`, smooth `method`) are enums:
 
@@ -10443,7 +10457,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.10",
+  "version": "1.4.11",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11834,6 +11848,7 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.8 | [V1_4_8_PLAN.md](V1_4_8_PLAN.md) | Discovery coverage and contributor guidance | Implemented |
 | 1.4.9 | [V1_4_9_PLAN.md](V1_4_9_PLAN.md) | Statistical call consistency | Implemented |
 | 1.4.10 | [V1_4_10_PLAN.md](V1_4_10_PLAN.md) | Ordered space layers | Implemented |
+| 1.4.11 | [V1_4_11_PLAN.md](V1_4_11_PLAN.md) | Resolved execution counts | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.

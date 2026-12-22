@@ -1420,3 +1420,40 @@ fn cli_theme_changes_defaults_and_keeps_source_styles() {
     assert!(dark.contains(r#"font-size="13""#));
     assert!(render("inherited_theme.ag", Some("dark")).contains("#165b59"));
 }
+
+#[test]
+fn explicit_and_lowered_bin_counts_round_identically() {
+    let dir = temp_dir("fractional-bins");
+    fs::write(dir.join("d.csv"), "x\n1\n3\n4\n8\n10\n").unwrap();
+    let chart = dir.join("chart.ag");
+    for body in [
+        "Derive b = Bin(x, bins: N) Space(bin_start * count, data: b) { Point() }",
+        "Space(x) { Histogram(bins: N) }",
+    ] {
+        let svg = |n: &str| {
+            fs::write(
+                &chart,
+                format!(
+                    "Chart(data: \"d.csv\") {{ {} }}",
+                    body.replace("N)", &format!("{n})"))
+                ),
+            )
+            .unwrap();
+            let out = Command::new(bin())
+                .arg("render")
+                .arg(&chart)
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            out.stdout
+        };
+        assert!(svg("2.49") == svg("2"));
+        assert!(svg("2.5") == svg("3"));
+        assert!(svg("2") != svg("3"));
+    }
+    fs::remove_dir_all(dir).unwrap();
+}

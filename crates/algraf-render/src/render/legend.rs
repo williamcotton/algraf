@@ -330,15 +330,15 @@ fn hexbin_count_legend(
     let (Some(FrameIr::Vector(x)), Some(FrameIr::Vector(y))) = (axes.first(), axes.get(1)) else {
         return None;
     };
-    let bins = geo
+    let requested = geo
         .settings
         .iter()
         .find(|s| s.name == PropertyKey::Bins)
         .and_then(|s| match s.value {
-            SettingValue::Number(n) if n >= 1.0 => Some(n.round() as usize),
+            SettingValue::Number(n) => Some(n),
             _ => None,
-        })
-        .unwrap_or(30);
+        });
+    let bins = stats::counts::bins(requested);
     let cells = stats::hexbin(table, &x.name, &y.name, stats::Bin2DOptions { bins });
     let min = cells.iter().map(|c| c.count).min()? as f64;
     let max = cells.iter().map(|c| c.count).max()? as f64;

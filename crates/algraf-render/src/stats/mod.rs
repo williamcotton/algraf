@@ -6,6 +6,7 @@
 //! contract (spec §18.12).
 
 pub(crate) mod bin;
+pub(crate) mod counts;
 mod density;
 mod primitive;
 mod smooth;

@@ -100,10 +100,7 @@ fn collect_distribution_groups(
 fn distribution_density_options(geo: &GeometryIr) -> stats::DensityOptions {
     stats::DensityOptions {
         bandwidth: number_setting_opt(geo, PropertyKey::Bandwidth).filter(|value| *value > 0.0),
-        grid_points: number_setting_opt(geo, PropertyKey::N)
-            .filter(|value| *value >= 2.0)
-            .map(|value| value.round() as usize)
-            .unwrap_or(256),
+        grid_points: crate::stats::counts::density_samples(number_setting_opt(geo, PropertyKey::N)),
     }
 }
 
