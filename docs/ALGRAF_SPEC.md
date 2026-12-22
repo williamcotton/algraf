@@ -1,6 +1,6 @@
 # Algraf Detailed Specification
 
-Status: 1.4.14 (grid and contour analysis)
+Status: 1.4.15 (interval and path analysis)
 Audience: implementers, language designers, runtime engineers, LSP authors, and test authors
 Scope: block-scoped algebraic grammar-of-graphics DSL, single Rust binary, resilient parser, language server, CSV-backed runtime, and SVG renderer
 
@@ -10457,7 +10457,7 @@ The language-reference browser response shape is:
 ```json
 {
   "markdown": "...",
-  "version": "1.4.14",
+  "version": "1.4.15",
   "part": "full",
   "source": "crates/algraf-cli/templates/ALGRAF_LANG.md",
   "sources": [
@@ -11852,12 +11852,13 @@ specification says `MUST`/`SHOULD` and the implementation provides it.
 | 1.4.12 | [V1_4_12_PLAN.md](V1_4_12_PLAN.md) | Transform inputs and partition analysis | Implemented |
 | 1.4.13 | [V1_4_13_PLAN.md](V1_4_13_PLAN.md) | Bin, cut and summary analysis | Implemented |
 | 1.4.14 | [V1_4_14_PLAN.md](V1_4_14_PLAN.md) | Grid and contour analysis | Implemented |
+| 1.4.15 | [V1_4_15_PLAN.md](V1_4_15_PLAN.md) | Interval and path analysis | Implemented |
 
 The [numbered work sequence](V1_0_0_PLAN.md#work-sequence) tracks the
 1.0.x implementation releases.
 
-The [1.4.x refactoring specification](V1_4_X_SPEC.md) proposes small
-maintenance releases after 1.4.0. It guides sequencing. Each patch gets its
+The [1.4.x refactoring specification](V1_4_X_SPEC.md) tracks the
+maintenance releases after 1.4.0. It records scope and verification. Each patch gets its
 own plan when work begins, and this specification remains the authority for
 shipped behavior.
 

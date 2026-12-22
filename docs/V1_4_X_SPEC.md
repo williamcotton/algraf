@@ -1,10 +1,11 @@
 # Algraf 1.4.x refactoring specification
 
-[Language specification](ALGRAF_SPEC.md) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Last shipped plan](V1_4_0_PLAN.md)
+[Language specification](ALGRAF_SPEC.md) · [Architecture](V1_ARCHITECTURE_CHANGES.md) · [Baseline plan](V1_4_0_PLAN.md)
 
-**Status** — Proposed. The baseline is v1.4.0 (`e0f49f9`). Patch numbers
-are provisional. Promote one patch at a time using
-[§30.4](ALGRAF_SPEC.md#304-release-planning).
+**Status** — Stages A–D implemented through [1.4.15](V1_4_15_PLAN.md).
+The baseline is v1.4.0 (`e0f49f9`). The examples and observations below
+describe that baseline unless a later patch is named. See the
+[release table](ALGRAF_SPEC.md#304-release-planning) for individual plans.
 
 ## 1. What should get easier?
 
@@ -19,7 +20,7 @@ an author should find the same answer in the terminal, in an editor and in
 the browser. Once analysis has resolved a chart, rendering and reasoning
 should agree on its layers, statistics and observations.
 
-| Stage | Proposed patches | Deliverable | Decision at the end |
+| Stage | Patches | Deliverable | Decision at the end |
 | --- | --- | --- | --- |
 | [A. Fixes](#4-stage-a--three-independently-reproducible-fixes) | 1.4.1–1.4.3 | Fix three observed behaviors separately | Do the user-facing examples and controls pass? |
 | [B. Discovery](#5-stage-b--share-the-language-facts) | 1.4.4–1.4.8 | Share public transform definitions across discovery and editing | Can an omitted entry still ship silently? |
@@ -27,9 +28,18 @@ should agree on its layers, statistics and observations.
 | [D. Analysis](#7-stage-d--extract-analyzer-responsibilities) | 1.4.12–1.4.15 | Separate statistical analysis by responsibility | Does an ordinary transform change stay within its family? |
 | [Review](#8-work-to-select-at-a-checkpoint) | 1.4.x if justified | Select the next independent item | Which real edit or failure justifies the work? |
 
-**Start with 1.4.1 only.** Review the first fix against the
-[verification checklist](#9-how-to-verify-a-patch) before opening 1.4.2.
-Reassess at each stage boundary. The series can end at any checkpoint.
+**Checkpoint after 1.4.15.** One definition per public transform supplies
+the editor and discovery projections. Validation, output planning and
+evaluation remain separate. For example, the move of `IntervalRects`
+required one dispatch arm and its interval helpers. No bin, summary or
+grid validation had to change. `StepVertices` and `Smooth` could reuse
+the common type checks with identical E1404 messages and spans.
+
+The ordered layer work touched frame analysis and panel training.
+Count resolution touched derived evaluation. The theme fixes settled the
+ownership of nested overrides and their regression tests. These are the
+reasons to take the corresponding small extractions from §8 in separate
+patches. Keep the other items conditional.
 
 ## 2. Release discipline
 

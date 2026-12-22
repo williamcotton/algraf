@@ -4,7 +4,9 @@
 mod bins;
 mod grids;
 mod inputs;
+mod intervals;
 mod partition;
+mod paths;
 mod summaries;
 
 use std::collections::{HashMap, HashSet};
@@ -170,203 +172,84 @@ impl Analyzer<'_> {
         };
 
         let inputs = stat.inputs();
+        let args = stat.args();
         let (input_frame, options, output_schema) = match kind {
-            StatKind::Bin => self.analyze_bin(&inputs, &stat.args(), table, stat_span)?,
+            StatKind::Bin => self.analyze_bin(&inputs, &args, table, stat_span)?,
             StatKind::Smooth => {
                 let input_frame = self.two_stat_inputs(&inputs, table, stat_span, "Smooth")?;
-                if let FrameIr::Cartesian(columns) = &input_frame {
-                    for frame in columns {
-                        if let FrameIr::Vector(col) = frame {
-                            if !matches!(
-                                col.dtype,
-                                DataType::Integer | DataType::Float | DataType::Unknown
-                            ) {
-                                self.diag(Diagnostic::error(
-                                    codes::E1404,
-                                    format!("Smooth input column `{}` is not numeric", col.name),
-                                    col.span,
-                                ));
-                            }
-                        }
-                    }
-                }
-                let options = self.collect_smooth_options(&stat.args(), stat_span);
+                self.require_numeric_stat_inputs(&input_frame, "Smooth");
+                let options = self.collect_smooth_options(&args, stat_span);
                 let se = matches!(&options, StatOptionsIr::Smooth { se: true, .. });
                 let output_schema = crate::planning::smooth_output_schema(se);
                 (input_frame, options, output_schema)
             }
             StatKind::StepVertices => {
-                let input_frame =
-                    self.n_stat_inputs(&inputs, table, stat_span, "StepVertices", 2)?;
-                if let FrameIr::Cartesian(columns) = &input_frame {
-                    for frame in columns {
-                        if let FrameIr::Vector(col) = frame {
-                            if matches!(col.dtype, DataType::Geometry) {
-                                self.diag(Diagnostic::error(
-                                    codes::E1404,
-                                    format!(
-                                        "StepVertices input column `{}` is a geometry column",
-                                        col.name
-                                    ),
-                                    col.span,
-                                ));
-                            }
-                        }
-                    }
-                }
-                let options = self.collect_step_vertices_options(&stat.args());
-                let output_schema = stat_output_schema(kind, &input_frame);
-                (input_frame, options, output_schema)
+                self.analyze_step_vertices(&inputs, &args, table, stat_span)?
             }
             StatKind::JitterPoints => {
-                let input_frame =
-                    self.n_stat_inputs(&inputs, table, stat_span, "JitterPoints", 2)?;
-                self.require_numeric_or_temporal_stat_inputs(&input_frame, "JitterPoints");
-                let options = self.collect_jitter_points_options(&stat.args());
-                let output_schema = primitive_output_schema(
-                    crate::planning::jitter_points_output_schema(),
-                    table,
-                    &["x", "y"],
-                );
-                (input_frame, options, output_schema)
+                self.analyze_jitter_points(&inputs, &args, table, stat_span)?
             }
             StatKind::VectorEndpoints => {
-                let input_frame =
-                    self.n_stat_inputs(&inputs, table, stat_span, "VectorEndpoints", 4)?;
-                self.require_numeric_stat_inputs(&input_frame, "VectorEndpoints");
-                let options = self.collect_vector_endpoints_options(&stat.args());
-                let output_schema = primitive_output_schema(
-                    crate::planning::vector_endpoints_output_schema(),
-                    table,
-                    &["x", "y", "xend", "yend"],
-                );
-                (input_frame, options, output_schema)
+                self.analyze_vector_endpoints(&inputs, &args, table, stat_span)?
             }
-            StatKind::CurveSample => {
-                let input_frame =
-                    self.n_stat_inputs(&inputs, table, stat_span, "CurveSample", 4)?;
-                self.require_numeric_stat_inputs(&input_frame, "CurveSample");
-                let options = self.collect_curve_sample_options(&stat.args());
-                let output_schema = primitive_output_schema(
-                    crate::planning::curve_sample_output_schema(),
-                    table,
-                    &["x", "y", "link_id"],
-                );
-                (input_frame, options, output_schema)
-            }
+            StatKind::CurveSample => self.analyze_curve_sample(&inputs, &args, table, stat_span)?,
             StatKind::IntervalSegments => {
-                let input_frame =
-                    self.n_stat_inputs(&inputs, table, stat_span, "IntervalSegments", 3)?;
-                self.reject_geometry_stat_inputs(&input_frame, "IntervalSegments");
-                let (orientation, cap_width) =
-                    self.collect_interval_segment_options(&stat.args(), stat_span);
-                let output_schema = primitive_output_schema(
-                    crate::planning::interval_segments_output_schema(&input_frame, orientation),
-                    table,
-                    &["x", "y", "xend", "yend", "interval_role", "interval_id"],
-                );
-                (
-                    input_frame,
-                    StatOptionsIr::IntervalSegments {
-                        orientation,
-                        cap_width,
-                    },
-                    output_schema,
-                )
+                self.analyze_interval_segments(&inputs, &args, table, stat_span)?
             }
             StatKind::IntervalRects => {
-                let input_frame =
-                    self.n_stat_inputs(&inputs, table, stat_span, "IntervalRects", 3)?;
-                self.reject_geometry_stat_inputs(&input_frame, "IntervalRects");
-                let (orientation, width) =
-                    self.collect_interval_width_options(&stat.args(), stat_span, "IntervalRects");
-                let output_schema = primitive_output_schema(
-                    crate::planning::interval_rects_output_schema(&input_frame, orientation),
-                    table,
-                    &[
-                        "xmin",
-                        "xmax",
-                        "ymin",
-                        "ymax",
-                        "interval_role",
-                        "interval_id",
-                    ],
-                );
-                (
-                    input_frame,
-                    StatOptionsIr::IntervalRects { orientation, width },
-                    output_schema,
-                )
+                self.analyze_interval_rects(&inputs, &args, table, stat_span)?
             }
             StatKind::IntervalMiddles => {
-                let input_frame =
-                    self.n_stat_inputs(&inputs, table, stat_span, "IntervalMiddles", 2)?;
-                self.reject_geometry_stat_inputs(&input_frame, "IntervalMiddles");
-                let (orientation, width) =
-                    self.collect_interval_width_options(&stat.args(), stat_span, "IntervalMiddles");
-                let output_schema = primitive_output_schema(
-                    crate::planning::interval_middles_output_schema(&input_frame, orientation),
-                    table,
-                    &["x", "y", "xend", "yend", "interval_role", "interval_id"],
-                );
-                (
-                    input_frame,
-                    StatOptionsIr::IntervalMiddles { orientation, width },
-                    output_schema,
-                )
+                self.analyze_interval_middles(&inputs, &args, table, stat_span)?
             }
             StatKind::Bin2D | StatKind::HexBin => {
-                self.analyze_bin2d(kind, &inputs, &stat.args(), table, stat_span)?
+                self.analyze_bin2d(kind, &inputs, &args, table, stat_span)?
             }
             StatKind::Summary2D | StatKind::SummaryHex => {
-                self.analyze_summary2d(kind, &inputs, &stat.args(), table, stat_span)?
+                self.analyze_summary2d(kind, &inputs, &args, table, stat_span)?
             }
             StatKind::ContourLines | StatKind::ContourBands => {
-                self.analyze_contours(kind, &inputs, &stat.args(), table, stat_span)?
+                self.analyze_contours(kind, &inputs, &args, table, stat_span)?
             }
             StatKind::Density2D | StatKind::Density2DContours | StatKind::Density2DBands => {
-                self.analyze_density2d(kind, &inputs, &stat.args(), table, stat_span)?
+                self.analyze_density2d(kind, &inputs, &args, table, stat_span)?
             }
-            StatKind::Partition => {
-                self.analyze_partition(&inputs, &stat.args(), table, stat_span)?
-            }
+            StatKind::Partition => self.analyze_partition(&inputs, &args, table, stat_span)?,
             StatKind::Distinct => {
                 let input_frame =
                     self.at_least_one_stat_input(&inputs, table, stat_span, "Distinct")?;
-                self.reject_stat_args(&stat.args(), "Distinct");
+                self.reject_stat_args(&args, "Distinct");
                 let output_schema = pass_through_output_schema(table);
                 (input_frame, StatOptionsIr::Distinct, output_schema)
             }
             StatKind::Ecdf => {
                 let input_frame = self.single_stat_input(&inputs, table, stat_span, "Ecdf")?;
                 self.require_single_numeric_stat_input(&input_frame, "Ecdf");
-                self.reject_stat_args(&stat.args(), "Ecdf");
+                self.reject_stat_args(&args, "Ecdf");
                 let output_schema = crate::planning::ecdf_output_schema();
                 (input_frame, StatOptionsIr::Ecdf, output_schema)
             }
             StatKind::Qq => {
                 let input_frame = self.single_stat_input(&inputs, table, stat_span, "Qq")?;
                 self.require_single_numeric_stat_input(&input_frame, "Qq");
-                let options = self.collect_qq_options(&stat.args());
+                let options = self.collect_qq_options(&args);
                 let output_schema = crate::planning::qq_output_schema();
                 (input_frame, options, output_schema)
             }
-            StatKind::Summary => self.analyze_summary(&inputs, &stat.args(), table, stat_span)?,
-            StatKind::SummaryBin => {
-                self.analyze_summary_bin(&inputs, &stat.args(), table, stat_span)?
-            }
-            StatKind::Cut => self.analyze_cut(&inputs, &stat.args(), table, stat_span)?,
+            StatKind::Summary => self.analyze_summary(&inputs, &args, table, stat_span)?,
+            StatKind::SummaryBin => self.analyze_summary_bin(&inputs, &args, table, stat_span)?,
+            StatKind::Cut => self.analyze_cut(&inputs, &args, table, stat_span)?,
             StatKind::Centroid => {
                 let input_frame =
                     self.single_geometry_input(&inputs, table, stat_span, "Centroid")?;
-                self.reject_stat_args(&stat.args(), "Centroid");
+                self.reject_stat_args(&args, "Centroid");
                 let output_schema = geometry_stat_output_schema(table);
                 (input_frame, StatOptionsIr::Centroid, output_schema)
             }
             StatKind::Simplify => {
                 let input_frame =
                     self.single_geometry_input(&inputs, table, stat_span, "Simplify")?;
-                let options = self.collect_simplify_options(&stat.args());
+                let options = self.collect_simplify_options(&args);
                 let output_schema = geometry_stat_output_schema(table);
                 (input_frame, options, output_schema)
             }
@@ -374,7 +257,7 @@ impl Analyzer<'_> {
                 let input_frame =
                     self.single_geometry_input(&inputs, table, stat_span, "SpatialJoin")?;
                 let (options, output_schema) =
-                    self.spatial_join_options(&stat.args(), table, stat_span)?;
+                    self.spatial_join_options(&args, table, stat_span)?;
                 (input_frame, options, output_schema)
             }
             _ => {
@@ -532,89 +415,6 @@ impl Analyzer<'_> {
         ))
     }
 
-    fn collect_interval_segment_options(
-        &mut self,
-        args: &[Arg],
-        stat_span: Span,
-    ) -> (IntervalOrientationIr, Option<f64>) {
-        let mut orientation = IntervalOrientationIr::Vertical;
-        let mut cap_width = None;
-        let mut dup = DupGuard::new(codes::E1404, "IntervalSegments setting");
-        for arg in args {
-            let Some(name) = arg.key() else { continue };
-            let key_span = node_span(arg.syntax());
-            if dup.is_duplicate(&mut self.diagnostics, &name, key_span) {
-                continue;
-            }
-            match name.as_str() {
-                "orientation" => {
-                    orientation = self.interval_orientation(arg, "IntervalSegments");
-                }
-                "capWidth" => {
-                    cap_width = self.non_negative_number_option(arg, "capWidth");
-                }
-                _ => self.diag(Diagnostic::error(
-                    codes::E1404,
-                    format!("unknown IntervalSegments setting `{name}`"),
-                    key_span,
-                )),
-            }
-        }
-        let _ = stat_span;
-        (orientation, cap_width)
-    }
-
-    fn collect_interval_width_options(
-        &mut self,
-        args: &[Arg],
-        stat_span: Span,
-        stat_name: &str,
-    ) -> (IntervalOrientationIr, Option<f64>) {
-        let mut orientation = IntervalOrientationIr::Vertical;
-        let mut width = None;
-        let mut dup = DupGuard::new(codes::E1404, "interval setting");
-        for arg in args {
-            let Some(name) = arg.key() else { continue };
-            let key_span = node_span(arg.syntax());
-            if dup.is_duplicate(&mut self.diagnostics, &name, key_span) {
-                continue;
-            }
-            match name.as_str() {
-                "orientation" => {
-                    orientation = self.interval_orientation(arg, stat_name);
-                }
-                "width" => {
-                    width = self.non_negative_number_option(arg, "width");
-                }
-                _ => self.diag(Diagnostic::error(
-                    codes::E1404,
-                    format!("unknown {stat_name} setting `{name}`"),
-                    key_span,
-                )),
-            }
-        }
-        let _ = stat_span;
-        (orientation, width)
-    }
-
-    fn interval_orientation(&mut self, arg: &Arg, stat_name: &str) -> IntervalOrientationIr {
-        let Some(value) = arg.value() else {
-            return IntervalOrientationIr::Vertical;
-        };
-        match ValueForm::of(&value) {
-            ValueForm::Str(s) if s == "vertical" => IntervalOrientationIr::Vertical,
-            ValueForm::Str(s) if s == "horizontal" => IntervalOrientationIr::Horizontal,
-            _ => {
-                self.diag(Diagnostic::error(
-                    codes::E1404,
-                    format!("{stat_name} `orientation` expects \"vertical\" or \"horizontal\""),
-                    node_span(value.syntax()),
-                ));
-                IntervalOrientationIr::Vertical
-            }
-        }
-    }
-
     fn non_negative_number_option(&mut self, arg: &Arg, name: &str) -> Option<f64> {
         let value = arg.value()?;
         match ValueForm::of(&value) {
@@ -628,147 +428,6 @@ impl Analyzer<'_> {
                 None
             }
         }
-    }
-
-    fn collect_step_vertices_options(&mut self, args: &[Arg]) -> StatOptionsIr {
-        let mut direction = StepDirectionIr::Hv;
-        let mut dup = DupGuard::new(codes::E1404, "StepVertices setting");
-        for arg in args {
-            let Some(name) = arg.key() else { continue };
-            let key_span = node_span(arg.syntax());
-            if dup.is_duplicate(&mut self.diagnostics, &name, key_span) {
-                continue;
-            }
-            match name.as_str() {
-                "direction" => {
-                    let Some(value) = arg.value() else { continue };
-                    match ValueForm::of(&value) {
-                        ValueForm::Str(s) if s == "hv" => direction = StepDirectionIr::Hv,
-                        ValueForm::Str(s) if s == "vh" => direction = StepDirectionIr::Vh,
-                        _ => self.diag(Diagnostic::error(
-                            codes::E1404,
-                            "`direction` expects \"hv\" or \"vh\"",
-                            node_span(value.syntax()),
-                        )),
-                    }
-                }
-                _ => self.diag(Diagnostic::error(
-                    codes::E1404,
-                    format!("unknown StepVertices setting `{name}`"),
-                    key_span,
-                )),
-            }
-        }
-        StatOptionsIr::StepVertices { direction }
-    }
-
-    fn collect_vector_endpoints_options(&mut self, args: &[Arg]) -> StatOptionsIr {
-        let mut length_scale = None;
-        let mut dup = DupGuard::new(codes::E1404, "VectorEndpoints setting");
-        for arg in args {
-            let Some(name) = arg.key() else { continue };
-            let key_span = node_span(arg.syntax());
-            if dup.is_duplicate(&mut self.diagnostics, &name, key_span) {
-                continue;
-            }
-            match name.as_str() {
-                "lengthScale" => {
-                    let Some(value) = arg.value() else { continue };
-                    match ValueForm::of(&value) {
-                        ValueForm::Number(n) if n.is_finite() && n >= 0.0 => length_scale = Some(n),
-                        _ => self.diag(Diagnostic::error(
-                            codes::E1404,
-                            "`lengthScale` expects a non-negative number",
-                            node_span(value.syntax()),
-                        )),
-                    }
-                }
-                _ => self.diag(Diagnostic::error(
-                    codes::E1404,
-                    format!("unknown VectorEndpoints setting `{name}`"),
-                    key_span,
-                )),
-            }
-        }
-        StatOptionsIr::VectorEndpoints { length_scale }
-    }
-
-    fn collect_jitter_points_options(&mut self, args: &[Arg]) -> StatOptionsIr {
-        let mut width = 0.0;
-        let mut height = 0.0;
-        let mut dup = DupGuard::new(codes::E1404, "JitterPoints setting");
-        for arg in args {
-            let Some(name) = arg.key() else { continue };
-            let key_span = node_span(arg.syntax());
-            if dup.is_duplicate(&mut self.diagnostics, &name, key_span) {
-                continue;
-            }
-            match name.as_str() {
-                "width" => {
-                    if let Some(value) = self.non_negative_number_option(arg, "width") {
-                        width = value;
-                    }
-                }
-                "height" => {
-                    if let Some(value) = self.non_negative_number_option(arg, "height") {
-                        height = value;
-                    }
-                }
-                _ => self.diag(Diagnostic::error(
-                    codes::E1404,
-                    format!("unknown JitterPoints setting `{name}`"),
-                    key_span,
-                )),
-            }
-        }
-        StatOptionsIr::JitterPoints { width, height }
-    }
-
-    fn collect_curve_sample_options(&mut self, args: &[Arg]) -> StatOptionsIr {
-        let mut curvature = 0.35;
-        let mut points = 16usize;
-        let mut dup = DupGuard::new(codes::E1404, "CurveSample setting");
-        for arg in args {
-            let Some(name) = arg.key() else { continue };
-            let key_span = node_span(arg.syntax());
-            if dup.is_duplicate(&mut self.diagnostics, &name, key_span) {
-                continue;
-            }
-            match name.as_str() {
-                "curvature" => {
-                    let Some(value) = arg.value() else { continue };
-                    match ValueForm::of(&value) {
-                        ValueForm::Number(n) if n.is_finite() => curvature = n,
-                        _ => self.diag(Diagnostic::error(
-                            codes::E1404,
-                            "`curvature` expects a finite number",
-                            node_span(value.syntax()),
-                        )),
-                    }
-                }
-                "points" => {
-                    let Some(value) = arg.value() else { continue };
-                    match ValueForm::of(&value) {
-                        ValueForm::Number(n)
-                            if n.is_finite() && n.fract() == 0.0 && (2.0..=1024.0).contains(&n) =>
-                        {
-                            points = n as usize
-                        }
-                        _ => self.diag(Diagnostic::error(
-                            codes::E1404,
-                            "`points` expects an integer from 2 to 1024",
-                            node_span(value.syntax()),
-                        )),
-                    }
-                }
-                _ => self.diag(Diagnostic::error(
-                    codes::E1404,
-                    format!("unknown CurveSample setting `{name}`"),
-                    key_span,
-                )),
-            }
-        }
-        StatOptionsIr::CurveSample { curvature, points }
     }
 
     fn collect_smooth_options(&mut self, args: &[Arg], stat_span: Span) -> StatOptionsIr {
